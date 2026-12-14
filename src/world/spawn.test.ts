@@ -25,6 +25,7 @@ const vh: WorldBuilding = {
   centroid: { x: 10, z: 5 },
   area: 200,
   entrances: [{ x: 10, z: 10, type: 'main' }],
+  parts: [],
 };
 const world = new RealWorld(terrain, [vh]);
 

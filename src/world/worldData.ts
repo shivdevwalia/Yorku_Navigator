@@ -16,6 +16,19 @@ export interface Ring {
   pts: Vec2[];
 }
 
+/**
+ * One part of a building (a tower on a podium, a wing with its own roof height). Optional in the
+ * data (`parts` on a building); when present the parts are drawn and collided instead of the main
+ * outline. `height` is the roof height above the building's base, `minHeight` lifts the part's
+ * underside (overhangs); both in metres.
+ */
+export interface BuildingPart {
+  outline: Vec2[];
+  holes: Vec2[][];
+  height: number;
+  minHeight: number;
+}
+
 export interface WorldBuilding {
   id: string;
   name: string;
@@ -34,6 +47,8 @@ export interface WorldBuilding {
   /** Footprint area (m²). */
   area: number;
   entrances: Entrance[];
+  /** Optional sub-volumes (see `BuildingPart`); empty when the building is a single prism. */
+  parts: BuildingPart[];
 }
 
 export interface LandusePolygon {
@@ -143,6 +158,25 @@ export function parseTerrain(meta: unknown, bin: ArrayBuffer): Terrain {
   );
 }
 
+/** Reads an optional `parts` array; malformed parts are skipped. Tolerates `minHeight` / `min_height`. */
+export function readParts(v: unknown): BuildingPart[] {
+  if (!Array.isArray(v)) return [];
+  const out: BuildingPart[] = [];
+  for (const p of v) {
+    if (!isRec(p)) continue;
+    const outline = readRing(p.outline);
+    const height = num(p.height);
+    if (outline.length < 3 || height === undefined || height <= 0.5) continue;
+    out.push({
+      outline,
+      holes: readHoles(p.holes),
+      height,
+      minHeight: Math.max(0, num(p.minHeight) ?? num(p.min_height) ?? 0),
+    });
+  }
+  return out;
+}
+
 export function parseWorldBuildings(raw: unknown, terrain: Terrain): {
   buildings: WorldBuilding[];
   warnings: string[];
@@ -150,10 +184,12 @@ export function parseWorldBuildings(raw: unknown, terrain: Terrain): {
   const parsed = parseBuildings(raw);
   const list: unknown[] = Array.isArray(raw) ? raw : isRec(raw) && Array.isArray(raw.buildings) ? raw.buildings : [];
   const holesById = new Map<string, Vec2[][]>();
+  const partsById = new Map<string, BuildingPart[]>();
   for (const b of list) {
     if (!isRec(b)) continue;
     const id = typeof b.id === 'string' ? b.id : typeof b.id === 'number' ? String(b.id) : undefined;
     if (id !== undefined && b.holes) holesById.set(id, readHoles(b.holes));
+    if (id !== undefined && b.parts) partsById.set(id, readParts(b.parts));
   }
   const buildings: WorldBuilding[] = [];
   for (const b of parsed.data) {
@@ -180,6 +216,7 @@ export function parseWorldBuildings(raw: unknown, terrain: Terrain): {
       centroid: b.centroid,
       area: Math.abs(ringArea(outline)),
       entrances: b.entrances,
+      parts: partsById.get(b.id) ?? [],
     });
   }
   return { buildings, warnings: parsed.warnings };

@@ -1,5 +1,7 @@
 import { create } from 'zustand';
+import { buildingVolumes } from './buildingMesh';
 import { RealWorld } from './RealWorld';
+import type { SolidBuilding } from './RealWorld';
 import { findSpawn } from './spawn';
 import { loadWorldData } from './worldData';
 import type { WorldData } from './worldData';
@@ -39,7 +41,10 @@ export const useWorldStore = create<WorldState>((set, get) => ({
     set({ status: 'loading', progress: 0, label: 'Loading campus data…', error: null });
     try {
       const data = await loadWorldData((progress, label) => set({ progress, label }));
-      const world = new RealWorld(data.terrain, data.buildings);
+      const solids: SolidBuilding[] = data.buildings.flatMap((b) =>
+        buildingVolumes(b).map((p) => ({ id: b.id, outline: p.outline, top: b.base + p.height })),
+      );
+      const world = new RealWorld(data.terrain, solids);
       const spawn = findSpawn(data.buildings, data.navNodes, world);
       set({ status: 'ready', progress: 1, data, world, spawn });
     } catch (e) {
