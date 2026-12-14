@@ -1,0 +1,17 @@
+{
+ "format": "float32-le",
+ "layout": "row-major; index = row * width + col; row 0 is the northernmost (min z)",
+ "origin": {
+  "lat": 43.7735,
+  "lon": -79.5019
+ },
+ "x0": -1056,
+ "z0": -892,
+ "spacing": 4,
+ "width": 515,
+ "height": 433,
+ "min": -31.38,
+ "max": 8.8,
+ "originElevationAsl": 201.1,
+ "source": "AWS Terrain Tiles (Terrarium) zoom 15"
+}

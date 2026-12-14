@@ -1,0 +1,372 @@
+import fs from 'node:fs';
+import { BBOX, OVERRIDES_PATH } from './lib/config.js';
+import { bboxOf, closestOnSegment, pointInRing, project, r2, ringCentroid, signedArea, type XZ } from './lib/geo.js';
+import { assembleMultipolygon, isClosed, wayCoords, type OsmData, type Tags } from './lib/osm.js';
+import { MassingIndex, type MassingPoly } from './massing.js';
+import type { Terrain } from './terrain.js';
+
+/**
+ * massing        – Toronto 3D Massing footprint that matches this building (reliable match)
+ * osm-height     – OSM `height` / `building:height` tag
+ * osm-levels     – OSM `building:levels` x 3.5 m
+ * massing-block  – massing footprint that lumps several buildings under one id (value is the block maximum): low confidence
+ * override       – set in overrides.json
+ * default        – typical height for the OSM building type
+ */
+export type HeightSource = 'massing' | 'osm-height' | 'osm-levels' | 'massing-block' | 'override' | 'default';
+
+export interface Entrance {
+  x: number;
+  z: number;
+  type: string;
+  synthetic: boolean;
+  /** OSM node id for real entrances */
+  osm?: number;
+  wheelchair?: string;
+  /** navgraph node id (filled in by navgraph.ts) */
+  node?: number;
+}
+
+export interface Building {
+  id: string;
+  name: string | null;
+  code: string | null;
+  aliases: string[];
+  outline: XZ[];
+  holes?: XZ[][];
+  height: number;
+  heightMax?: number;
+  heightSource: HeightSource;
+  levels: number | null;
+  buildingType: string;
+  roofShape: string | null;
+  baseY: number;
+  area: number;
+  entrances: Entrance[];
+  centroid: XZ;
+  /** how the building was matched to a massing footprint (coverage 0..1), if any */
+  massingCoverage?: number;
+}
+
+// -------------------------------------------------------------------------------------------
+// Overrides
+// -------------------------------------------------------------------------------------------
+export interface BuildingOverride {
+  match: { id?: string; name?: string };
+  name?: string;
+  code?: string;
+  aliases?: string[];
+  height?: number;
+  buildingType?: string;
+  exclude?: boolean;
+  addEntrances?: { lat: number; lon: number; type?: string }[];
+  note?: string;
+}
+export interface Overrides {
+  buildings: BuildingOverride[];
+}
+export function loadOverrides(): Overrides {
+  if (!fs.existsSync(OVERRIDES_PATH)) return { buildings: [] };
+  return JSON.parse(fs.readFileSync(OVERRIDES_PATH, 'utf8')) as Overrides;
+}
+
+// -------------------------------------------------------------------------------------------
+// Heights
+// -------------------------------------------------------------------------------------------
+const DEFAULT_HEIGHT: Record<string, number> = {
+  house: 8,
+  detached: 8,
+  semidetached_house: 8,
+  terrace: 8,
+  residential: 8,
+  bungalow: 5,
+  garage: 3,
+  garages: 3,
+  carport: 3,
+  shed: 3,
+  hut: 3,
+  cabin: 3,
+  roof: 3.5,
+  kiosk: 3,
+  storage_tank: 3,
+  greenhouse: 4,
+  barn: 6,
+  grandstand: 6,
+  stadium: 15,
+  apartments: 20,
+  dormitory: 25,
+  university: 12,
+  college: 12,
+  school: 10,
+  public: 9,
+  train_station: 8,
+  parking: 9,
+  church: 12,
+  industrial: 8,
+  retail: 8,
+  commercial: 10,
+  yes: 9,
+};
+const FALLBACK_HEIGHT = 9;
+
+export function parseMeters(v: string | undefined): number | null {
+  if (!v) return null;
+  const m = v.trim().match(/^(-?\d+(?:\.\d+)?)\s*(m|ft|')?$/i);
+  if (!m) return null;
+  const n = parseFloat(m[1]);
+  if (!(n > 0)) return null;
+  return m[2] && (m[2].toLowerCase() === 'ft' || m[2] === "'") ? n * 0.3048 : n;
+}
+
+function parseLevels(v: string | undefined): number | null {
+  if (!v) return null;
+  const n = parseFloat(v);
+  return n > 0 && n < 120 ? n : null;
+}
+
+/** Sample the building interior on a grid and look up massing footprints at each sample. */
+function massingHeight(
+  outline: XZ[],
+  holes: XZ[][],
+  idx: MassingIndex,
+): { height: number; max: number; coverage: number; idArea: number; reliable: boolean } | null {
+  const [x0, z0, x1, z1] = bboxOf(outline);
+  const area = Math.abs(signedArea(outline));
+  const step = Math.max(0.75, Math.min(3, Math.sqrt(area) / 14));
+  const hits: number[] = [];
+  const idHits = new Map<number, { n: number; area: number }>();
+  let total = 0;
+  for (let x = x0 + step / 2; x < x1; x += step)
+    for (let z = z0 + step / 2; z < z1; z += step) {
+      if (!pointInRing(x, z, outline) || holes.some((h) => pointInRing(x, z, h))) continue;
+      total++;
+      const m = idx.at(x, z);
+      if (m) {
+        hits.push(m.height);
+        const e = idHits.get(m.id) ?? { n: 0, area: m.idArea };
+        e.n++;
+        idHits.set(m.id, e);
+      }
+    }
+  if (total === 0) {
+    const c = ringCentroid(outline);
+    const m = idx.at(c[0], c[1]);
+    return m ? { height: m.height, max: m.height, coverage: 1, idArea: m.idArea, reliable: m.idArea <= area * 2.5 + 50 } : null;
+  }
+  const coverage = hits.length / total;
+  if (coverage < 0.5) return null;
+  hits.sort((a, b) => a - b);
+  // Area-weighted median: robust against small tall protrusions (penthouses, towers on podiums).
+  // The dataset sometimes gives one id (and one height: the maximum) to a whole block of buildings.
+  // The match is only reliable if the dominant id's total footprint is about this building's size.
+  const dom = [...idHits.values()].sort((p, q) => q.n - p.n)[0];
+  const reliable = dom.area <= area * 2.5 + 50;
+  return { height: hits[Math.floor(hits.length / 2)], max: hits[hits.length - 1], coverage, idArea: dom.area, reliable };
+}
+
+// -------------------------------------------------------------------------------------------
+// Names / codes
+// -------------------------------------------------------------------------------------------
+const norm = (s: string): string => s.trim().toLowerCase().replace(/\s+/g, ' ');
+
+function namesFromTags(t: Tags): { name: string | null; aliases: string[]; code: string | null } {
+  const name = t.name?.trim() || t.official_name?.trim() || t['name:en']?.trim() || t.short_name?.trim() || null;
+  const aliasSet = new Set<string>();
+  for (const k of ['alt_name', 'short_name', 'loc_name', 'official_name', 'name:en', 'old_name', 'nickname']) {
+    for (const v of (t[k] ?? '').split(';')) if (v.trim()) aliasSet.add(v.trim());
+  }
+  let code: string | null = null;
+  // York codes are 2-5 capital letters. `ref` / `short_name` sometimes carry them.
+  for (const k of ['ref', 'short_name']) {
+    const v = t[k]?.trim();
+    if (v && /^[A-Z]{2,5}$/.test(v)) {
+      code = v;
+      break;
+    }
+  }
+  if (name) aliasSet.delete(name);
+  if (code) aliasSet.delete(code);
+  return { name, aliases: [...aliasSet], code };
+}
+
+// -------------------------------------------------------------------------------------------
+// Main
+// -------------------------------------------------------------------------------------------
+export function buildBuildings(osm: OsmData, massing: MassingPoly[], overrides: Overrides, terrain: Terrain): Building[] {
+  const idx = new MassingIndex(massing);
+  const sw = project(BBOX.south, BBOX.west),
+    ne = project(BBOX.north, BBOX.east);
+  const inBox = (c: XZ): boolean => c[0] >= Math.min(sw.x, ne.x) && c[0] <= Math.max(sw.x, ne.x) && c[1] >= Math.min(sw.z, ne.z) && c[1] <= Math.max(sw.z, ne.z);
+
+  interface Raw {
+    id: string;
+    tags: Tags;
+    outer: XZ[];
+    holes: XZ[][];
+    wayNodeIds: Set<number>;
+  }
+  const raws: Raw[] = [];
+  const usedWays = new Set<number>(); // ways consumed by a building multipolygon relation
+
+  for (const rel of osm.relations.values()) {
+    if (rel.tags.type !== 'multipolygon' || !rel.tags.building || rel.tags.building === 'no') continue;
+    const parts = assembleMultipolygon(osm, rel);
+    parts.forEach((p, i) => {
+      const ids = new Set<number>();
+      for (const m of rel.members) if (m.type === 'way') osm.ways.get(m.ref)?.nodes.forEach((n) => ids.add(n));
+      raws.push({ id: i === 0 ? `r${rel.id}` : `r${rel.id}.${i}`, tags: rel.tags, outer: p.outer, holes: p.holes, wayNodeIds: ids });
+    });
+    for (const m of rel.members) if (m.type === 'way') usedWays.add(m.ref);
+  }
+  for (const w of osm.ways.values()) {
+    const b = w.tags.building;
+    if (!b || b === 'no' || !isClosed(w)) continue;
+    if (usedWays.has(w.id) && !w.tags.building) continue;
+    // A way that is only an outer member of a building relation carries no tags of its own; ways with their own building tag are standalone.
+    const c = wayCoords(osm, w);
+    if (!c) continue;
+    c.pop();
+    if (c.length < 3) continue;
+    raws.push({ id: `w${w.id}`, tags: w.tags, outer: c, holes: [], wayNodeIds: new Set(w.nodes) });
+  }
+
+  // Entrance nodes: index on a coarse grid
+  interface EntNode {
+    id: number;
+    x: number;
+    z: number;
+    type: string;
+    wheelchair?: string;
+    subway: boolean;
+  }
+  const entNodes: EntNode[] = [];
+  for (const n of osm.nodes.values()) {
+    const t = n.tags;
+    if (!t) continue;
+    if (t.entrance || t.railway === 'subway_entrance') {
+      entNodes.push({ id: n.id, x: n.x, z: n.z, type: t.entrance ?? 'subway', wheelchair: t.wheelchair, subway: t.railway === 'subway_entrance' });
+    }
+  }
+
+  const ov = overrides.buildings;
+  const byId = new Map<string, BuildingOverride[]>();
+  const byName = new Map<string, BuildingOverride[]>();
+  for (const o of ov) {
+    if (o.match.id) byId.set(o.match.id, [...(byId.get(o.match.id) ?? []), o]);
+    if (o.match.name) byName.set(norm(o.match.name), [...(byName.get(norm(o.match.name)) ?? []), o]);
+  }
+
+  const out: Building[] = [];
+  for (const r of raws) {
+    let outer = r.outer;
+    let holes = r.holes;
+    if (signedArea(outer) < 0) outer = [...outer].reverse();
+    holes = holes.map((h) => (signedArea(h) > 0 ? [...h].reverse() : h));
+    const centroid = ringCentroid(outer);
+    if (!inBox(centroid)) continue;
+    const area = Math.abs(signedArea(outer)) - holes.reduce((s, h) => s + Math.abs(signedArea(h)), 0);
+    if (area < 4) continue; // slivers / mapping noise
+
+    const t = r.tags;
+    const { name, aliases, code } = namesFromTags(t);
+    const levels = parseLevels(t['building:levels']);
+    let buildingType = t.building === 'yes' && t.amenity === 'shelter' ? 'shelter' : t.building!;
+
+    const b: Building = {
+      id: r.id,
+      name,
+      code,
+      aliases,
+      outline: outer.map(([x, z]) => [r2(x), r2(z)] as XZ),
+      height: 0,
+      heightSource: 'default',
+      levels,
+      buildingType,
+      roofShape: t['roof:shape'] ?? null,
+      baseY: 0,
+      area: Math.round(area),
+      entrances: [],
+      centroid: [r2(centroid[0]), r2(centroid[1])],
+    };
+    if (holes.length) b.holes = holes.map((h) => h.map(([x, z]) => [r2(x), r2(z)] as XZ));
+
+    // base elevation: lowest terrain sample around the outline
+    let baseY = Infinity;
+    for (const [x, z] of outer) baseY = Math.min(baseY, terrain.heightAt(x, z));
+    b.baseY = r2(baseY);
+
+    // height cascade: massing -> OSM height -> levels*3.5 -> default by type
+    const mh = massingHeight(outer, holes, idx);
+    const osmH = parseMeters(t.height) ?? parseMeters(t['building:height']);
+    if (mh?.reliable) {
+      b.height = r2(mh.height);
+      b.heightSource = 'massing';
+      b.massingCoverage = Math.round(mh.coverage * 100) / 100;
+      if (mh.max - mh.height > 1.5) b.heightMax = r2(mh.max);
+    } else if (osmH) {
+      b.height = r2(osmH);
+      b.heightSource = 'osm-height';
+    } else if (levels) {
+      b.height = r2(levels * 3.5);
+      b.heightSource = 'osm-levels';
+    } else if (mh) {
+      b.height = r2(mh.height);
+      b.heightSource = 'massing-block';
+      b.massingCoverage = Math.round(mh.coverage * 100) / 100;
+    } else {
+      b.height = DEFAULT_HEIGHT[buildingType] ?? FALLBACK_HEIGHT;
+      b.heightSource = 'default';
+    }
+
+    // entrances: OSM entrance nodes on / within 3 m of the outline (subway entrances: 15 m for stations)
+    const rings = [outer, ...holes];
+    for (const e of entNodes) {
+      const reach = e.subway ? (t.building === 'train_station' ? 15 : 0) : 3;
+      if (reach === 0) continue;
+      let d = Infinity;
+      for (const ring of rings)
+        for (let i = 0; i < ring.length; i++) {
+          const a = ring[i],
+            c = ring[(i + 1) % ring.length];
+          // cheap reject
+          if (e.x < Math.min(a[0], c[0]) - reach || e.x > Math.max(a[0], c[0]) + reach || e.z < Math.min(a[1], c[1]) - reach || e.z > Math.max(a[1], c[1]) + reach) continue;
+          d = Math.min(d, closestOnSegment(e.x, e.z, a[0], a[1], c[0], c[1]).d);
+        }
+      if (d <= reach) b.entrances.push({ x: r2(e.x), z: r2(e.z), type: e.type, synthetic: false, osm: e.id, ...(e.wheelchair ? { wheelchair: e.wheelchair } : {}) });
+    }
+
+    // overrides
+    const matches = [...(byId.get(r.id) ?? []), ...(name ? byName.get(norm(name)) ?? [] : [])];
+    let excluded = false;
+    for (const o of matches) {
+      if (o.exclude) excluded = true;
+      if (o.name) {
+        if (b.name && b.name !== o.name) b.aliases.push(b.name);
+        b.name = o.name;
+      }
+      if (o.code) b.code = o.code;
+      if (o.aliases) b.aliases.push(...o.aliases);
+      if (o.height) {
+        b.height = o.height;
+        b.heightSource = 'override';
+      }
+      if (o.buildingType) b.buildingType = o.buildingType;
+      for (const e of o.addEntrances ?? []) {
+        const p = project(e.lat, e.lon);
+        b.entrances.push({ x: r2(p.x), z: r2(p.z), type: e.type ?? 'yes', synthetic: false });
+      }
+    }
+    if (excluded) continue;
+    // dedupe aliases (case-insensitive), never repeat name/code
+    const seen = new Set<string>([norm(b.name ?? ''), norm(b.code ?? '')]);
+    b.aliases = b.aliases.filter((a) => {
+      const k = norm(a);
+      if (!k || seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+    out.push(b);
+  }
+  out.sort((a, b) => (a.id < b.id ? -1 : 1));
+  return out;
+}
