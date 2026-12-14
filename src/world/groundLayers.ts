@@ -5,8 +5,8 @@
  */
 import * as THREE from 'three';
 import { hashString } from './hash';
-import { STYLE_PRESETS } from './style/stylePreset';
-import type { GroundStyle } from './style/stylePreset';
+import { STYLE } from './style/style';
+import type { GroundStyle } from './style/style';
 import type { LandusePolygon, NavPath } from './worldData';
 import type { Terrain } from './terrain';
 import { terrainNormal } from './terrainMesh';
@@ -140,7 +140,7 @@ export function buildLanduseGeometry(
   polygons: readonly LandusePolygon[],
   mesh: Terrain,
   maxEdge = 10,
-  ground: GroundStyle = STYLE_PRESETS.a.ground,
+  ground: GroundStyle = STYLE.ground,
 ): THREE.BufferGeometry {
   const b = new TriBuilder();
   const n = new THREE.Vector3();
@@ -316,7 +316,7 @@ export interface PathGeometries {
 export function buildPathGeometries(
   paths: readonly NavPath[],
   mesh: Terrain,
-  ground: GroundStyle = STYLE_PRESETS.a.ground,
+  ground: GroundStyle = STYLE.ground,
 ): PathGeometries {
   const surface = new TriBuilder();
   const marks = new TriBuilder();

@@ -33,6 +33,7 @@ interface Props {
 export default function GameCanvas({ data, world, spawn }: Props) {
   return (
     <Canvas
+      flat // toon look: no tone mapping
       shadows="percentage"
       dpr={[1, 1.5]}
       gl={{ powerPreference: 'high-performance' }}

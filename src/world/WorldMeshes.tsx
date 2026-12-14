@@ -4,9 +4,10 @@ import * as THREE from 'three';
 import { createBuildingMaterial } from './buildingMaterial';
 import { buildBuildingsGeometry } from './buildingMesh';
 import { buildLanduseGeometry, buildPathGeometries } from './groundLayers';
+import { lightingState } from './lightingState';
 import { createGroundMaterial } from './style/groundMaterial';
+import { STYLE } from './style/style';
 import { createSurfaceMaterial, createTreeMaterial } from './style/styleMaterials';
-import { lightingState, usePreset } from './style/styleStore';
 import { buildTerrainGeometry, decimateTerrain } from './terrainMesh';
 import { buildTreeGeometries } from './treeGeometry';
 import { placeTrees, TREE_VARIANTS } from './treePlacement';
@@ -16,49 +17,41 @@ import { useWorldStore } from './worldStore';
 /** The rendered terrain mesh uses every 2nd height sample (8 m grid); collision uses the full grid. */
 const MESH_STEP = 2;
 
-/** Dispose three.js resources when they are replaced (style switch) or on unmount. */
+/** Dispose three.js resources when they are replaced or on unmount. */
 function useDispose(item: { dispose: () => void }) {
   useEffect(() => () => item.dispose(), [item]);
 }
 
-/** Terrain, ground layers and buildings: a handful of merged meshes, coloured by the style preset. */
+/** Terrain, ground layers and buildings: a handful of merged meshes, coloured by the style. */
 export function WorldMeshes({ data }: { data: WorldData }) {
-  const preset = usePreset();
   const meshTerrain = useMemo(() => decimateTerrain(data.terrain, MESH_STEP), [data]);
-  const terrain = useMemo(
-    () => buildTerrainGeometry(meshTerrain, preset.ground),
-    [meshTerrain, preset],
-  );
+  const terrain = useMemo(() => buildTerrainGeometry(meshTerrain, STYLE.ground), [meshTerrain]);
   const landuse = useMemo(
-    () => buildLanduseGeometry(data.landuse, meshTerrain, 10, preset.ground),
-    [data, meshTerrain, preset],
+    () => buildLanduseGeometry(data.landuse, meshTerrain, 10, STYLE.ground),
+    [data, meshTerrain],
   );
   const paths = useMemo(
-    () => buildPathGeometries(data.paths, meshTerrain, preset.ground),
-    [data, meshTerrain, preset],
+    () => buildPathGeometries(data.paths, meshTerrain, STYLE.ground),
+    [data, meshTerrain],
   );
   const buildings = useMemo(
-    () =>
-      buildBuildingsGeometry(data.buildings, {
-        palette: preset.building,
-        smoothNormals: preset.building.outline !== null,
-      }),
-    [data, preset],
+    () => buildBuildingsGeometry(data.buildings, { palette: STYLE.building }),
+    [data],
   );
 
-  const buildingMat = useMemo(() => createBuildingMaterial(preset), [preset]);
+  const buildingMat = useMemo(() => createBuildingMaterial(), []);
   const mats = useMemo(() => {
-    const far = createSurfaceMaterial(preset);
+    const far = createSurfaceMaterial();
     far.vertexColors = false;
-    far.color = new THREE.Color(preset.ground.far);
+    far.color = new THREE.Color(STYLE.ground.far);
     return {
-      terrain: createGroundMaterial(preset, { grassNoise: true }),
-      landuse: createGroundMaterial(preset, { polygonOffset: -1, grassNoise: true }),
-      surface: createGroundMaterial(preset, { polygonOffset: -2, pathEdge: true }),
-      marks: createGroundMaterial(preset, { polygonOffset: -3 }),
+      terrain: createGroundMaterial({ grassNoise: true }),
+      landuse: createGroundMaterial({ polygonOffset: -1, grassNoise: true }),
+      surface: createGroundMaterial({ polygonOffset: -2, pathEdge: true }),
+      marks: createGroundMaterial({ polygonOffset: -3 }),
       far,
     };
-  }, [preset]);
+  }, []);
 
   const highlightedId = useWorldStore((s) => s.highlightedId);
   const indexById = useMemo(() => {
@@ -106,14 +99,13 @@ export function WorldMeshes({ data }: { data: WorldData }) {
       <mesh geometry={paths.surface} material={mats.surface} receiveShadow />
       <mesh geometry={paths.marks} material={mats.marks} receiveShadow />
       <mesh geometry={buildings} material={buildingMat.material} castShadow receiveShadow />
-      {buildingMat.outline && <mesh geometry={buildings} material={buildingMat.outline} />}
+      <mesh geometry={buildings} material={buildingMat.outline} />
     </>
   );
 }
 
 /** Instanced trees: one InstancedMesh per variant. */
 export function Trees({ data }: { data: WorldData }) {
-  const preset = usePreset();
   const groups = useMemo(() => {
     const instances = placeTrees({
       points: data.trees.points,
@@ -126,8 +118,8 @@ export function Trees({ data }: { data: WorldData }) {
     for (const t of instances) byVariant[t.variant]!.push(t);
     return byVariant;
   }, [data]);
-  const geometries = useMemo(() => buildTreeGeometries(preset.trees), [preset]);
-  const material = useMemo(() => createTreeMaterial(preset), [preset]);
+  const geometries = useMemo(() => buildTreeGeometries(STYLE.trees), []);
+  const material = useMemo(() => createTreeMaterial(), []);
   useEffect(
     () => () => {
       geometries.forEach((g) => g.dispose());
@@ -139,12 +131,7 @@ export function Trees({ data }: { data: WorldData }) {
   return (
     <>
       {groups.map((trees, v) => (
-        <TreeVariant
-          key={`${preset.id}-${v}`}
-          geometry={geometries[v]!}
-          material={material}
-          trees={trees}
-        />
+        <TreeVariant key={v} geometry={geometries[v]!} material={material} trees={trees} />
       ))}
     </>
   );

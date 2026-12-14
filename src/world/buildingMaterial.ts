@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import type { StylePreset } from './style/stylePreset';
+import { STYLE } from './style/style';
 import { createSurfaceMaterial } from './style/styleMaterials';
 
 export interface BuildingMaterial {
-  material: THREE.MeshStandardMaterial | THREE.MeshToonMaterial;
-  /** Ink outline hull (inverted-hull, drawn with the same geometry) or null. Needs `aSmooth`. */
-  outline: THREE.MeshBasicMaterial | null;
+  material: THREE.MeshToonMaterial;
+  /** Ink outline hull material (inverted hull; needs the `aSmooth` attribute). */
+  outline: THREE.MeshBasicMaterial;
   setHighlight: (index: number) => void;
   setTime: (t: number) => void;
   /** 0 by day … 1 at night: how many windows glow. */
@@ -22,7 +22,7 @@ export interface BuildingMaterial {
 const col = (hex: string) => new THREE.Color(hex);
 
 /**
- * Stylised building material: the preset's lit material plus a facade pattern in world space.
+ * Stylised building material: the toon-lit surface plus a facade pattern in world space.
  * Walls are detected by their normal and `aInfo.w` (wall / roof / parapet), so no UVs are needed:
  *   - window grid on floors, varying with the building class (small residential windows, wide
  *     university strips, glass curtain walls) and a taller storefront row on the ground floor,
@@ -30,8 +30,8 @@ const col = (hex: string) => new THREE.Color(hex);
  *   - roofs with a parapet lip, and warm emissive windows (random per window) at dusk and night.
  * Windows fade out with screen-space frequency to avoid moiré.
  */
-export function createBuildingMaterial(preset: StylePreset): BuildingMaterial {
-  const b = preset.building;
+export function createBuildingMaterial(): BuildingMaterial {
+  const b = STYLE.building;
   const uniforms = {
     uHighlight: { value: -1 },
     uTime: { value: 0 },
@@ -52,7 +52,7 @@ export function createBuildingMaterial(preset: StylePreset): BuildingMaterial {
     uLitStr: { value: b.litStrength },
     uWallGrad: { value: b.wallGradient },
   };
-  const material = createSurfaceMaterial(preset, { roughness: 0.85 });
+  const material = createSurfaceMaterial();
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
@@ -174,25 +174,22 @@ if (abs(vBInfo.x - uHighlight) < 0.5) {
 }`,
       );
   };
-  material.customProgramCacheKey = () => `yorku-building-v2-${preset.material}`;
+  material.customProgramCacheKey = () => 'yorku-building-v3';
 
-  let outline: THREE.MeshBasicMaterial | null = null;
-  if (b.outline) {
-    const width = b.outline.width;
-    outline = new THREE.MeshBasicMaterial({ color: b.outline.color, side: THREE.BackSide });
-    outline.onBeforeCompile = (shader) => {
-      shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute vec3 aSmooth;')
-        .replace(
-          '#include <begin_vertex>',
-          `vec3 transformed = vec3(position);
+  const width = b.outline.width;
+  const outline = new THREE.MeshBasicMaterial({ color: b.outline.color, side: THREE.BackSide });
+  outline.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec3 aSmooth;')
+      .replace(
+        '#include <begin_vertex>',
+        `vec3 transformed = vec3(position);
 float dd = length((modelViewMatrix * vec4(position, 1.0)).xyz);
 // Constant-ish screen width: a base width plus a share of the distance.
 transformed += normalize(aSmooth) * (${width.toFixed(3)} + dd * 0.0014);`,
-        );
-    };
-    outline.customProgramCacheKey = () => `yorku-outline-v1-${width}`;
-  }
+      );
+  };
+  outline.customProgramCacheKey = () => `yorku-outline-v1-${width}`;
 
   return {
     material,
@@ -209,7 +206,7 @@ transformed += normalize(aSmooth) * (${width.toFixed(3)} + dd * 0.0014);`,
     },
     dispose: () => {
       material.dispose();
-      outline?.dispose();
+      outline.dispose();
     },
   };
 }
