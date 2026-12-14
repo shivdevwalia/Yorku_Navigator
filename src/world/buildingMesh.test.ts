@@ -39,6 +39,7 @@ function box(
     centroid: { x: (x0 + x1) / 2, z: (z0 + z1) / 2 },
     area: (x1 - x0) * (z1 - z0),
     entrances: [],
+    parts: [],
   };
 }
 
@@ -53,6 +54,28 @@ describe('buildBuildingsGeometry', () => {
     expect(geo.getAttribute('position').count).toBe(2 * (16 + 4));
     // 4 walls × 2 triangles + 2 roof triangles each.
     expect(geo.getIndex()!.count).toBe(2 * 10 * 3);
+  });
+
+  it('draws the parts instead of the main outline when present', () => {
+    const b = box('w1', 0, 0, 10, 10, 12);
+    const part = (x0: number, x1: number, height: number) => ({
+      outline: [
+        { x: x0, z: 0 },
+        { x: x1, z: 0 },
+        { x: x1, z: 10 },
+        { x: x0, z: 10 },
+      ],
+      holes: [],
+      height,
+      minHeight: 0,
+    });
+    b.parts = [part(0, 5, 6), part(5, 10, 20)];
+    const geo = buildBuildingsGeometry([b]);
+    expect(geo.getAttribute('position').count).toBe(2 * 20);
+    geo.computeBoundingBox();
+    expect(geo.boundingBox!.max.y).toBeCloseTo(2 + 20);
+    const info = geo.getAttribute('aInfo');
+    for (let i = 0; i < info.count; i++) expect(info.getX(i)).toBe(0);
   });
 
   it('sits on the ground (skirt below base) and reaches the roof height', () => {
