@@ -18,7 +18,11 @@ export interface TeleportRequest {
   heading: number;
 }
 
-export const teleport: { request: TeleportRequest | null } = { request: null };
+export const teleport: { request: TeleportRequest | null; cameraSnap: boolean } = {
+  request: null,
+  /** Set by the controller after a teleport: the follow camera jumps instead of gliding. */
+  cameraSnap: false,
+};
 
 /** True while the fly-over camera owns the camera (the follow camera stands down). */
 export const flight = { active: false };

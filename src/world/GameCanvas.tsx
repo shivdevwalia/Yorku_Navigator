@@ -2,6 +2,8 @@ import { Canvas, useFrame } from '@react-three/fiber';
 import { useRef } from 'react';
 import { CameraRig } from '../player/CameraRig';
 import { PlayerController } from '../player/PlayerController';
+import { FlyCamera } from '../route/FlyCamera';
+import { RouteVisuals } from '../route/RouteVisuals';
 import { DebugDriver } from './DebugDriver';
 import { Environment } from './Environment';
 import { LabelDriver } from './Labels';
@@ -41,6 +43,8 @@ export default function GameCanvas({ data, world, spawn }: Props) {
       <Trees data={data} />
       <PlayerController world={world} spawn={spawn} />
       <CameraRig world={world} />
+      <RouteVisuals world={world} />
+      <FlyCamera world={world} />
       <OverviewCamera terrain={data.terrain} />
       <LabelDriver buildings={data.buildings} />
       <DebugDriver />
