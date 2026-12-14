@@ -106,6 +106,8 @@ export interface SkyTuning {
   sunScale?: number;
   /** Multiplies the hemisphere (ambient) light intensity. */
   hemiScale?: number;
+  /** Lowest elevation (radians) of the shadow-casting light; higher means shorter, friendlier shadows. */
+  minElevation?: number;
 }
 
 export const NIGHT: Palette = {
@@ -170,7 +172,11 @@ export function skyLighting(altitude: number, tuning: SkyTuning = {}): SkyLighti
     skyZenith: pick('zenith'),
     skyHorizon: horizon,
     fogColor: horizon,
-    lightElevation: Math.max(MIN_LIGHT_ELEVATION, day > 0.02 ? altitude : 50 * RAD),
+    lightElevation: Math.max(
+      tuning.minElevation ?? MIN_LIGHT_ELEVATION,
+      MIN_LIGHT_ELEVATION,
+      day > 0.02 ? altitude : 50 * RAD,
+    ),
     windowGlow: 1 - smoothstep(-2, 8, deg),
   };
 }

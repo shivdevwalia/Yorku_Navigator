@@ -62,7 +62,7 @@ export function buildTreeGeometries(
   style: TreeStyle = STYLE_PRESETS.a.trees,
 ): THREE.BufferGeometry[] {
   const trunk = (h: number, r = 0.22) => new THREE.CylinderGeometry(r * 0.7, r, h, 5, 1, true);
-  const blob = (r: number) => new THREE.IcosahedronGeometry(r, style.soft ? 1 : 0);
+  const blob = (r: number) => new THREE.IcosahedronGeometry(r, 0);
   const cone = (r: number, h: number) => new THREE.ConeGeometry(r, h, 6, 1, true);
   const TRUNK = style.trunk;
   const round = bake(

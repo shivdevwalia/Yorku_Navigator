@@ -96,6 +96,8 @@ export interface StylePreset {
   exposure: number;
   /** Shadow softness (PCF radius) and darkness of shadowed areas is set by the hemisphere light. */
   shadowRadius: number;
+  /** Normal bias of the shadow map: higher hides shadow acne on curved walls. */
+  shadowNormalBias: number;
   building: BuildingStyle;
   ground: GroundStyle;
   trees: TreeStyle;
@@ -132,8 +134,9 @@ const A: StylePreset = {
   material: 'standard',
   toonBands: [],
   toneMapping: 'neutral',
-  exposure: 1.0,
+  exposure: 1.2,
   shadowRadius: 4,
+  shadowNormalBias: 0.16,
   building: {
     concrete: ['#f1dfc0', '#ecd6b6', '#f5e6cb', '#e6d0b0', '#efdcbd'],
     brick: ['#dd8468', '#d27a60', '#e69a7c', '#c9735f'],
@@ -148,7 +151,7 @@ const A: StylePreset = {
     glassBottom: '#7ea9c6',
     glassVariation: 0.22,
     glassStrength: 0.88,
-    storefront: '#5f8da9',
+    storefront: '#7db0cf',
     litWindow: '#ffc56e',
     litShare: 0.5,
     litStrength: 1.1,
@@ -203,9 +206,10 @@ const A: StylePreset = {
   lighting: {
     sunScale: 0.85,
     hemiScale: 1.3,
+    minElevation: (40 * Math.PI) / 180,
     palettes: {
       night: pal(0x9fb2ee, 0x6a7db8, 0x403a5c, 0x1a2558, 0x3b4478),
-      blue: pal(0xb8c2ff, 0x95a3dc, 0x6a5c78, 0x2f4596, 0xdea0b4),
+      blue: pal(0x9aaaff, 0x7088f2, 0x5a4a8c, 0x2a40a6, 0xf2a2a6),
       dawn: pal(0xffb070, 0xf6c6a8, 0x7a6c5c, 0x6f94d0, 0xffb98c),
       day: pal(0xfff0d2, 0xd8ecff, 0xa2b878, 0x5a9be6, 0xfde9d2),
     },
@@ -222,8 +226,9 @@ const B: StylePreset = {
   material: 'flat',
   toonBands: [],
   toneMapping: 'neutral',
-  exposure: 1.0,
+  exposure: 1.1,
   shadowRadius: 1,
+  shadowNormalBias: 0.18,
   building: {
     concrete: ['#f6efe3', '#efe3cf', '#f9e6c8', '#ecdcc4', '#f2e8d8'],
     brick: ['#ff907c', '#f7a278', '#ff9f90', '#f08e8e'],
@@ -238,7 +243,7 @@ const B: StylePreset = {
     glassBottom: '#5fb2da',
     glassVariation: 0.08,
     glassStrength: 0.95,
-    storefront: '#3f8fc0',
+    storefront: '#5ab6e4',
     litWindow: '#ffd27a',
     litShare: 0.55,
     litStrength: 1.2,
@@ -291,11 +296,12 @@ const B: StylePreset = {
   },
   sky: { bands: 0, clouds: 0, cloudHard: 0, sunGlow: 0.6 },
   lighting: {
-    sunScale: 1.25,
-    hemiScale: 0.8,
+    sunScale: 1.15,
+    hemiScale: 1.1,
+    minElevation: (46 * Math.PI) / 180,
     palettes: {
       night: pal(0x9db0f0, 0x6277b2, 0x3a4468, 0x16206a, 0x2f4488),
-      blue: pal(0xb4c2ff, 0x8b9fe0, 0x5f607e, 0x2b44b0, 0xf0a0b0),
+      blue: pal(0x96b0ff, 0x688cff, 0x56548e, 0x2440b8, 0xffa4a8),
       dawn: pal(0xffb678, 0xf7c9b0, 0x6f7a60, 0x4f8ee0, 0xffb08a),
       day: pal(0xfff4dc, 0xcfeaff, 0x96b878, 0x2f8cf0, 0xcdeeff),
     },
@@ -313,7 +319,8 @@ const C: StylePreset = {
   toonBands: [0.5, 0.78, 1.0],
   toneMapping: 'none',
   exposure: 1.0,
-  shadowRadius: 1,
+  shadowRadius: 2,
+  shadowNormalBias: 0.4,
   building: {
     concrete: ['#fbdca2', '#f8cfa4', '#ffe7b0', '#f4d49a', '#fcd9ac'],
     brick: ['#ee5a42', '#e64a56', '#f26b4a', '#dc4a40'],
@@ -328,7 +335,7 @@ const C: StylePreset = {
     glassBottom: '#2d8fdc',
     glassVariation: 0.1,
     glassStrength: 0.95,
-    storefront: '#2a6fc0',
+    storefront: '#4a98ea',
     litWindow: '#ffd04a',
     litShare: 0.5,
     litStrength: 1.3,
@@ -347,7 +354,7 @@ const C: StylePreset = {
       island: '#7fcb55',
       parking: '#8e92a8',
       road: '#5a5f78',
-      plaza: '#ffeccb',
+      plaza: '#efdfc2',
       water: '#2aa8ff',
     },
     athletics: '#ff6a3d',
@@ -383,9 +390,10 @@ const C: StylePreset = {
   lighting: {
     sunScale: 1.0,
     hemiScale: 1.0,
+    minElevation: (42 * Math.PI) / 180,
     palettes: {
       night: pal(0x9aa8f2, 0x6a78c0, 0x3a3d6c, 0x1a1f6a, 0x3a3f90),
-      blue: pal(0xb9c0ff, 0x9aa4e8, 0x6a5e86, 0x3a3fb0, 0xff9aa8),
+      blue: pal(0xa4aeff, 0x7c8cff, 0x6a4a94, 0x3a38c0, 0xff8fa0),
       dawn: pal(0xffb070, 0xffc8a8, 0x7a7060, 0x4a86e0, 0xffa070),
       day: pal(0xffffff, 0xdff0ff, 0xa0c870, 0x1f7fff, 0xb8e8ff),
     },

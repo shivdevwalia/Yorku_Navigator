@@ -135,7 +135,10 @@ class EnvironmentRig {
           ? THREE.NeutralToneMapping
           : THREE.NoToneMapping;
     renderer.toneMappingExposure = preset.exposure;
-    if (sun) sun.shadow.radius = preset.shadowRadius;
+    if (sun) {
+      sun.shadow.radius = preset.shadowRadius;
+      sun.shadow.normalBias = preset.shadowNormalBias;
+    }
     this.invalidate();
   }
   private readonly lightDir = new THREE.Vector3(0.4, 0.8, 0.3);
