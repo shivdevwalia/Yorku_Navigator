@@ -17,6 +17,7 @@ import { cameraState } from './cameraState';
 import { LOOK_SENSITIVITY, consumeLook, input } from './input';
 import { dampFactor } from './movement';
 import { usePlayerStore } from './playerStore';
+import { useViewStore } from '../world/viewStore';
 
 interface Props {
   world: WorldQuery;
@@ -74,6 +75,11 @@ export function CameraRig({ world }: Props) {
   }, [gl]);
 
   useFrame((state, delta) => {
+    if (useViewStore.getState().mode === 'overview') {
+      consumeLook(); // the overview camera has its own controls; drop drag/zoom meant for this rig
+      effective.current.initialised = false; // snap back behind the player when returning
+      return;
+    }
     const dt = Math.min(delta, 0.1);
     const { position } = usePlayerStore.getState();
     const t = target.current;

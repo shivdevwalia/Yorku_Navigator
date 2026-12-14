@@ -1,0 +1,135 @@
+import { describe, expect, it } from 'vitest';
+import { buildBuildingsGeometry, buildingLook, PARAPET, SKIRT } from './buildingMesh';
+import type { WorldBuilding } from './worldData';
+
+function box(
+  id: string,
+  x0: number,
+  z0: number,
+  x1: number,
+  z1: number,
+  height: number,
+  holes = false,
+): WorldBuilding {
+  const outline = [
+    { x: x0, z: z0 },
+    { x: x1, z: z0 },
+    { x: x1, z: z1 },
+    { x: x0, z: z1 },
+  ];
+  const hole = holes
+    ? [
+        { x: x0 + 3, z: z0 + 3 },
+        { x: x0 + 3, z: z1 - 3 },
+        { x: x1 - 3, z: z1 - 3 },
+        { x: x1 - 3, z: z0 + 3 },
+      ]
+    : [];
+  return {
+    id,
+    name: id,
+    named: false,
+    code: null,
+    buildingType: 'university',
+    outline,
+    holes: hole.length ? [hole] : [],
+    height,
+    base: 2,
+    top: 2 + height,
+    centroid: { x: (x0 + x1) / 2, z: (z0 + z1) / 2 },
+    area: (x1 - x0) * (z1 - z0),
+    entrances: [],
+    parts: [],
+  };
+}
+
+describe('buildBuildingsGeometry', () => {
+  it('merges buildings into one geometry with per-building indices', () => {
+    const geo = buildBuildingsGeometry([box('w1', 0, 0, 10, 10, 12), box('w2', 20, 0, 30, 10, 8)]);
+    const info = geo.getAttribute('aInfo');
+    const ids = new Set<number>();
+    for (let i = 0; i < info.count; i++) ids.add(info.getX(i));
+    expect([...ids].sort()).toEqual([0, 1]);
+    // 4 walls × 4 verts + 4 roof verts each.
+    expect(geo.getAttribute('position').count).toBe(2 * (16 + 4));
+    // 4 walls × 2 triangles + 2 roof triangles each.
+    expect(geo.getIndex()!.count).toBe(2 * 10 * 3);
+  });
+
+  it('draws the parts instead of the main outline when present', () => {
+    const b = box('w1', 0, 0, 10, 10, 12);
+    const part = (x0: number, x1: number, height: number) => ({
+      outline: [
+        { x: x0, z: 0 },
+        { x: x1, z: 0 },
+        { x: x1, z: 10 },
+        { x: x0, z: 10 },
+      ],
+      holes: [],
+      height,
+      minHeight: 0,
+    });
+    b.parts = [part(0, 5, 6), part(5, 10, 20)];
+    const geo = buildBuildingsGeometry([b]);
+    expect(geo.getAttribute('position').count).toBe(2 * 20);
+    geo.computeBoundingBox();
+    expect(geo.boundingBox!.max.y).toBeCloseTo(2 + 20);
+    const info = geo.getAttribute('aInfo');
+    for (let i = 0; i < info.count; i++) expect(info.getX(i)).toBe(0);
+  });
+
+  it('sits on the ground (skirt below base) and reaches the roof height', () => {
+    const geo = buildBuildingsGeometry([box('w1', 0, 0, 10, 10, 12)]);
+    geo.computeBoundingBox();
+    expect(geo.boundingBox!.min.y).toBeCloseTo(2 - SKIRT);
+    expect(geo.boundingBox!.max.y).toBeCloseTo(14);
+  });
+
+  it('all triangles face along their vertex normals (walls outward, roofs up), holes face inward', () => {
+    for (const hole of [false, true]) {
+      const geo = buildBuildingsGeometry([box('w1', 0, 0, 20, 20, 12, hole)]);
+      const p = geo.getAttribute('position');
+      const n = geo.getAttribute('normal');
+      const idx = geo.getIndex()!;
+      for (let i = 0; i < idx.count; i += 3) {
+        const [a, b, c] = [idx.getX(i), idx.getX(i + 1), idx.getX(i + 2)];
+        const ux = p.getX(b) - p.getX(a);
+        const uy = p.getY(b) - p.getY(a);
+        const uz = p.getZ(b) - p.getZ(a);
+        const vx = p.getX(c) - p.getX(a);
+        const vy = p.getY(c) - p.getY(a);
+        const vz = p.getZ(c) - p.getZ(a);
+        const cx = uy * vz - uz * vy;
+        const cy = uz * vx - ux * vz;
+        const cz = ux * vy - uy * vx;
+        const dot = cx * n.getX(a) + cy * n.getY(a) + cz * n.getZ(a);
+        expect(dot).toBeGreaterThan(0);
+      }
+      // Wall normals of the outer ring point away from the building centre.
+      for (let i = 0; i < p.count; i++) {
+        if (n.getY(i) === 0 && Math.abs(p.getX(i)) < 0.01 && Math.abs(n.getX(i)) > 0.5)
+          expect(n.getX(i)).toBeLessThan(0);
+      }
+    }
+  });
+
+  it('puts the roof slightly under the wall tops (parapet) for tall buildings', () => {
+    const geo = buildBuildingsGeometry([box('w1', 0, 0, 10, 10, 12)]);
+    const p = geo.getAttribute('position');
+    const n = geo.getAttribute('normal');
+    for (let i = 0; i < p.count; i++)
+      if (n.getY(i) === 1) expect(p.getY(i)).toBeCloseTo(14 - PARAPET);
+  });
+
+  it('is deterministic and varies between buildings', () => {
+    const a = buildingLook({ id: 'w123', buildingType: 'university', height: 12 });
+    const b = buildingLook({ id: 'w123', buildingType: 'university', height: 12 });
+    expect(a.color.getHex()).toBe(b.color.getHex());
+    const colors = new Set(
+      Array.from({ length: 40 }, (_, i) =>
+        buildingLook({ id: `w${i * 7919}`, buildingType: 'university', height: 12 }).color.getHex(),
+      ),
+    );
+    expect(colors.size).toBeGreaterThan(8);
+  });
+});
