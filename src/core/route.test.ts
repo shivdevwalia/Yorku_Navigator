@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseBuildings } from './data';
-import { loadNavGraph } from './navgraph';
+import { buildNavGraph, loadNavGraph } from './navgraph';
 import {
   bearingOf,
   buildSteps,
@@ -304,7 +304,9 @@ describe('makeLandmarkLookup', () => {
       [100, 60],
       [160, 60],
     ];
-    const steps = buildSteps(pts, ['footway', 'footway', 'footway'], 'Dest Hall', { landmark: lookup });
+    const steps = buildSteps(pts, ['footway', 'footway', 'footway'], 'Dest Hall', {
+      landmark: lookup,
+    });
     expect(steps.some((s) => s.landmark === 'Dest Hall')).toBe(false);
     const names = steps.map((s) => s.landmark);
     for (let i = 1; i < names.length; i++) if (names[i]) expect(names[i]).not.toBe(names[i - 1]);
@@ -461,5 +463,35 @@ describe('planRoute', () => {
     const a = ok(planRoute(graph, { x: 5, z: 0 }, vari, { avoidSteps: true }));
     const b = ok(planRoute(graph, { x: 5, z: 0 }, vari, { avoidSteps: true, walkSpeed: 2.7 }));
     expect(b.duration).toBeCloseTo(a.duration / 2);
+  });
+});
+
+describe('step-free snapping', () => {
+  // A stub (s0-s1) joined to the main network only by steps; the start is right next to the stub.
+  const graph = buildNavGraph({
+    nodes: [
+      { id: 's0', x: 0, z: 0 },
+      { id: 's1', x: 10, z: 0 },
+      { id: 'm0', x: 10, z: 20 },
+      { id: 'm1', x: 60, z: 20 },
+    ],
+    edges: [
+      { a: 's0', b: 's1', length: 10, kind: 'footway', stepFree: true },
+      { a: 's1', b: 'm0', length: 20, kind: 'steps', stepFree: false },
+      { a: 'm0', b: 'm1', length: 50, kind: 'footway', stepFree: true },
+    ],
+  });
+  const dest = { name: 'D', centroid: { x: 60, z: 20 }, entrances: [{ x: 60, z: 20 }] };
+
+  it('uses the stub with steps allowed', () => {
+    const r = planRoute(graph, { x: 5, z: 1 }, dest);
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.stepsLength).toBeGreaterThan(0);
+  });
+
+  it('snaps a start enclosed by steps onto the connected step-free network', () => {
+    const r = planRoute(graph, { x: 5, z: 1 }, dest, { avoidSteps: true });
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.stepsLength).toBe(0);
   });
 });

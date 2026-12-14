@@ -1,5 +1,6 @@
 import { useRouteStore } from '../../route/routeStore';
 import { formatDistance, formatDuration } from '../../route/tracking';
+import { StartPicker } from './StartPicker';
 
 /** Preview card for the chosen destination: distance, time, and the Go / Fly / Teleport actions. */
 export function DestinationCard() {
@@ -11,6 +12,7 @@ export function DestinationCard() {
   const stepFree = useRouteStore((s) => s.stepFree);
   const approximate = useRouteStore((s) => s.approximateEntrance);
   const flying = useRouteStore((s) => s.flying);
+  const startPlace = useRouteStore((s) => s.startPlace);
   const store = useRouteStore.getState();
 
   if (!destination || flying || status === 'arrived') return null;
@@ -34,6 +36,8 @@ export function DestinationCard() {
         </p>
       )}
 
+      <StartPicker />
+
       <label className="nav-toggle">
         <input
           type="checkbox"
@@ -46,7 +50,7 @@ export function DestinationCard() {
       <div className="nav-actions">
         {route && !noRoute && (
           <button className="nav-btn primary" onClick={() => store.start()}>
-            Go
+            {startPlace ? 'Go (take me there)' : 'Go'}
           </button>
         )}
         {route && !noRoute && (

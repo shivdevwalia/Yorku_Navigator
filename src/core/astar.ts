@@ -19,7 +19,12 @@ export type PathPoint = [x: number, z: number, y?: number];
 export const DEFAULT_KIND_COST: Readonly<Record<string, number>> = {
   footway: 1,
   connector: 1,
+  path: 1,
+  sidewalk: 1,
+  pedestrian: 1,
+  plaza: 1.05,
   crossing: 1.1,
+  cycleway: 1.15,
   steps: 1.3,
   service: 1.25,
   road: 1.4,

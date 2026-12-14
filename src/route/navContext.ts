@@ -25,7 +25,7 @@ function toCoreBuilding(b: WorldBuilding): Building {
     id: b.id,
     name: b.name,
     code: b.code,
-    aliases: [],
+    aliases: b.aliases ?? [],
     outline: b.outline.map((p) => [p.x, p.z] as [number, number]),
     height: b.height,
     levels: null,

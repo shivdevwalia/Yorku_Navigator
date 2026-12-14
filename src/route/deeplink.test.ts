@@ -24,6 +24,15 @@ describe('buildDeepLinkSearch', () => {
   it('falls back to the id and adds stepfree', () => {
     expect(buildDeepLinkSearch('', { code: null, id: 'w9' }, true)).toBe('?to=w9&stepfree=1');
   });
+  it('sets, keeps and removes from', () => {
+    expect(
+      buildDeepLinkSearch('', { code: 'VH', id: 'w1' }, false, 'york-university-station'),
+    ).toBe('?from=york-university-station&to=VH');
+    expect(buildDeepLinkSearch('?from=SCL', { code: 'VH', id: 'w1' }, false)).toBe(
+      '?from=SCL&to=VH',
+    );
+    expect(buildDeepLinkSearch('?from=SCL&to=VH', null, false, null)).toBe('');
+  });
   it('clears the destination', () => {
     expect(buildDeepLinkSearch('?to=VH&stepfree=1&from=SCL', null, false)).toBe('?from=SCL');
     expect(buildDeepLinkSearch('?to=VH', null, false)).toBe('');

@@ -316,3 +316,84 @@
     top: calc(max(12px, env(safe-area-inset-top)) + 98px);
   }
 }
+
+/* "Start from" picker in the destination card */
+.nav-start {
+  margin-top: 10px;
+}
+.nav-start-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 38px;
+  padding: 0 12px;
+  border: 1px solid #d6d6db;
+  border-radius: 12px;
+  background: #f7f7f8;
+  color: #1d1d1f;
+  font:
+    14px system-ui,
+    sans-serif;
+  text-align: left;
+  cursor: pointer;
+}
+.nav-start-toggle strong {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nav-start-label {
+  color: #666;
+}
+.nav-start-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 6px;
+  padding: 6px;
+  border: 1px solid #e3e3e7;
+  border-radius: 12px;
+  background: #fff;
+  max-height: 40vh;
+  overflow-y: auto;
+}
+.nav-start-opt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 38px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #1d1d1f;
+  font:
+    14px system-ui,
+    sans-serif;
+  text-align: left;
+  cursor: pointer;
+}
+.nav-start-opt:hover,
+.nav-start-opt.active {
+  background: #fde8ec;
+}
+.nav-start-input {
+  box-sizing: border-box;
+  min-height: 38px;
+  margin: 4px 0 2px;
+  padding: 0 10px;
+  border: 1px solid #d6d6db;
+  border-radius: 8px;
+  font:
+    16px system-ui,
+    sans-serif;
+}
+.nav-start-empty {
+  padding: 6px 10px;
+  color: #666;
+  font-size: 13px;
+}

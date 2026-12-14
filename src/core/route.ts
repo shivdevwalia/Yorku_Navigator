@@ -547,6 +547,61 @@ interface RawSegment {
   kind: string;
 }
 
+interface Components {
+  label: Int32Array;
+  main: number;
+}
+
+const stepFreeCache = new WeakMap<NavGraph, Components>();
+
+/**
+ * Connected components over the edges the trip may use (finite cost). The default network is the
+ * graph's own components; step-free components are computed once per graph and cached.
+ */
+function usableComponents(
+  graph: NavGraph,
+  costs: Float64Array,
+  options: PlanRouteOptions,
+): Components {
+  if (!options.avoidSteps && !options.kindCost) {
+    return { label: graph.component, main: graph.largestComponent };
+  }
+  const cacheable = !options.kindCost;
+  const cached = cacheable ? stepFreeCache.get(graph) : undefined;
+  if (cached) return cached;
+  const n = graph.nodeCount;
+  const label = new Int32Array(n).fill(-1);
+  const stack: number[] = [];
+  let count = 0;
+  let main = 0;
+  let mainSize = -1;
+  for (let s = 0; s < n; s++) {
+    if (label[s] !== -1) continue;
+    label[s] = count;
+    stack.push(s);
+    let size = 0;
+    while (stack.length > 0) {
+      const u = stack.pop()!;
+      size++;
+      for (let p = graph.adjStart[u]!; p < graph.adjStart[u + 1]!; p++) {
+        const v = graph.adjNode[p]!;
+        if (label[v] === -1 && costs[graph.adjEdge[p]!] !== Infinity) {
+          label[v] = count;
+          stack.push(v);
+        }
+      }
+    }
+    if (size > mainSize) {
+      mainSize = size;
+      main = count;
+    }
+    count++;
+  }
+  const result = { label, main };
+  if (cacheable) stepFreeCache.set(graph, result);
+  return result;
+}
+
 export function planRoute(
   graph: NavGraph,
   from: RouteStart,
@@ -556,9 +611,11 @@ export function planRoute(
   const maxSnap = options.maxSnapDistance ?? 150;
   const costs = edgeCostTable(graph, options);
   const mainOnly = options.restrictToLargestComponent ?? true;
+  // Components of the part of the network this trip may use (step-free trips cannot cross steps), so a
+  // door whose nearest path is a stub cut off by steps snaps to the connected network instead.
+  const comps = usableComponents(graph, costs, options);
   const accept = (e: number): boolean =>
-    costs[e] !== Infinity &&
-    (!mainOnly || graph.component[graph.edgeA[e]!] === graph.largestComponent);
+    costs[e] !== Infinity && (!mainOnly || comps.label[graph.edgeA[e]!] === comps.main);
 
   const startSnap = graph.nearestPointOnEdge(from.x, from.z, { maxDistance: maxSnap, accept });
   if (!startSnap) {

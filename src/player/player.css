@@ -51,8 +51,9 @@
 
 .jump-button {
   position: absolute;
-  right: max(24px, env(safe-area-inset-right));
-  bottom: max(28px, env(safe-area-inset-bottom));
+  /* Above the minimap (bottom-right corner), never over it. */
+  right: max(20px, env(safe-area-inset-right));
+  bottom: calc(max(12px, env(safe-area-inset-bottom)) + var(--mm-size, 130px) + 14px);
   width: 76px;
   height: 76px;
   border-radius: 50%;
