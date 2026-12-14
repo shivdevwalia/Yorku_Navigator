@@ -77,8 +77,9 @@
 
 .debug-overlay {
   position: fixed;
-  right: 12px;
-  bottom: 12px;
+  /* Top-left, under the title pill (the minimap owns the bottom-right corner). */
+  left: max(12px, env(safe-area-inset-left));
+  top: calc(max(12px, env(safe-area-inset-top)) + 44px);
   z-index: 20;
   padding: 8px 10px;
   border-radius: 8px;
@@ -103,4 +104,25 @@
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
   pointer-events: none;
   white-space: nowrap;
+}
+
+/* Narrow windows: the search bar / card span most of the width under the pill, so the stats go
+   bottom-left, above the key-help line. */
+@media (max-width: 960px) {
+  .debug-overlay {
+    top: auto;
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 40px);
+  }
+}
+
+/* Phones: the attribution is wider than the screen, so wrap it beside the minimap (bottom-left). */
+@media (max-width: 640px) {
+  .attribution {
+    left: max(12px, env(safe-area-inset-left));
+    transform: none;
+    max-width: calc(100vw - var(--mm-size, 130px) - 36px);
+    line-height: 1.25;
+    white-space: normal;
+    text-align: left;
+  }
 }

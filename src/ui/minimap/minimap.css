@@ -1,5 +1,14 @@
-.minimap {
+/* Shared size so other corner controls (jump button) can sit clear of the minimap. */
+:root {
   --mm-size: 180px;
+}
+@media (max-width: 640px), (pointer: coarse) {
+  :root {
+    --mm-size: 130px;
+  }
+}
+
+.minimap {
   --mm-btn: 28px;
   position: fixed;
   right: max(12px, env(safe-area-inset-right));
@@ -13,7 +22,6 @@
 }
 @media (max-width: 640px), (pointer: coarse) {
   .minimap {
-    --mm-size: 130px;
     --mm-btn: 26px;
   }
 }
