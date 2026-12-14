@@ -10,10 +10,22 @@ import type { Terrain } from './terrain.js';
  * osm-height     – OSM `height` / `building:height` tag
  * osm-levels     – OSM `building:levels` x 3.5 m
  * massing-block  – massing footprint that lumps several buildings under one id (value is the block maximum): low confidence
- * override       – set in overrides.json
+ * override       – set in overrides.json (`height`, or `levels` x 4 m)
+ * osm-parts      – OSM `building:part` ways cover most of the footprint: the base height is the lowest part, the parts carry the rest
  * default        – typical height for the OSM building type
  */
-export type HeightSource = 'massing' | 'osm-height' | 'osm-levels' | 'massing-block' | 'override' | 'default';
+export type HeightSource = 'massing' | 'osm-height' | 'osm-levels' | 'massing-block' | 'override' | 'osm-parts' | 'default';
+
+/** A part of a building with its own height (OSM `building:part`). Drawn on top of the building's own extrusion. */
+export interface BuildingPart {
+  /** OSM way id (`w123`) */
+  id: string;
+  outline: XZ[];
+  /** top of the part above the building base, metres */
+  height: number;
+  /** bottom of the part above the building base (overhangs, upper volumes), metres; omitted when 0 */
+  minHeight?: number;
+}
 
 export interface Entrance {
   x: number;
@@ -37,6 +49,8 @@ export interface Building {
   height: number;
   heightMax?: number;
   heightSource: HeightSource;
+  /** parts with their own heights (OSM `building:part`); omitted when none are known */
+  parts?: BuildingPart[];
   levels: number | null;
   buildingType: string;
   roofShape: string | null;
@@ -56,10 +70,16 @@ export interface BuildingOverride {
   name?: string;
   code?: string;
   aliases?: string[];
+  /** metres (marks heightSource=override) */
   height?: number;
+  /** storeys; height = levels x STOREY_HEIGHT (4 m) unless `height` is also given */
+  levels?: number;
+  /** patch OSM `building:part` ways of this building by way id (`height` in metres or `levels`) */
+  parts?: { id: string; height?: number; levels?: number }[];
   buildingType?: string;
   exclude?: boolean;
   addEntrances?: { lat: number; lon: number; type?: string }[];
+  /** free text: basis of the override */
   note?: string;
 }
 export interface Overrides {
@@ -108,6 +128,10 @@ const DEFAULT_HEIGHT: Record<string, number> = {
   yes: 9,
 };
 const FALLBACK_HEIGHT = 9;
+/** metres per storey for `levels` overrides (academic buildings have tall floors) */
+const STOREY_HEIGHT = 4;
+/** metres per storey for untagged-height OSM `building:levels` */
+const OSM_STOREY_HEIGHT = 3.5;
 
 export function parseMeters(v: string | undefined): number | null {
   if (!v) return null;
@@ -130,11 +154,15 @@ function massingHeight(
   holes: XZ[][],
   idx: MassingIndex,
 ): { height: number; max: number; coverage: number; idArea: number; reliable: boolean } | null {
+  const bArea0 = Math.abs(signedArea(outline)) - holes.reduce((s, h) => s + Math.abs(signedArea(h)), 0);
+  /** a massing polygon is trustworthy for this building if it is about the building's size (LiDAR parts) or its buildingid is (one height per id) */
+  const isReliable = (m: MassingPoly): boolean =>
+    m.source === 'gcc' ? m.area <= bArea0 * 2.5 + 50 : m.idArea <= bArea0 * 2.5 + 50;
   const [x0, z0, x1, z1] = bboxOf(outline);
   const area = Math.abs(signedArea(outline));
   const step = Math.max(0.75, Math.min(3, Math.sqrt(area) / 14));
   const hits: number[] = [];
-  const idHits = new Map<number, { n: number; area: number }>();
+  const idHits = new Map<MassingPoly, { n: number; poly: MassingPoly }>();
   let total = 0;
   for (let x = x0 + step / 2; x < x1; x += step)
     for (let z = z0 + step / 2; z < z1; z += step) {
@@ -143,15 +171,15 @@ function massingHeight(
       const m = idx.at(x, z);
       if (m) {
         hits.push(m.height);
-        const e = idHits.get(m.id) ?? { n: 0, area: m.idArea };
+        const e = idHits.get(m) ?? { n: 0, poly: m };
         e.n++;
-        idHits.set(m.id, e);
+        idHits.set(m, e);
       }
     }
   if (total === 0) {
     const c = ringCentroid(outline);
     const m = idx.at(c[0], c[1]);
-    return m ? { height: m.height, max: m.height, coverage: 1, idArea: m.idArea, reliable: m.idArea <= area * 2.5 + 50 } : null;
+    return m ? { height: m.height, max: m.height, coverage: 1, idArea: m.idArea, reliable: isReliable(m) } : null;
   }
   const coverage = hits.length / total;
   if (coverage < 0.5) return null;
@@ -160,8 +188,8 @@ function massingHeight(
   // The dataset sometimes gives one id (and one height: the maximum) to a whole block of buildings.
   // The match is only reliable if the dominant id's total footprint is about this building's size.
   const dom = [...idHits.values()].sort((p, q) => q.n - p.n)[0];
-  const reliable = dom.area <= area * 2.5 + 50;
-  return { height: hits[Math.floor(hits.length / 2)], max: hits[hits.length - 1], coverage, idArea: dom.area, reliable };
+  const reliable = isReliable(dom.poly);
+  return { height: hits[Math.floor(hits.length / 2)], max: hits[hits.length - 1], coverage, idArea: dom.poly.idArea, reliable };
 }
 
 // -------------------------------------------------------------------------------------------
@@ -170,7 +198,8 @@ function massingHeight(
 const norm = (s: string): string => s.trim().toLowerCase().replace(/\s+/g, ' ');
 
 function namesFromTags(t: Tags): { name: string | null; aliases: string[]; code: string | null } {
-  const name = t.name?.trim() || t.official_name?.trim() || t['name:en']?.trim() || t.short_name?.trim() || null;
+  const name =
+    t.name?.trim() || t.official_name?.trim() || t['name:en']?.trim() || t.short_name?.trim() || t['addr:housename']?.trim() || null;
   const aliasSet = new Set<string>();
   for (const k of ['alt_name', 'short_name', 'loc_name', 'official_name', 'name:en', 'old_name', 'nickname']) {
     for (const v of (t[k] ?? '').split(';')) if (v.trim()) aliasSet.add(v.trim());
@@ -307,7 +336,7 @@ export function buildBuildings(osm: OsmData, massing: MassingPoly[], overrides: 
       b.height = r2(osmH);
       b.heightSource = 'osm-height';
     } else if (levels) {
-      b.height = r2(levels * 3.5);
+      b.height = r2(levels * OSM_STOREY_HEIGHT);
       b.heightSource = 'osm-levels';
     } else if (mh) {
       b.height = r2(mh.height);

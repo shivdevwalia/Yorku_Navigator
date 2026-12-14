@@ -6,6 +6,7 @@ import {
   buildSteps,
   cardinalOf,
   classifyTurn,
+  hasLandmarkName,
   makeLandmarkLookup,
   planRoute,
   simplifyPolyline,
@@ -199,7 +200,7 @@ describe('buildSteps', () => {
     expect(steps.map((s) => s.kind)).toEqual(['depart', 'right', 'steps', 'crossing', 'arrive']);
     expect(steps[1]!.text).toBe('Turn right near Vari Hall');
     expect(steps[1]!.landmark).toBe('Vari Hall');
-    expect(steps[2]!.text).toBe('Take the steps near Vari Hall');
+    expect(steps[2]!.text).toBe('Take the steps'); // same landmark as the previous step: not repeated
     expect(steps[2]!.distance).toBe(0);
     expect(steps[3]!.text).toBe('Cross the road');
     expect(steps[0]!.text).toBe('Head east');
@@ -220,6 +221,112 @@ describe('makeLandmarkLookup', () => {
       'Vari Hall',
     );
     expect(makeLandmarkLookup(buildings, { maxDistance: 5 })(100, 100)).toBeUndefined();
+  });
+
+  const sq = (x: number, z: number, s: number): [number, number][] => [
+    [x, z],
+    [x + s, z],
+    [x + s, z + s],
+    [x, z + s],
+  ];
+  const mk = (id: string, name: string, outline: [number, number][], type = 'university') =>
+    parseBuildings([
+      {
+        id,
+        name,
+        outline,
+        buildingType: type,
+        entrances: [],
+        centroid: [outline[0]![0] + 10, outline[0]![1] + 10],
+      },
+    ]).data[0]!;
+
+  it('never uses unnamed buildings (name falls back to the OSM id) as landmarks', () => {
+    const unnamed = parseBuildings([
+      { id: 'w839671214', outline: sq(0, 0, 40), buildingType: 'university', centroid: [20, 20] },
+      { id: 'r42.1', outline: sq(0, 50, 40), buildingType: 'yes', centroid: [20, 70] },
+    ]).data;
+    expect(unnamed[0]!.name).toBe('w839671214'); // what the loader does
+    expect(hasLandmarkName(unnamed[0]!)).toBe(false);
+    expect(hasLandmarkName(unnamed[1]!)).toBe(false);
+    const lookup = makeLandmarkLookup(unnamed);
+    expect(lookup(20, 20)).toBeUndefined();
+    const pts: PathPoint[] = [
+      [0, 0],
+      [100, 0],
+      [100, 100],
+    ];
+    const steps = buildSteps(pts, ['footway', 'footway'], 'X', {
+      landmark: makeLandmarkLookup(unnamed, { maxDistance: 500 }),
+    });
+    expect(steps.map((s) => s.text)).toEqual(['Head east', 'Turn right', 'Arrive at X']);
+    expect(steps.every((s) => !/[wr]\d+/.test(s.text))).toBe(true);
+  });
+
+  it('ignores unnamed buildings even when they are the closest', () => {
+    const near = parseBuildings([
+      { id: 'w1', outline: sq(0, 0, 30), buildingType: 'yes', centroid: [15, 15] },
+    ]).data;
+    const far = mk('far', 'Far Hall', sq(40, 0, 30));
+    expect(makeLandmarkLookup([...near, far])(15, 15)).toBe('Far Hall');
+  });
+
+  it('prefers a larger building over a slightly closer small one', () => {
+    const small = mk('s', 'Kiosk Annex', sq(0, 0, 8)); // 64 m²
+    const big = mk('b', 'Big Hall', sq(0, 30, 80)); // 6400 m², 20 m away from (4, 10)
+    const lookup = makeLandmarkLookup([small, big]);
+    expect(lookup(4, 14)).toBe('Big Hall'); // small is 6 m away, big is 16 m away
+    expect(lookup(4, 4)).toBe('Kiosk Annex'); // inside the small one
+  });
+
+  it('skips tiny footprints and minor building types', () => {
+    const shed = mk('shed', 'Tool Shed', sq(0, 0, 5)); // 25 m²
+    const shelter = mk('bus', 'Bus Shelter', sq(0, 0, 20), 'shelter');
+    expect(makeLandmarkLookup([shed, shelter])(2, 2)).toBeUndefined();
+  });
+
+  it('falls back to the next best name when asked to avoid one', () => {
+    const a = mk('a', 'Alpha Hall', sq(0, 0, 40));
+    const b = mk('b', 'Beta Hall', sq(0, 60, 40));
+    const lookup = makeLandmarkLookup([a, b]);
+    expect(lookup(20, 20)).toBe('Alpha Hall');
+    expect(lookup(20, 20, new Set(['Alpha Hall']))).toBe('Beta Hall');
+    expect(lookup(20, 20, new Set(['Alpha Hall', 'Beta Hall']))).toBeUndefined();
+  });
+
+  it('does not name the destination or repeat the previous landmark in the steps', () => {
+    const dest = mk('d', 'Dest Hall', sq(90, 90, 40));
+    const other = mk('o', 'Other Hall', sq(60, 20, 40));
+    const lookup = makeLandmarkLookup([dest, other], { maxDistance: 200 });
+    const pts: PathPoint[] = [
+      [0, 0],
+      [100, 0],
+      [100, 60],
+      [160, 60],
+    ];
+    const steps = buildSteps(pts, ['footway', 'footway', 'footway'], 'Dest Hall', { landmark: lookup });
+    expect(steps.some((s) => s.landmark === 'Dest Hall')).toBe(false);
+    const names = steps.map((s) => s.landmark);
+    for (let i = 1; i < names.length; i++) if (names[i]) expect(names[i]).not.toBe(names[i - 1]);
+    // a custom lookup that ignores `avoid` is still filtered
+    const naive = buildSteps(pts, ['footway', 'footway', 'footway'], 'Dest Hall', {
+      landmark: () => 'Dest Hall',
+    });
+    expect(naive.every((s) => s.landmark === undefined)).toBe(true);
+  });
+
+  it('does not repeat the origin landmark on later steps', () => {
+    const o = mk('o', 'Origin Hall', sq(-20, -20, 60));
+    const e = mk('e', 'Elsewhere Hall', sq(120, 0, 60));
+    const lookup = makeLandmarkLookup([o, e], { maxDistance: 300 });
+    const pts: PathPoint[] = [
+      [0, 0],
+      [100, 0],
+      [100, 100],
+    ];
+    const steps = buildSteps(pts, ['footway', 'footway'], 'Z', { landmark: lookup });
+    expect(steps[0]!.landmark).toBe('Origin Hall');
+    expect(steps[1]!.landmark).not.toBe('Origin Hall');
   });
 });
 
@@ -253,7 +360,7 @@ describe('planRoute', () => {
     expect(r.length).toBeCloseTo(5 + 100 + 100 + 18, 1);
     expect(r.steps.map((s) => s.kind)).toEqual(['depart', 'left', 'left', 'right', 'arrive']);
     expect(r.steps[0]!.text).toBe('Head west from Scott Library');
-    expect(r.steps[3]!.text).toBe('Turn right near Vari Hall');
+    expect(r.steps[3]!.text).toBe('Turn right'); // Vari Hall is the destination: not used as a landmark
     expect(r.steps[1]!.distance).toBeCloseTo(5);
     expect(r.steps[2]!.distance).toBeCloseTo(100);
     // simplified: start, A, D, E, entrance
