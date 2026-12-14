@@ -1,0 +1,131 @@
+/* Touch controls */
+.touch-controls {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+  z-index: 5;
+}
+
+.touch-zone {
+  position: absolute;
+  top: 64px;
+  bottom: 0;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.touch-zone-move {
+  left: 0;
+  width: 45%;
+}
+
+.touch-zone-look {
+  right: 0;
+  width: 55%;
+}
+
+.joy-base,
+.joy-knob {
+  position: fixed;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.joy-base {
+  width: 120px;
+  height: 120px;
+  background: rgba(255, 255, 255, 0.18);
+  border: 2px solid rgba(255, 255, 255, 0.55);
+}
+
+.joy-knob {
+  width: 52px;
+  height: 52px;
+  background: rgba(255, 255, 255, 0.75);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+}
+
+.jump-button {
+  position: absolute;
+  right: max(24px, env(safe-area-inset-right));
+  bottom: max(28px, env(safe-area-inset-bottom));
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.8);
+  background: rgba(227, 24, 55, 0.8);
+  color: #fff;
+  font:
+    700 14px system-ui,
+    sans-serif;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.jump-button:active {
+  background: rgba(227, 24, 55, 1);
+}
+
+/* Character picker + help (temporary UI) */
+.picker {
+  position: fixed;
+  top: max(12px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+  z-index: 10;
+  font-size: 14px;
+}
+
+.picker-toggle,
+.picker-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border: none;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  color: #222;
+  font:
+    600 14px system-ui,
+    sans-serif;
+  cursor: pointer;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.2);
+}
+
+.picker-list {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: flex-end;
+}
+
+.picker-item.selected {
+  outline: 2px solid #e31837;
+}
+
+.picker-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.help {
+  position: fixed;
+  left: max(12px, env(safe-area-inset-left));
+  bottom: max(12px, env(safe-area-inset-bottom));
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.45);
+  color: #fff;
+  font-size: 12px;
+  pointer-events: none;
+  user-select: none;
+}
