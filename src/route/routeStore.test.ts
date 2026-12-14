@@ -1,0 +1,155 @@
+import buildingsRaw from '../../public/data/buildings.json?raw';
+import navgraphRaw from '../../public/data/navgraph.json?raw';
+import { Terrain } from '../world/terrain';
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { usePlayerStore } from '../player/playerStore';
+import { parseNavGeometry, parseWorldBuildings } from '../world/worldData';
+import type { WorldData } from '../world/worldData';
+import { useWorldStore } from '../world/worldStore';
+import { searchDestinations, useRouteStore } from './routeStore';
+import { flight, routeRuntime, teleport } from './runtime';
+import { tickTracker } from './tracker';
+
+let vhEntrance = { x: 0, z: 0 };
+let scottId = '';
+
+function setPlayer(x: number, z: number) {
+  usePlayerStore.setState({ position: { x, y: 0, z } });
+}
+
+beforeAll(() => {
+  const terrain = new Terrain(
+    { x0: -3000, z0: -3000, spacing: 100, width: 61, height: 61 },
+    new Float32Array(61 * 61),
+  );
+  const { buildings } = parseWorldBuildings(JSON.parse(buildingsRaw), terrain);
+  const navRaw = JSON.parse(navgraphRaw);
+  const nav = parseNavGeometry(navRaw);
+  const data = {
+    terrain,
+    buildings,
+    landuse: [],
+    trees: { points: [], woods: [] },
+    paths: nav.paths,
+    navNodes: nav.nodes,
+    navRaw,
+    warnings: [],
+  } as WorldData;
+  useWorldStore.setState({ data, status: 'ready', rendered: true });
+  const vh = buildings.find((b) => b.code === 'VH')!;
+  vhEntrance = { x: vh.entrances[0]!.x, z: vh.entrances[0]!.z };
+  scottId = searchDestinations('Scott Library', 1)[0]!.id;
+});
+
+beforeEach(() => {
+  useRouteStore.getState().setDestination(null);
+  useRouteStore.setState({ stepFree: false });
+  teleport.request = null;
+  flight.active = false;
+  setPlayer(vhEntrance.x, vhEntrance.z);
+});
+
+describe('route store', () => {
+  it('has the documented shape and starts idle', () => {
+    const s = useRouteStore.getState();
+    expect(s.status).toBe('idle');
+    expect(s.destination).toBeNull();
+    expect(s.route).toBeNull();
+    expect(typeof s.setDestination).toBe('function');
+  });
+
+  it('plans a route and highlights the building', () => {
+    useRouteStore.getState().setDestination(scottId);
+    const s = useRouteStore.getState();
+    expect(s.status).toBe('navigating');
+    expect(s.destination?.name).toMatch(/Scott/);
+    expect(s.route!.polyline.length).toBeGreaterThan(1);
+    expect(s.route!.steps.at(-1)!.kind).toBe('arrive');
+    expect(useWorldStore.getState().highlightedId).toBe(scottId);
+  });
+
+  it('clears everything on cancel', () => {
+    useRouteStore.getState().setDestination(scottId);
+    useRouteStore.getState().cancel();
+    const s = useRouteStore.getState();
+    expect(s.status).toBe('idle');
+    expect(s.route).toBeNull();
+    expect(useWorldStore.getState().highlightedId).toBeNull();
+  });
+
+  it('says to walk closer to a path when the player is far from the network', () => {
+    setPlayer(50000, 50000);
+    useRouteStore.getState().setDestination(scottId);
+    const s = useRouteStore.getState();
+    expect(s.status).toBe('no-route');
+    expect(s.message).toMatch(/closer to a path/i);
+    expect(s.destination).not.toBeNull();
+  });
+
+  it('recovers by itself once the player is back near a path', () => {
+    setPlayer(50000, 50000);
+    useRouteStore.getState().setDestination(scottId);
+    tickTracker(9_000); // notes where the player was when planning failed
+    setPlayer(vhEntrance.x, vhEntrance.z);
+    tickTracker(12_000);
+    expect(useRouteStore.getState().status).toBe('navigating');
+  });
+
+  it('replans when the step-free toggle changes', () => {
+    useRouteStore.getState().setDestination(scottId);
+    const before = useRouteStore.getState().route;
+    useRouteStore.getState().setStepFree(true);
+    const s = useRouteStore.getState();
+    expect(s.stepFree).toBe(true);
+    expect(s.route).not.toBe(before);
+    expect(s.route?.steps.some((x) => x.kind === 'steps') ?? false).toBe(false);
+  });
+});
+
+describe('live tracking', () => {
+  it('trims the route as the player walks and reports the remaining distance', () => {
+    useRouteStore.getState().setDestination(scottId);
+    const route = useRouteStore.getState().route!;
+    const mid = route.polyline[Math.floor(route.polyline.length / 2)]!;
+    setPlayer(mid[0], mid[1]);
+    tickTracker(1000);
+    const p = useRouteStore.getState().progress!;
+    expect(p.along).toBeGreaterThan(0);
+    expect(p.remainingLength).toBeLessThan(route.length);
+    expect(p.remainingPolyline[0]![0]).toBeCloseTo(mid[0], 0);
+    expect(routeRuntime.along).toBeCloseTo(p.along, 3);
+  });
+
+  it('arrives within 12 m of the entrance', () => {
+    useRouteStore.getState().setDestination(scottId);
+    const route = useRouteStore.getState().route!;
+    const end = route.polyline.at(-1)!;
+    setPlayer(end[0] + 8, end[1]);
+    tickTracker(1000);
+    expect(useRouteStore.getState().status).toBe('arrived');
+    useRouteStore.getState().finishArrival();
+    expect(useRouteStore.getState().status).toBe('idle');
+  });
+
+  it('reroutes after 2 s more than 25 m off the route', () => {
+    useRouteStore.getState().setDestination(scottId);
+    const first = useRouteStore.getState().route!;
+    // A real path point far from the route: the VH entrance's neighbour 60 m east of the route start.
+    const far = { x: first.polyline[0]![0] + 80, z: first.polyline[0]![1] };
+    setPlayer(far.x, far.z);
+    tickTracker(1000);
+    expect(useRouteStore.getState().route).toBe(first); // not yet
+    tickTracker(3200);
+    const s = useRouteStore.getState();
+    expect(s.route).not.toBe(first);
+    expect(s.status === 'navigating' || s.status === 'no-route').toBe(true);
+  });
+
+  it('teleports to the entrance by queueing a request for the controller', () => {
+    useRouteStore.getState().setDestination(scottId);
+    useRouteStore.getState().teleportToDestination();
+    const end = useRouteStore.getState().route!.polyline.at(-1)!;
+    expect(teleport.request).not.toBeNull();
+    expect(Math.hypot(teleport.request!.x - end[0], teleport.request!.z - end[1])).toBeLessThan(4);
+  });
+});

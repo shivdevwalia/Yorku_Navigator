@@ -82,6 +82,8 @@ export interface WorldData {
   paths: NavPath[];
   /** Navgraph node positions (used to find a spawn point on a walkway). */
   navNodes: Vec2[];
+  /** The raw navgraph JSON, kept so routing can build its graph without fetching it twice. */
+  navRaw?: unknown;
   warnings: string[];
 }
 
@@ -397,6 +399,7 @@ export async function loadWorldData(
     trees: parseTrees(treesRaw),
     paths: nav.paths,
     navNodes: nav.nodes,
+    navRaw,
     warnings,
   };
 }
