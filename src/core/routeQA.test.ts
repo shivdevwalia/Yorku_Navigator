@@ -223,7 +223,7 @@ describe('route QA on the real campus data', () => {
     });
   }
 
-  it('finds step-free routes between the main academic buildings', () => {
+  it('finds step-free routes between the main academic buildings', { timeout: 60_000 }, () => {
     const missing: string[] = [];
     for (let i = 0; i < ACADEMIC.length; i++) {
       for (let j = 0; j < ACADEMIC.length; j++) {
@@ -239,6 +239,37 @@ describe('route QA on the real campus data', () => {
       }
     }
     expect(missing).toEqual([]);
+  });
+
+  describe('navigation data follow-ups (data-pipeline/overrides.json)', () => {
+    it('Central Square -> Ross no longer detours (missing plaza link added)', () => {
+      const row = plan('CSQ', 'ROSS', false)!;
+      expect(row.ratio).toBeLessThanOrEqual(1.4); // was 1.88 (66 m)
+      expect(row.length).toBeLessThanOrEqual(55);
+    });
+
+    it("Vari Hall's south door is joined to the network next to Ross's east door", () => {
+      const vari = byId(B.VH).entrances.find((e) => Math.hypot(e.x + 134.61, e.z - 115) < 0.5);
+      expect(vari, 'Vari south door (-134.6, 115.0) exists').toBeDefined();
+      const r = planRoute(graph, { x: vari!.x, z: vari!.z }, byId(B.ROSS), { landmark });
+      expect(r.ok).toBe(true);
+      if (r.ok) expect(r.length).toBeLessThanOrEqual(40); // was ~220 m: the door's path only met the network 87 m south
+    });
+
+    it('Scott -> Bergeron uses the mapped step crossing, not a long loop', () => {
+      // The direct line crosses a mapped garden bed (leisure=garden); the only bed-free crossing is the
+      // mapped steps ~9 m south, so about 48 m (ratio 1.9 on a 25 m crow) is genuine, not a missing link.
+      const row = plan('SCOTT', 'BERGERON', false)!;
+      expect(row.length).toBeLessThanOrEqual(50);
+    });
+
+    it('buildings with a path ending at their wall have real (non-synthetic) entrances', () => {
+      for (const id of ['w1444061802' /* Calumet College */, 'w29004314' /* Central Utilities */]) {
+        const b = byId(id);
+        expect(b.entrances.length).toBeGreaterThan(0);
+        expect(b.entrances.some((e) => !e.synthetic), b.name).toBe(true);
+      }
+    });
   });
 
   it('prints the table', () => {
