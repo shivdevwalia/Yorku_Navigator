@@ -46,7 +46,7 @@ export const useWorldStore = create<WorldState>((set, get) => ({
         buildingVolumes(b).map((p) => ({ id: b.id, outline: p.outline, top: b.base + p.height })),
       );
       const world = new RealWorld(data.terrain, solids);
-      const spawn = findSpawn(data.buildings, data.navNodes, world);
+      const spawn = findSpawn(data.buildings, data.navNodes, world, 'VH', undefined, data.paths);
       // Start facing the building, with the camera behind the player (on the open side).
       usePlayerStore.setState({ heading: spawn.heading });
       cameraState.yaw = spawn.heading + Math.PI;
