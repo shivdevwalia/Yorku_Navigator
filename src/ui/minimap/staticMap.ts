@@ -58,7 +58,7 @@ export const MAP_COLORS = {
   footwayCasing: '#d7d0bf',
   building: '#dad2c6',
   buildingStroke: '#bdb2a3',
-  buildingNamed: '#d6b9b0',
+  buildingNamed: '#d9c1b8',
   buildingNamedStroke: '#a8786c',
 } as const;
 
