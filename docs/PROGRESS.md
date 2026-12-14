@@ -55,7 +55,7 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | 4 | Art style test (3 presets) + dusk/labels/spawn fixes | `feat/p2-style-test` | [#9](https://github.com/shivdevwalia/Yorku_Navigator/pull/9) | merged |
 
 ## Known follow-ups
-- Production bundle is about 1 MB (278 kB gzipped). Code-split in Phase 2.
+- Bundle: main chunk 166 kB + lazy 3D chunk ~1 MB.
 - Heights still low confidence for colleges (capped 20 m), Steacie, First Student Centre, Behavioural Sciences (9 m).
 - Synthetic-only entrances: Winters College, Calumet College, Neuroscience Lab, Central Utilities, Winters
   Residence, Sobeys Stadium. Need real entrance points.
@@ -66,11 +66,19 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 - World known issues: courtyards not walkable (outline-only collision); buildings are boxes + shader.
 - R3F 8 / drei 9 chosen for React 18 compatibility. Consider upgrading to React 19 + R3F 9 later.
 
-## Planned next waves
-- **Wave 3:** 2D debug map (data vs satellite); 3D world: terrain, ground layers, extruded buildings.
-- **Wave 4:** style test (2–3 looks around Vari Hall) → user picks one; sky, sun, shadows; hook the
-  character into the real world (terrain height + building collision).
-- **Wave 5 (Phase 4):** search UI, routing on the real graph, route visuals, minimap.
+## Remaining work (see IMPLEMENTATION_PLAN.md phases)
+- **Wave 6 (after the style pick):** finalize the chosen style (default, delete picker, losing presets and
+  `window.__debug`); data follow-ups (missing OSM links Scott→Bergeron and Central Square→Ross, Vari Hall south
+  door, synthetic-only entrances) via `data-pipeline/overrides.json`.
+- **Phase 5 — Landmarks + detail:** hand-modelled landmark buildings (Vari Hall rotunda, Scott Library, Bergeron,
+  Student Centre, York Lanes, Ross, Aviva, subway entrances) in the chosen style; real roof shapes; doors/awnings
+  at entrances; wall signage with building codes; props (benches, lamp posts, bike racks, bus shelters).
+- **Phase 6 — Polish + life:** final lighting/post-fx, seasons (snow), pedestrians on paths, buses on roads,
+  birds, footstep/ambient sound, cinematic intro flyover.
+- **Phase 7 — Game features:** bike + fly modes, achievements, orientation quests, collectibles + campus
+  completion %, "My classes" (route to a room like CLH 110).
+- **Phase 8 — Launch:** perf pass on a real GPU and phones, quality presets, onboarding, About/attribution
+  screen, privacy-friendly analytics, deploy (Vercel/Netlify), test with first-year students.
 
 ## Decisions log
 - 2026-12-14: Stylized game look on accurate real geography. Open data only, no Google tiles or API keys.
