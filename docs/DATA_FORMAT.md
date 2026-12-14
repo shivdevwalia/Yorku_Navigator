@@ -35,31 +35,49 @@ The app never calls an outside map service at runtime; it only loads these files
 | `outline` | Point[] | outer ring |
 | `holes` | Point[][] (optional) | inner rings (courtyards) |
 | `height` | number | building height in metres above its base (see `heightSource`) |
-| `heightMax` | number (optional) | tallest massing part, only present when it is > 1.5 m above `height` (towers on podiums) |
-| `heightSource` | string | `massing`, `osm-height`, `osm-levels`, `massing-block`, `override`, `default` (below) |
+| `heightMax` | number (optional) | tallest massing part or `parts` entry, only present when it is > 1.5 m above `height` (towers on podiums) |
+| `heightSource` | string | `massing`, `osm-height`, `osm-levels`, `osm-parts`, `massing-block`, `override`, `default` (below) |
+| `parts` | Part[] (optional) | `building:part` volumes that rise above `height` (towers, rotundas) or hang above the ground (overhangs). See below. Absent for most buildings. Old readers can ignore it |
 | `levels` | number \| null | OSM `building:levels` |
 | `buildingType` | string | OSM `building=*` value (`university`, `dormitory`, `apartments`, `house`, `train_station`, ...); bus shelters are `shelter` |
 | `roofShape` | string \| null | OSM `roof:shape` if present (rarely) |
 | `baseY` | number | lowest terrain height along the outline (relative to origin); extrude from here |
 | `area` | number | footprint area in m² (rounded) |
 | `centroid` | Point | area centroid |
-| `entrances` | Entrance[] | see below; may be empty |
+| `entrances` | Entrance[] | see below; may be empty. Surveyed OSM entrance nodes within 3 m of the outline are used (up to 6 m when no other building is closer than 3 m) |
 | `massingCoverage` | number (optional) | 0–1 share of the footprint covered by the matched massing polygons |
 
-**Height sources** (cascade, first that applies):
+**Height sources** (cascade, first that applies; `override` from `overrides.json` always wins):
 
-1. `massing`: Toronto 3D Massing footprint matches the OSM outline. Matching samples the OSM polygon on a grid
-   (≤ 3 m) and looks up the massing polygon at every sample; the height is the area-weighted **median** of the
-   covered samples (robust to small tall parts). It must cover ≥ 50 % of the footprint **and** the massing
-   `buildingid` must be about the same size as the OSM building (total footprint ≤ 2.5× + 50 m²). Many York
-   buildings share one massing id/height (for example one 42 m block for Ross, Scott Library and Curtis Lecture
-   Halls), and a lot of footprints are exactly 30.0 m, so those matches are *not* trusted as `massing`.
+1. `massing`: Toronto 3D Massing footprint that matches the OSM outline. The massing file has two kinds of
+   footprints: *Geospatial Competency Centre* (LiDAR, one height per **part**, trustworthy even when one
+   `buildingid` groups many parts) and *City Planning* (one height per `buildingid`, usually the block maximum).
+   City Planning footprints of exactly 30.0 m (6,194 of ~9,500 campus footprints) are a placeholder and are
+   dropped. Matching samples the OSM polygon on a grid (≤ 3 m) and looks up the massing polygon at every sample;
+   the height is the area-weighted **median** of the covered samples. It must cover ≥ 50 % of the footprint **and**
+   be about the building's size (LiDAR: the polygon's own area; City Planning: the whole `buildingid` footprint,
+   ≤ 2.5× + 50 m²). The big central blocks (Ross, Scott, Curtis, Central Square share one 42 m id) fail this test.
 2. `osm-height`: OSM `height` or `building:height` (metres or feet).
 3. `osm-levels`: `building:levels × 3.5 m`.
-4. `massing-block`: the lumped massing value from above (a block maximum: **low confidence**, usually an
-   over-estimate for the lower buildings in the block).
-5. `override`: set by `overrides.json` (wins over everything).
-6. `default`: typical height for the OSM building type (house 8 m, garage 3 m, university 12 m, ...).
+4. `massing-block`: the lumped City Planning value from above (a block maximum: **low confidence**). Residential
+   types keep the value; other buildings are capped at 20 m (12 m under 400 m²).
+5. `osm-parts`: only for buildings that would otherwise be `massing-block`/`default`: OSM `building:part` ways cover
+   ≥ 50 % of the footprint, and `height` is the lowest sizeable part (≥ 10 % of the covered area).
+6. `override`: set by `overrides.json` (`height`, or `levels × 4 m`).
+7. `default`: typical height for the OSM building type (house 8 m, garage 3 m, university 12 m, ...).
+
+### Part
+
+`parts` (optional) lists OSM `building:part` ways inside the building. Draw the building outline extruded to
+`height`, then each part extruded from `minHeight` (default 0) to `height`. Only parts that rise more than 1.5 m above
+the building's `height`, or that have a `minHeight` (overhangs), are listed.
+
+| field | type | meaning |
+|---|---|---|
+| `id` | string | OSM way id (`w123`) |
+| `outline` | Point[] | outer ring (same conventions as buildings) |
+| `height` | number | top of the part above the building base, metres |
+| `minHeight` | number (optional) | bottom of the part above the base, metres (omitted when 0) |
 
 ### Entrance
 
@@ -178,8 +196,11 @@ Manual fixes applied during `npm run build`:
 ```
 
 `match` is an OSM `name` (case-insensitive) or id. Optional fields: `name`, `code`, `aliases` (merged),
-`height` (sets `heightSource: "override"`), `buildingType`, `exclude: true`, and
-`addEntrances: [{lat, lon, type?}]`. Only put codes in that you are sure about; an unknown code stays `null`.
+`height` (metres) or `levels` (storeys × 4 m), both set `heightSource: "override"`, `buildingType`, `exclude: true`,
+`addEntrances: [{lat, lon, type?}]`, `note` (free text: the basis of the override) and
+`parts: [{id, height? | levels?, remove?}]`. A height/levels override drops the building's OSM `building:part`
+volumes unless `parts` is given (use `"parts": []` to keep them all); listed ids get their height patched or are
+removed. Only put codes in that you are sure about; an unknown code stays `null`.
 
 ## Attribution
 

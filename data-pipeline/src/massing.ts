@@ -13,10 +13,18 @@ export interface MassingPoly {
   bbox: [number, number, number, number];
   /** total (unique) footprint area sharing this buildingid, m². Large values mean the dataset lumps several buildings together. */
   idArea: number;
+  /** this polygon's own footprint area, m² */
+  area: number;
+  /**
+   * `gcc` = "Geospatial Competency Centre" (per-part heights from LiDAR: every polygon has its own height, so the
+   * height of a polygon is trustworthy even though one buildingid groups many parts / buildings);
+   * `cp` = "City Planning" (one height per buildingid, usually the block maximum; exactly 30 m is a placeholder).
+   */
+  source: 'gcc' | 'cp';
 }
 
 interface GeoFeature {
-  properties: { buildingid: number; bldgheight: number; baseelev: number };
+  properties: { buildingid: number; bldgheight: number; baseelev: number; source?: string };
   geometry: { type: 'Polygon' | 'MultiPolygon'; coordinates: number[][][] | number[][][][] };
 }
 
@@ -40,6 +48,9 @@ export function loadMassing(): MassingPoly[] {
   for (const f of j.features) {
     const h = f.properties.bldgheight;
     if (!(h > 0)) continue;
+    const source = f.properties.source === 'City Planning' ? 'cp' : 'gcc';
+    // City Planning gives 6194 of the ~9500 campus footprints exactly 30.0 m under one buildingid: a placeholder, not a measurement.
+    if (source === 'cp' && h === 30) continue;
     const parts = f.geometry.type === 'Polygon' ? [f.geometry.coordinates as number[][][]] : (f.geometry.coordinates as number[][][][]);
     for (const part of parts) {
       const rings = part.map(toRing).filter((r) => r.length >= 3);
@@ -52,6 +63,8 @@ export function loadMassing(): MassingPoly[] {
       }
       polys.push({
         idArea: 0,
+        area: a,
+        source,
         id: f.properties.buildingid,
         height: h,
         baseElev: f.properties.baseelev,

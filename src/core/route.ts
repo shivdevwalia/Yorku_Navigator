@@ -27,8 +27,16 @@ export interface RouteStart {
   y?: number;
 }
 
-/** Returns a human-friendly name for something near (x, z), or null/undefined if nothing is close. */
-export type LandmarkLookup = (x: number, z: number) => string | null | undefined;
+/**
+ * Returns a human-friendly name for something near (x, z), or null/undefined if nothing is close.
+ * `avoid` lists names that must not be returned (the lookup should fall back to the next best one);
+ * callers also drop an avoided name from a lookup that ignores the argument.
+ */
+export type LandmarkLookup = (
+  x: number,
+  z: number,
+  avoid?: ReadonlySet<string>,
+) => string | null | undefined;
 
 export interface TurnThresholds {
   /** Heading changes below this many degrees count as "straight" (no instruction). Default 25. */
@@ -274,30 +282,78 @@ export interface LandmarkOptions {
   maxDistance?: number;
   /** Building ids that must never be used as landmarks. */
   exclude?: readonly string[];
+  /** Footprints smaller than this (m²) are never landmarks (default 40). */
+  minArea?: number;
 }
 
-/** Builds a `LandmarkLookup` returning the name of the nearest building (by footprint distance). */
+/** OSM-style ids (`w839671214`, `r123.1`), which the data loader uses as the name of unnamed buildings. */
+const OSM_ID_NAME = /^[wrn]\d+(?:\.\d+)?$/i;
+
+/** Building types that make poor landmarks (sheds, shelters, ...). */
+const MINOR_TYPES = new Set([
+  'shelter',
+  'roof',
+  'garage',
+  'garages',
+  'carport',
+  'shed',
+  'hut',
+  'cabin',
+  'kiosk',
+  'storage_tank',
+  'service',
+  'transformer_tower',
+  'toilets',
+]);
+
+/** True if `b` has a real, human-readable name (not an id or empty fallback). */
+export function hasLandmarkName(b: Pick<Building, 'id' | 'name'>): boolean {
+  const name = b.name?.trim();
+  return !!name && name !== b.id && !OSM_ID_NAME.test(name);
+}
+
+function ringArea(outline: readonly (readonly [number, number])[]): number {
+  let a = 0;
+  for (let i = 0, j = outline.length - 1; i < outline.length; j = i++) {
+    a += outline[j]![0] * outline[i]![1] - outline[i]![0] * outline[j]![1];
+  }
+  return Math.abs(a) / 2;
+}
+
+/**
+ * Builds a `LandmarkLookup` returning the name of a nearby named building. Unnamed buildings (whose
+ * "name" is just an OSM id), tiny footprints and sheds/shelters are never used. Larger buildings are
+ * preferred: the score is the footprint distance plus a penalty of up to 20 m for small footprints.
+ * Returns undefined when nothing suitable is within `maxDistance`.
+ */
 export function makeLandmarkLookup(
   buildings: readonly Building[],
   options: LandmarkOptions = {},
 ): LandmarkLookup {
   const maxDistance = options.maxDistance ?? 60;
+  const minArea = options.minArea ?? 40;
   const excluded = new Set(options.exclude ?? []);
-  const candidates = buildings.filter((b) => b.name && !excluded.has(b.id));
-  return (x, z) => {
-    let best: Building | undefined;
-    let bestD = maxDistance;
-    for (const b of candidates) {
+  const candidates = buildings
+    .filter((b) => hasLandmarkName(b) && !excluded.has(b.id) && !MINOR_TYPES.has(b.buildingType))
+    .map((b) => ({ b, area: b.outline.length >= 3 ? ringArea(b.outline) : 0 }))
+    .filter((c) => c.b.outline.length < 3 || c.area >= minArea);
+  return (x, z, avoid) => {
+    let best: string | undefined;
+    let bestScore = Infinity;
+    for (const { b, area } of candidates) {
+      if (avoid?.has(b.name)) continue;
       const d =
         b.outline.length >= 3
           ? distanceToOutline(x, z, b.outline)
           : Math.hypot(b.centroid.x - x, b.centroid.z - z);
-      if (d <= bestD) {
-        bestD = d;
-        best = b;
+      if (d > maxDistance) continue;
+      const score = d + 20 * (1 - Math.min(1, Math.sqrt(area) / 80));
+      if (score < bestScore) {
+        bestScore = score;
+        best = b.name;
       }
     }
-    return best?.name;
+    return best;
   };
 }
 
@@ -357,8 +413,14 @@ export function buildSteps(
   > = {},
 ): RouteStep[] {
   const n = points.length;
-  const landmarkOf = (p: PathPoint): string | undefined =>
-    options.landmark?.(p[0], p[1]) ?? undefined;
+  // Never name the destination, the origin landmark, or repeat the previous step's landmark.
+  const baseAvoid = new Set<string>(destinationName ? [destinationName] : []);
+  const landmarkOf = (p: PathPoint, extraAvoid?: string): string | undefined => {
+    const avoid = new Set(baseAvoid);
+    if (extraAvoid) avoid.add(extraAvoid);
+    const lm = options.landmark?.(p[0], p[1], avoid) ?? undefined;
+    return lm && !avoid.has(lm) ? lm : undefined;
+  };
   if (n < 2) {
     const p = points[0] ?? [0, 0];
     return [
@@ -429,6 +491,8 @@ export function buildSteps(
   const steps: RouteStep[] = [];
   const startBearing = bearing[0]!;
   const startLandmark = landmarkOf(points[0]!);
+  if (startLandmark) baseAvoid.add(startLandmark);
+  let prevLandmark: string | undefined;
   steps.push({
     kind: 'depart',
     text: `Head ${cardinalOf(startBearing)}${startLandmark ? ` from ${startLandmark}` : ''}`,
@@ -441,7 +505,9 @@ export function buildSteps(
   let prevS = 0;
   for (const m of maneuvers) {
     const p = points[m.vertex]!;
-    const lm = landmarkOf(p);
+    // Don't repeat the previous step's landmark ("near Ross" on every turn).
+    const lm = landmarkOf(p, prevLandmark);
+    prevLandmark = lm;
     steps.push({
       kind: m.kind,
       text: stepText(m.kind, lm, destinationName),
