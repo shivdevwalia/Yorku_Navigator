@@ -144,6 +144,14 @@ export function footprintBase(outline: readonly Vec2[], terrain: Terrain): numbe
   return Number.isFinite(lo) ? lo : 0;
 }
 
+/** The volumes to draw / collide for a building: its `parts` if the data has them, else the building. */
+export function buildingVolumes(
+  b: Pick<WorldBuilding, 'outline' | 'holes' | 'height' | 'parts'>,
+): BuildingPart[] {
+  if (b.parts.length > 0) return b.parts;
+  return [{ outline: b.outline, holes: b.holes, height: b.height, minHeight: 0 }];
+}
+
 export function parseTerrain(meta: unknown, bin: ArrayBuffer): Terrain {
   if (!isRec(meta)) throw new Error('terrain.json: expected an object');
   const x0 = num(meta.x0);

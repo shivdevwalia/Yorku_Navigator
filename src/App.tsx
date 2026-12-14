@@ -47,6 +47,10 @@ export function App() {
             : 'WASD / arrows move · Shift run · Space jump · drag to look · wheel zoom · O overview · F3 stats'}
         </div>
       )}
+      <div className="attribution">
+        © OpenStreetMap contributors · Contains information licensed under the Open Government
+        Licence – Toronto
+      </div>
       <DebugOverlay />
       <LoadingScreen />
     </>

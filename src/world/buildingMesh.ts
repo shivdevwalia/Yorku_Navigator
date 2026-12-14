@@ -6,8 +6,8 @@
  */
 import * as THREE from 'three';
 import { hashString } from './hash';
-import type { BuildingPart, WorldBuilding } from './worldData';
-import { ringArea } from './worldData';
+import type { WorldBuilding } from './worldData';
+import { buildingVolumes, ringArea } from './worldData';
 import type { Vec2 } from './WorldQuery';
 
 export const STYLE_CONCRETE = 0;
@@ -50,14 +50,6 @@ export function buildingLook(b: Pick<WorldBuilding, 'id' | 'buildingType' | 'hei
   // Subtle brightness / hue wobble per building.
   color.offsetHSL((r - 0.5) * 0.015, 0, (r2 - 0.5) * 0.06);
   return { style, color };
-}
-
-/** The volumes to draw / collide for a building: its `parts` if the data has them, else the building. */
-export function buildingVolumes(
-  b: Pick<WorldBuilding, 'outline' | 'holes' | 'height' | 'parts'>,
-): BuildingPart[] {
-  if (b.parts.length > 0) return b.parts;
-  return [{ outline: b.outline, holes: b.holes, height: b.height, minHeight: 0 }];
 }
 
 /**

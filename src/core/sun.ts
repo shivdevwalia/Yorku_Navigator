@@ -134,10 +134,10 @@ export function skyLighting(altitude: number): SkyLighting {
   return {
     day,
     lightColor: pick('light'),
-    lightIntensity: 0.55 + 1.85 * day * (0.55 + 0.45 * high),
+    lightIntensity: 0.7 + 1.7 * day * (0.55 + 0.45 * high),
     hemiSky: pick('hemiSky'),
     hemiGround: pick('hemiGround'),
-    hemiIntensity: 0.55 + 0.4 * day,
+    hemiIntensity: 0.75 + 0.3 * day,
     skyZenith: pick('zenith'),
     skyHorizon: horizon,
     fogColor: horizon,

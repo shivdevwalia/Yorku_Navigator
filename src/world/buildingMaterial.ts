@@ -67,7 +67,8 @@ float bNoise(vec2 p) {
 {
   vec3 N = normalize(vBNormal);
   vec3 wall = diffuseColor.rgb;
-  float style = vBInfo.z;
+  float style = floor(vBInfo.z + 0.5);
+  float bid = floor(vBInfo.x + 0.5); // varyings interpolate with tiny errors: round before hashing
   if (N.y > 0.5) {
     // Roof: lighter, slightly mottled.
     vec3 roof = mix(wall, vec3(0.86, 0.84, 0.80), 0.62);
@@ -93,7 +94,7 @@ float bNoise(vec2 p) {
     float winMask = wx * wy * fade * (1.0 - 0.0 * groundFloor);
     // Window glass: sky-blue gradient with per-window variation (blinds, reflections).
     vec2 id = floor(cell);
-    float r = bHash(id + vBInfo.x * 7.31);
+    float r = bHash(id + bid * 7.31);
     vec3 glass = mix(vec3(0.13, 0.20, 0.28), vec3(0.46, 0.63, 0.78), f.y);
     glass *= 0.75 + 0.5 * r;
     if (style > 1.5) glass = mix(glass, vec3(0.55, 0.72, 0.85), 0.35);
@@ -101,7 +102,7 @@ float bNoise(vec2 p) {
     float band = 1.0 - 0.14 * (1.0 - smoothstep(0.0, 0.07, f.y)) * fade;
     float trim = mix(0.68, 1.0, smoothstep(0.2, 1.1, h));
     // Slight vertical grime gradient and per-bay variation of the wall colour.
-    vec3 w = wall * band * trim * (0.94 + 0.08 * bHash(vec2(floor(u / pitch), vBInfo.x)));
+    vec3 w = wall * band * trim * (0.94 + 0.08 * bHash(vec2(floor(u / pitch), bid)));
     diffuseColor.rgb = mix(w, glass, winMask * 0.92);
   }
 }`,

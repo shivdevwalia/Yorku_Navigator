@@ -1,9 +1,8 @@
 import { create } from 'zustand';
-import { buildingVolumes } from './buildingMesh';
 import { RealWorld } from './RealWorld';
 import type { SolidBuilding } from './RealWorld';
 import { findSpawn } from './spawn';
-import { loadWorldData } from './worldData';
+import { buildingVolumes, loadWorldData } from './worldData';
 import type { WorldData } from './worldData';
 import { cameraState } from '../player/cameraState';
 import { usePlayerStore } from '../player/playerStore';
