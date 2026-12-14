@@ -1,0 +1,653 @@
+/**
+ * Route planning: from an arbitrary position to the best entrance of a destination building,
+ * with a simplified polyline, walking-time estimate and turn-by-turn steps.
+ *
+ * Pure logic. Landmark names come from a caller-supplied lookup function (see `makeLandmarkLookup`).
+ */
+
+import { astar, edgeCostTable, type AStarOptions, type Anchor, type PathPoint } from './astar';
+import type { Building, XZ } from './data';
+import type { EdgeSnap, NavGraph } from './navgraph';
+
+// ---------------------------------------------------------------------------------------------
+// Types
+// ---------------------------------------------------------------------------------------------
+
+/** Anything with a name, a centroid and entrances (a `Building` fits). */
+export interface RouteDestination {
+  id?: string;
+  name: string;
+  centroid: XZ;
+  entrances: readonly { x: number; z: number; type?: string }[];
+}
+
+export interface RouteStart {
+  x: number;
+  z: number;
+  y?: number;
+}
+
+/** Returns a human-friendly name for something near (x, z), or null/undefined if nothing is close. */
+export type LandmarkLookup = (x: number, z: number) => string | null | undefined;
+
+export interface TurnThresholds {
+  /** Heading changes below this many degrees count as "straight" (no instruction). Default 25. */
+  slight: number;
+  /** At or above: a normal turn. Default 60. */
+  turn: number;
+  /** At or above: a sharp turn. Default 120. */
+  sharp: number;
+}
+
+export const DEFAULT_TURN_THRESHOLDS: Readonly<TurnThresholds> = {
+  slight: 25,
+  turn: 60,
+  sharp: 120,
+};
+
+export interface PlanRouteOptions extends AStarOptions {
+  /** Walking speed in m/s (default 1.35). */
+  walkSpeed?: number;
+  /** Extra time factor on steps (default 1.2 = +20%). */
+  stepsTimeFactor?: number;
+  landmark?: LandmarkLookup;
+  /** Max distance (m) from the start / an entrance to the walking network (default 150). */
+  maxSnapDistance?: number;
+  /** Collinear-merge tolerance in metres (default 0.5). */
+  simplifyTolerance?: number;
+  turnThresholds?: Partial<TurnThresholds>;
+  /** Consecutive same-direction vertices within this many metres form one turn (default 15). */
+  turnClusterMeters?: number;
+  /** Turns closer than this (m) to the start or the arrival are not announced (default 4). */
+  minTurnDistance?: number;
+  /** Ignore small disconnected pieces of the network when snapping (default true). */
+  restrictToLargestComponent?: boolean;
+}
+
+export type TurnClass = 'straight' | 'slight' | 'turn' | 'sharp';
+
+export type StepKind =
+  | 'depart'
+  | 'slight-left'
+  | 'slight-right'
+  | 'left'
+  | 'right'
+  | 'sharp-left'
+  | 'sharp-right'
+  | 'steps'
+  | 'crossing'
+  | 'arrive';
+
+export interface RouteStep {
+  kind: StepKind;
+  /** Ready-to-show text, e.g. "Turn left near Vari Hall". */
+  text: string;
+  /** Metres walked from the previous step to this one (0 for `depart`). */
+  distance: number;
+  /** Metres from the route start to this step. */
+  distanceFromStart: number;
+  point: PathPoint;
+  landmark?: string;
+  /** Compass bearing (degrees clockwise from north) of travel after this step. Absent on `arrive`. */
+  bearing?: number;
+}
+
+export interface RouteEntrance {
+  index: number;
+  x: number;
+  z: number;
+  type?: string;
+  /** True when the destination had no entrances and its centroid was used. */
+  fallback: boolean;
+}
+
+export interface RoutePlan {
+  ok: true;
+  /** Simplified polyline from the start position to the entrance. */
+  polyline: PathPoint[];
+  /** Kind of each polyline segment (`polyline.length - 1` entries); `access` = off-network leg. */
+  segmentKinds: string[];
+  /** Total walking length in metres. */
+  length: number;
+  /** Metres of the route that are on steps. */
+  stepsLength: number;
+  /** Walking time in seconds. */
+  duration: number;
+  /** True when the route uses no steps. */
+  stepFree: boolean;
+  entrance: RouteEntrance;
+  steps: RouteStep[];
+}
+
+export type RouteFailureReason =
+  'start-not-near-network' | 'destination-not-near-network' | 'no-path';
+
+export interface RouteFailure {
+  ok: false;
+  reason: RouteFailureReason;
+  message: string;
+}
+
+export type RouteResult = RoutePlan | RouteFailure;
+
+// ---------------------------------------------------------------------------------------------
+// Geometry helpers (exported for tests / reuse)
+// ---------------------------------------------------------------------------------------------
+
+/** Compass bearing in degrees [0, 360), 0 = north (-z), 90 = east (+x). */
+export function bearingOf(dx: number, dz: number): number {
+  const deg = (Math.atan2(dx, -dz) * 180) / Math.PI;
+  return (deg + 360) % 360;
+}
+
+const CARDINALS = [
+  'north',
+  'north-east',
+  'east',
+  'south-east',
+  'south',
+  'south-west',
+  'west',
+  'north-west',
+];
+
+export function cardinalOf(bearing: number): string {
+  return CARDINALS[Math.round((((bearing % 360) + 360) % 360) / 45) % 8]!;
+}
+
+/** Signed heading change in degrees, in (-180, 180]; positive = right turn (clockwise on the map). */
+export function turnAngle(bearingBefore: number, bearingAfter: number): number {
+  let d = bearingAfter - bearingBefore;
+  while (d > 180) d -= 360;
+  while (d <= -180) d += 360;
+  return d;
+}
+
+export function classifyTurn(
+  angleDeg: number,
+  thresholds: Partial<TurnThresholds> = {},
+): TurnClass {
+  const t = { ...DEFAULT_TURN_THRESHOLDS, ...thresholds };
+  const a = Math.abs(angleDeg);
+  if (a < t.slight) return 'straight';
+  if (a < t.turn) return 'slight';
+  if (a < t.sharp) return 'turn';
+  return 'sharp';
+}
+
+type P2 = readonly [number, number, number?];
+
+function dist(a: P2, b: P2): number {
+  return Math.hypot(b[0]! - a[0]!, b[1]! - a[1]!);
+}
+
+function pointSegDistance(p: P2, a: P2, b: P2): number {
+  const dx = b[0]! - a[0]!;
+  const dz = b[1]! - a[1]!;
+  const len2 = dx * dx + dz * dz;
+  let t = len2 > 0 ? ((p[0]! - a[0]!) * dx + (p[1]! - a[1]!) * dz) / len2 : 0;
+  t = Math.max(0, Math.min(1, t));
+  return Math.hypot(p[0]! - (a[0]! + t * dx), p[1]! - (a[1]! + t * dz));
+}
+
+/** Douglas–Peucker on one run of points; returns the indices (into `pts`) to keep. */
+function douglasPeucker(pts: readonly PathPoint[], tolerance: number): number[] {
+  const n = pts.length;
+  if (n <= 2) return pts.map((_, i) => i);
+  const keep = new Uint8Array(n);
+  keep[0] = keep[n - 1] = 1;
+  const stack: [number, number][] = [[0, n - 1]];
+  while (stack.length > 0) {
+    const [lo, hi] = stack.pop()!;
+    let worst = -1;
+    let worstD = tolerance;
+    for (let i = lo + 1; i < hi; i++) {
+      const d = pointSegDistance(pts[i]!, pts[lo]!, pts[hi]!);
+      if (d > worstD) {
+        worstD = d;
+        worst = i;
+      }
+    }
+    if (worst >= 0) {
+      keep[worst] = 1;
+      stack.push([lo, worst], [worst, hi]);
+    }
+  }
+  const out: number[] = [];
+  for (let i = 0; i < n; i++) if (keep[i]) out.push(i);
+  return out;
+}
+
+/**
+ * Merges (nearly) collinear points. Every point where the segment kind changes is preserved so that
+ * "steps" / "crossing" stretches stay exact. `kinds[i]` is the kind of segment `points[i] -> points[i+1]`.
+ */
+export function simplifyPolyline(
+  points: readonly PathPoint[],
+  kinds: readonly string[],
+  tolerance = 0.5,
+): { points: PathPoint[]; kinds: string[] } {
+  if (points.length <= 2) return { points: [...points], kinds: [...kinds] };
+  const outPts: PathPoint[] = [points[0]!];
+  const outKinds: string[] = [];
+  let runStart = 0;
+  for (let i = 1; i <= kinds.length; i++) {
+    if (i === kinds.length || kinds[i] !== kinds[runStart]) {
+      // run covers points[runStart .. i], all segments of kind kinds[runStart]
+      const run = points.slice(runStart, i + 1);
+      const keep = douglasPeucker(run, tolerance);
+      for (let k = 1; k < keep.length; k++) {
+        outPts.push(run[keep[k]!]!);
+        outKinds.push(kinds[runStart]!);
+      }
+      runStart = i;
+    }
+  }
+  return { points: outPts, kinds: outKinds };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Landmarks
+// ---------------------------------------------------------------------------------------------
+
+function distanceToOutline(
+  x: number,
+  z: number,
+  outline: readonly (readonly [number, number])[],
+): number {
+  const n = outline.length;
+  if (n === 0) return Infinity;
+  let inside = false;
+  let best = Infinity;
+  for (let i = 0, j = n - 1; i < n; j = i++) {
+    const a = outline[i]!;
+    const b = outline[j]!;
+    if (a[1] > z !== b[1] > z && x < ((b[0] - a[0]) * (z - a[1])) / (b[1] - a[1]) + a[0])
+      inside = !inside;
+    best = Math.min(best, pointSegDistance([x, z], a, b));
+  }
+  return inside ? 0 : best;
+}
+
+export interface LandmarkOptions {
+  /** Ignore buildings farther than this from the point (default 60 m). */
+  maxDistance?: number;
+  /** Building ids that must never be used as landmarks. */
+  exclude?: readonly string[];
+}
+
+/** Builds a `LandmarkLookup` returning the name of the nearest building (by footprint distance). */
+export function makeLandmarkLookup(
+  buildings: readonly Building[],
+  options: LandmarkOptions = {},
+): LandmarkLookup {
+  const maxDistance = options.maxDistance ?? 60;
+  const excluded = new Set(options.exclude ?? []);
+  const candidates = buildings.filter((b) => b.name && !excluded.has(b.id));
+  return (x, z) => {
+    let best: Building | undefined;
+    let bestD = maxDistance;
+    for (const b of candidates) {
+      const d =
+        b.outline.length >= 3
+          ? distanceToOutline(x, z, b.outline)
+          : Math.hypot(b.centroid.x - x, b.centroid.z - z);
+      if (d <= bestD) {
+        bestD = d;
+        best = b;
+      }
+    }
+    return best?.name;
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Turn-by-turn
+// ---------------------------------------------------------------------------------------------
+
+interface Maneuver {
+  vertex: number;
+  kind: StepKind;
+}
+
+function turnKind(angle: number, cls: TurnClass): StepKind {
+  const side = angle < 0 ? 'left' : 'right';
+  if (cls === 'slight') return `slight-${side}`;
+  if (cls === 'sharp') return `sharp-${side}`;
+  return side;
+}
+
+function stepText(kind: StepKind, landmark: string | undefined, destName: string): string {
+  const near = landmark ? ` near ${landmark}` : '';
+  switch (kind) {
+    case 'slight-left':
+      return `Bear left${near}`;
+    case 'slight-right':
+      return `Bear right${near}`;
+    case 'left':
+      return `Turn left${near}`;
+    case 'right':
+      return `Turn right${near}`;
+    case 'sharp-left':
+      return `Make a sharp left${near}`;
+    case 'sharp-right':
+      return `Make a sharp right${near}`;
+    case 'steps':
+      return `Take the steps${near}`;
+    case 'crossing':
+      return `Cross the road${near}`;
+    case 'arrive':
+      return `Arrive at ${destName}`;
+    case 'depart':
+      return 'Head out';
+  }
+}
+
+/**
+ * Turn-by-turn steps for a (simplified) polyline. Straight stretches produce no step; consecutive
+ * same-direction vertices within `turnClusterMeters` are merged into a single turn.
+ */
+export function buildSteps(
+  points: readonly PathPoint[],
+  kinds: readonly string[],
+  destinationName: string,
+  options: Pick<
+    PlanRouteOptions,
+    'landmark' | 'turnThresholds' | 'turnClusterMeters' | 'minTurnDistance'
+  > = {},
+): RouteStep[] {
+  const n = points.length;
+  const landmarkOf = (p: PathPoint): string | undefined =>
+    options.landmark?.(p[0], p[1]) ?? undefined;
+  if (n < 2) {
+    const p = points[0] ?? [0, 0];
+    return [
+      {
+        kind: 'arrive',
+        text: stepText('arrive', undefined, destinationName),
+        distance: 0,
+        distanceFromStart: 0,
+        point: p,
+      },
+    ];
+  }
+  const cluster = options.turnClusterMeters ?? 15;
+  const minTurn = options.minTurnDistance ?? 4;
+
+  // cumulative distance and per-segment bearing
+  const s = new Float64Array(n);
+  const bearing = new Float64Array(n - 1);
+  for (let i = 1; i < n; i++) {
+    s[i] = s[i - 1]! + dist(points[i - 1]!, points[i]!);
+    bearing[i - 1] = bearingOf(
+      points[i]![0] - points[i - 1]![0],
+      points[i]![1] - points[i - 1]![1],
+    );
+  }
+
+  const maneuvers: Maneuver[] = [];
+
+  // Turns: signed angle at each interior vertex, clustered by same-sign runs.
+  const NOISE = 2;
+  const angle = new Float64Array(n);
+  for (let i = 1; i <= n - 2; i++) angle[i] = turnAngle(bearing[i - 1]!, bearing[i]!);
+  let i = 1;
+  while (i <= n - 2) {
+    if (Math.abs(angle[i]!) < NOISE) {
+      i++;
+      continue;
+    }
+    const sign = Math.sign(angle[i]!);
+    let sum = angle[i]!;
+    let best = i;
+    let j = i + 1;
+    while (j <= n - 2 && s[j]! - s[i]! <= cluster) {
+      const a = angle[j]!;
+      if (Math.abs(a) >= NOISE) {
+        if (Math.sign(a) !== sign) break;
+        sum += a;
+        if (Math.abs(a) > Math.abs(angle[best]!)) best = j;
+      }
+      j++;
+    }
+    const cls = classifyTurn(sum, options.turnThresholds);
+    const far = s[best]! >= minTurn && s[n - 1]! - s[best]! >= minTurn;
+    if (cls !== 'straight' && far) maneuvers.push({ vertex: best, kind: turnKind(sum, cls) });
+    i = j;
+  }
+
+  // Steps / crossings: where the segment kind changes into one of them.
+  for (let k = 1; k < kinds.length; k++) {
+    if (kinds[k] !== kinds[k - 1] && (kinds[k] === 'steps' || kinds[k] === 'crossing')) {
+      maneuvers.push({ vertex: k, kind: kinds[k] as 'steps' | 'crossing' });
+    }
+  }
+  // Order by position; at the same vertex the turn comes before steps/crossing.
+  const rank = (m: Maneuver): number => (m.kind === 'steps' || m.kind === 'crossing' ? 1 : 0);
+  maneuvers.sort((a, b) => a.vertex - b.vertex || rank(a) - rank(b));
+
+  const steps: RouteStep[] = [];
+  const startBearing = bearing[0]!;
+  const startLandmark = landmarkOf(points[0]!);
+  steps.push({
+    kind: 'depart',
+    text: `Head ${cardinalOf(startBearing)}${startLandmark ? ` from ${startLandmark}` : ''}`,
+    distance: 0,
+    distanceFromStart: 0,
+    point: points[0]!,
+    ...(startLandmark ? { landmark: startLandmark } : {}),
+    bearing: startBearing,
+  });
+  let prevS = 0;
+  for (const m of maneuvers) {
+    const p = points[m.vertex]!;
+    const lm = landmarkOf(p);
+    steps.push({
+      kind: m.kind,
+      text: stepText(m.kind, lm, destinationName),
+      distance: s[m.vertex]! - prevS,
+      distanceFromStart: s[m.vertex]!,
+      point: p,
+      ...(lm ? { landmark: lm } : {}),
+      bearing: bearing[m.vertex]!,
+    });
+    prevS = s[m.vertex]!;
+  }
+  steps.push({
+    kind: 'arrive',
+    text: stepText('arrive', undefined, destinationName),
+    distance: s[n - 1]! - prevS,
+    distanceFromStart: s[n - 1]!,
+    point: points[n - 1]!,
+  });
+  return steps;
+}
+
+// ---------------------------------------------------------------------------------------------
+// planRoute
+// ---------------------------------------------------------------------------------------------
+
+interface EntranceCandidate {
+  index: number;
+  x: number;
+  z: number;
+  type?: string;
+  fallback: boolean;
+  snap: EdgeSnap;
+}
+
+interface RawSegment {
+  len: number;
+  kind: string;
+}
+
+export function planRoute(
+  graph: NavGraph,
+  from: RouteStart,
+  destination: RouteDestination,
+  options: PlanRouteOptions = {},
+): RouteResult {
+  const maxSnap = options.maxSnapDistance ?? 150;
+  const costs = edgeCostTable(graph, options);
+  const mainOnly = options.restrictToLargestComponent ?? true;
+  const accept = (e: number): boolean =>
+    costs[e] !== Infinity &&
+    (!mainOnly || graph.component[graph.edgeA[e]!] === graph.largestComponent);
+
+  const startSnap = graph.nearestPointOnEdge(from.x, from.z, { maxDistance: maxSnap, accept });
+  if (!startSnap) {
+    return {
+      ok: false,
+      reason: 'start-not-near-network',
+      message: 'Your position is not near a walkable path.',
+    };
+  }
+
+  const fallback = destination.entrances.length === 0;
+  const rawEntrances: { x: number; z: number; type?: string }[] = fallback
+    ? [{ x: destination.centroid.x, z: destination.centroid.z }]
+    : [...destination.entrances];
+  const candidates: EntranceCandidate[] = [];
+  rawEntrances.forEach((e, index) => {
+    const snap = graph.nearestPointOnEdge(e.x, e.z, { maxDistance: maxSnap, accept });
+    if (snap)
+      candidates.push({
+        index,
+        x: e.x,
+        z: e.z,
+        ...(e.type ? { type: e.type } : {}),
+        fallback,
+        snap,
+      });
+  });
+  if (candidates.length === 0) {
+    return {
+      ok: false,
+      reason: 'destination-not-near-network',
+      message: `${destination.name} has no entrance near a walkable path.`,
+    };
+  }
+
+  // Anchors: a mid-edge point connects to both ends of its edge, priced by the partial edge.
+  const starts: Anchor[] = [
+    { node: startSnap.a, cost: startSnap.distance + startSnap.t * costs[startSnap.edge]! },
+    { node: startSnap.b, cost: startSnap.distance + (1 - startSnap.t) * costs[startSnap.edge]! },
+  ];
+  const goals: Anchor[] = [];
+  const goalOwner: number[] = []; // goals[i] belongs to candidates[goalOwner[i]]
+  candidates.forEach((c, ci) => {
+    const { snap } = c;
+    goals.push({ node: snap.a, cost: snap.distance + snap.t * costs[snap.edge]! });
+    goalOwner.push(ci);
+    goals.push({ node: snap.b, cost: snap.distance + (1 - snap.t) * costs[snap.edge]! });
+    goalOwner.push(ci);
+  });
+
+  const found = astar(graph, starts, goals, options, costs);
+
+  // Start and entrance on the same edge: walking straight along it may beat any graph path.
+  let direct: { cost: number; ci: number } | undefined;
+  candidates.forEach((c, ci) => {
+    if (c.snap.edge !== startSnap.edge) return;
+    const cost =
+      startSnap.distance +
+      c.snap.distance +
+      Math.abs(startSnap.t - c.snap.t) * costs[startSnap.edge]!;
+    if (!direct || cost < direct.cost) direct = { cost, ci };
+  });
+
+  if (!found && !direct) {
+    return { ok: false, reason: 'no-path', message: `No walkable route to ${destination.name}.` };
+  }
+
+  const pointOf = (x: number, z: number, y: number | undefined): PathPoint =>
+    graph.ys ? [x, z, y ?? 0] : [x, z];
+  const pts: PathPoint[] = [pointOf(from.x, from.z, from.y ?? startSnap.y)];
+  const raw: RawSegment[] = [];
+  const push = (p: PathPoint, kind: string, lengthOverride?: number): void => {
+    const last = pts[pts.length - 1]!;
+    const d = dist(last, p);
+    if (d < 1e-6) return;
+    pts.push(p);
+    raw.push({ len: lengthOverride ?? d, kind });
+  };
+  const kindOf = (edge: number): string => graph.kindNames[graph.edgeKind[edge]!]!;
+  const snapPoint = (s: EdgeSnap): PathPoint => pointOf(s.x, s.z, s.y);
+
+  let chosen: EntranceCandidate;
+  if (direct && (!found || direct.cost <= found.cost)) {
+    chosen = candidates[direct.ci]!;
+    push(snapPoint(startSnap), 'access');
+    push(
+      snapPoint(chosen.snap),
+      kindOf(startSnap.edge),
+      Math.abs(startSnap.t - chosen.snap.t) * graph.edgeLength[startSnap.edge]!,
+    );
+  } else {
+    const r = found!;
+    chosen = candidates[goalOwner[r.goalIndex]!]!;
+    push(snapPoint(startSnap), 'access');
+    // start snap -> first node (partial edge)
+    const firstNode = r.nodes[0]!;
+    const startT = firstNode === startSnap.a ? startSnap.t : 1 - startSnap.t;
+    push(
+      pointOf(graph.xs[firstNode]!, graph.zs[firstNode]!, graph.ys?.[firstNode]),
+      kindOf(startSnap.edge),
+      startT * graph.edgeLength[startSnap.edge]!,
+    );
+    for (let i = 0; i < r.edges.length; i++) {
+      const nd = r.nodes[i + 1]!;
+      push(
+        pointOf(graph.xs[nd]!, graph.zs[nd]!, graph.ys?.[nd]),
+        kindOf(r.edges[i]!),
+        graph.edgeLength[r.edges[i]!],
+      );
+    }
+    const lastNode = r.nodes[r.nodes.length - 1]!;
+    const endT = lastNode === chosen.snap.a ? chosen.snap.t : 1 - chosen.snap.t;
+    push(
+      snapPoint(chosen.snap),
+      kindOf(chosen.snap.edge),
+      endT * graph.edgeLength[chosen.snap.edge]!,
+    );
+  }
+  push(pointOf(chosen.x, chosen.z, chosen.snap.y), 'access');
+
+  // Totals from the unsimplified path.
+  const speed = options.walkSpeed ?? 1.35;
+  const stepsFactor = options.stepsTimeFactor ?? 1.2;
+  let length = 0;
+  let stepsLength = 0;
+  let duration = 0;
+  for (const seg of raw) {
+    length += seg.len;
+    const onSteps = seg.kind === 'steps';
+    if (onSteps) stepsLength += seg.len;
+    duration += (seg.len / speed) * (onSteps ? stepsFactor : 1);
+  }
+
+  const simplified = simplifyPolyline(
+    pts,
+    raw.map((s) => s.kind),
+    options.simplifyTolerance ?? 0.5,
+  );
+  const steps = buildSteps(simplified.points, simplified.kinds, destination.name, options);
+
+  return {
+    ok: true,
+    polyline: simplified.points,
+    segmentKinds: simplified.kinds,
+    length,
+    stepsLength,
+    duration,
+    stepFree: stepsLength === 0,
+    entrance: {
+      index: chosen.index,
+      x: chosen.x,
+      z: chosen.z,
+      ...(chosen.type ? { type: chosen.type } : {}),
+      fallback: chosen.fallback,
+    },
+    steps,
+  };
+}
