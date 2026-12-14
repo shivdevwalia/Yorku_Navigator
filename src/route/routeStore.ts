@@ -10,7 +10,12 @@ import { usePlayerStore } from '../player/playerStore';
 import { highlightBuilding, useWorldStore } from '../world/worldStore';
 import type { WorldBuilding } from '../world/worldData';
 import { buildDeepLinkSearch, findBuildingByQuery, parseDeepLink } from './deeplink';
-import { buildNavContextFromWorld, failureMessage, planToBuilding, toStoreRoute } from './navContext';
+import {
+  buildNavContextFromWorld,
+  failureMessage,
+  planToBuilding,
+  toStoreRoute,
+} from './navContext';
 import type { NavContext, StoreRoute } from './navContext';
 import { routeRuntime, teleport, flight } from './runtime';
 
@@ -264,7 +269,6 @@ export const useRouteStore = create<RouteState>((set, get) => ({
     routeRuntime.routeVersion++;
   },
 }));
-
 
 /** Search results for the search bar (named buildings; best match first). */
 export function searchDestinations(query: string, limit = 8): WorldBuilding[] {

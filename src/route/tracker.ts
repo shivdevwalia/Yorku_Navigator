@@ -16,7 +16,8 @@ let lastRouteVersion = -1;
 let lastAlong = 0;
 let lastPublish = 0;
 let lastRetry = 0;
-let lastRetryPos = { x: NaN, z: NaN };
+/** Where the player was when planning failed; we retry once they have moved away from it. */
+let retryAnchor: { x: number; z: number } | null = null;
 
 const PUBLISH_MS = 250;
 const RETRY_MS = 2000;
@@ -28,14 +29,18 @@ export function tickTracker(now: number): void {
   if (s.flying) return; // the camera is away; the player has not moved
 
   // No route yet (e.g. "walk closer to a path"): retry now and then once the player has moved.
+  if (s.status !== 'no-route') retryAnchor = null;
   if (s.status === 'no-route' && s.destination) {
-    if (now - lastRetry > RETRY_MS) {
+    const p = playerStart();
+    if (!retryAnchor) {
+      retryAnchor = p;
+    } else if (
+      now - lastRetry > RETRY_MS &&
+      Math.hypot(p.x - retryAnchor.x, p.z - retryAnchor.z) > 3
+    ) {
       lastRetry = now;
-      const p = playerStart();
-      if (Math.hypot(p.x - lastRetryPos.x, p.z - lastRetryPos.z) > 3) {
-        lastRetryPos = p;
-        s.reroute();
-      }
+      retryAnchor = p;
+      s.reroute();
     }
     return;
   }

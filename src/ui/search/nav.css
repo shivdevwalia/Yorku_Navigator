@@ -1,0 +1,318 @@
+/* Navigation UI: search bar, destination card, HUD, arrival banner. York red #e31837, gold #ffc72c. */
+.nav-search,
+.nav-card,
+.nav-hud {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(520px, calc(100vw - 24px));
+  box-sizing: border-box;
+  z-index: 20;
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  touch-action: manipulation;
+}
+
+.nav-search {
+  top: max(12px, env(safe-area-inset-top));
+  z-index: 30;
+}
+
+.nav-search-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 46px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.97);
+  box-shadow: 0 3px 14px rgba(0, 0, 0, 0.28);
+  color: #8a0f26;
+}
+.nav-search-field:focus-within {
+  outline: 2px solid #e31837;
+}
+.nav-search-icon {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+.nav-search input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  font:
+    500 16px system-ui,
+    sans-serif; /* 16px stops iOS zooming on focus */
+  color: #1d1d1f;
+}
+.nav-search input::placeholder {
+  color: #77797f;
+}
+.nav-search-hint {
+  flex: none;
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  border: 1px solid #ccc;
+  background: #f4f4f5;
+  color: #666;
+  font:
+    600 12px system-ui,
+    sans-serif;
+  text-align: center;
+}
+@media (pointer: coarse) {
+  .nav-search-hint {
+    display: none;
+  }
+}
+
+.nav-results {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 6px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.98);
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.3);
+  max-height: min(60vh, 420px);
+  overflow-y: auto;
+}
+.nav-result {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 12px;
+  border-radius: 10px;
+  color: #1d1d1f;
+  font-size: 15px;
+  cursor: pointer;
+}
+.nav-result.active {
+  background: #fde8ec;
+}
+.nav-result-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nav-empty {
+  padding: 14px 16px;
+  color: #555;
+  font-size: 14px;
+}
+
+.nav-chip {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #e31837;
+  color: #fff;
+  font:
+    700 12px system-ui,
+    sans-serif;
+  letter-spacing: 0.03em;
+}
+
+.nav-card,
+.nav-hud {
+  top: calc(max(12px, env(safe-area-inset-top)) + 54px);
+}
+.nav-card {
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.97);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.3);
+  color: #1d1d1f;
+}
+.nav-card-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.nav-card-head h2 {
+  margin: 0;
+  font-size: 19px;
+  line-height: 1.2;
+}
+.nav-card-sub {
+  margin: 6px 0 2px;
+  color: #444;
+  font-size: 15px;
+}
+.nav-card-warn {
+  margin: 8px 0 2px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #fff4d6;
+  color: #6b4a00;
+  font-size: 14px;
+}
+.nav-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 4px;
+  font-size: 14px;
+  cursor: pointer;
+  user-select: none;
+}
+.nav-toggle input {
+  width: 18px;
+  height: 18px;
+  accent-color: #e31837;
+}
+.nav-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.nav-btn {
+  flex: 1 1 auto;
+  min-height: 42px;
+  padding: 0 14px;
+  border: 2px solid #e31837;
+  border-radius: 999px;
+  background: #fff;
+  color: #b0102a;
+  font:
+    700 14px system-ui,
+    sans-serif;
+  cursor: pointer;
+}
+.nav-btn:hover {
+  background: #fde8ec;
+}
+.nav-btn.primary {
+  background: #e31837;
+  color: #fff;
+}
+.nav-btn.primary:hover {
+  background: #c4122e;
+}
+.nav-btn.ghost {
+  border-color: #c9c9ce;
+  color: #555;
+}
+
+.nav-hud {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 18px;
+  background: rgba(138, 15, 38, 0.95);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.35);
+  color: #fff;
+}
+.nav-hud-arrow {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  background: #ffc72c;
+  color: #6b0d20;
+  font-size: 28px;
+  font-weight: 800;
+}
+.nav-hud-body {
+  flex: 1;
+  min-width: 0;
+}
+.nav-hud-instruction {
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.nav-hud-sub {
+  margin-top: 2px;
+  font-size: 13px;
+  opacity: 0.85;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nav-hud-end {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.nav-skip {
+  position: fixed;
+  left: 50%;
+  bottom: max(28px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 30;
+  padding: 12px 22px;
+  border: none;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.65);
+  color: #fff;
+  font:
+    700 15px system-ui,
+    sans-serif;
+  cursor: pointer;
+}
+
+.nav-arrived {
+  position: fixed;
+  left: 50%;
+  top: 28%;
+  transform: translate(-50%, -50%);
+  z-index: 40;
+  max-width: calc(100vw - 32px);
+  padding: 20px 30px;
+  border-radius: 24px;
+  background: linear-gradient(135deg, #e31837, #ff5a73);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.4);
+  color: #fff;
+  text-align: center;
+  cursor: pointer;
+  animation: nav-pop 0.5s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+.nav-arrived-emoji {
+  font-size: 44px;
+}
+.nav-arrived-text {
+  margin-top: 4px;
+  font-size: 24px;
+  font-weight: 800;
+}
+@keyframes nav-pop {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.6);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+/* Phones: clear the "work in progress" pill (top-left) and the character picker (top-right). */
+@media (max-width: 760px) {
+  .nav-search {
+    top: calc(max(12px, env(safe-area-inset-top)) + 44px);
+  }
+  .nav-card,
+  .nav-hud {
+    top: calc(max(12px, env(safe-area-inset-top)) + 98px);
+  }
+}

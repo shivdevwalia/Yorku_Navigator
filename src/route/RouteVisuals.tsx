@@ -60,29 +60,54 @@ void main() {
   gl_FragColor = vec4(uColor, a);
 }`;
 
+function createRibbonMaterial() {
+  const material = new THREE.ShaderMaterial({
+    vertexShader: RIBBON_VERT,
+    fragmentShader: RIBBON_FRAG,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
+    uniforms: {
+      uTime: { value: 0 },
+      uStart: { value: 0 },
+      uRed: { value: RED },
+      uGold: { value: GOLD },
+    },
+  });
+  return {
+    material,
+    set(time: number, start: number) {
+      material.uniforms.uTime!.value = time;
+      material.uniforms.uStart!.value = start;
+    },
+  };
+}
+
+function createBeamMaterial() {
+  const material = new THREE.ShaderMaterial({
+    vertexShader: BEAM_VERT,
+    fragmentShader: BEAM_FRAG,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+    uniforms: { uTime: { value: 0 }, uColor: { value: GOLD } },
+  });
+  return {
+    material,
+    setTime(time: number) {
+      material.uniforms.uTime!.value = time;
+    },
+  };
+}
+
 /** Draped ribbon: one draw call. */
 function Ribbon({ world }: { world: WorldQuery }) {
   const route = useRouteStore((s) => s.route);
-  const material = useMemo(
-    () =>
-      new THREE.ShaderMaterial({
-        vertexShader: RIBBON_VERT,
-        fragmentShader: RIBBON_FRAG,
-        transparent: true,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-        polygonOffset: true,
-        polygonOffsetFactor: -2,
-        polygonOffsetUnits: -2,
-        uniforms: {
-          uTime: { value: 0 },
-          uStart: { value: 0 },
-          uRed: { value: RED },
-          uGold: { value: GOLD },
-        },
-      }),
-    [],
-  );
+  const ribbonMat = useMemo(() => createRibbonMaterial(), []);
   const geometry = useMemo(() => {
     if (!route) return null;
     const r = buildRibbon(route.polyline, (x, z) => world.groundHeight(x, z));
@@ -95,7 +120,7 @@ function Ribbon({ world }: { world: WorldQuery }) {
     return g;
   }, [route, world]);
   useEffect(() => () => geometry?.dispose(), [geometry]);
-  useEffect(() => () => material.dispose(), [material]);
+  useEffect(() => () => ribbonMat.material.dispose(), [ribbonMat]);
 
   const shown = useRef(0);
   const version = useRef(-1);
@@ -106,12 +131,13 @@ function Ribbon({ world }: { world: WorldQuery }) {
     }
     // Ease towards the 10 Hz tracker value so the trimming glides.
     shown.current += (routeRuntime.along - shown.current) * Math.min(1, delta * 12);
-    material.uniforms.uTime!.value = state.clock.elapsedTime;
-    material.uniforms.uStart!.value = shown.current;
+    ribbonMat.set(state.clock.elapsedTime, shown.current);
   });
 
   if (!geometry) return null;
-  return <mesh geometry={geometry} material={material} frustumCulled={false} renderOrder={5} />;
+  return (
+    <mesh geometry={geometry} material={ribbonMat.material} frustumCulled={false} renderOrder={5} />
+  );
 }
 
 /** Tall light beam and bobbing marker at the entrance: two draw calls. */
@@ -119,36 +145,24 @@ function Destination({ world }: { world: WorldQuery }) {
   const route = useRouteStore((s) => s.route);
   const end = route?.polyline[route.polyline.length - 1];
   const marker = useRef<THREE.Mesh>(null);
-  const beamMat = useMemo(
-    () =>
-      new THREE.ShaderMaterial({
-        vertexShader: BEAM_VERT,
-        fragmentShader: BEAM_FRAG,
-        transparent: true,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-        blending: THREE.AdditiveBlending,
-        uniforms: { uTime: { value: 0 }, uColor: { value: GOLD } },
-      }),
-    [],
-  );
-  useEffect(() => () => beamMat.dispose(), [beamMat]);
-  const y = end ? world.groundHeight(end[0], end[1]) : 0;
+  const beam = useMemo(() => createBeamMaterial(), []);
+  useEffect(() => () => beam.material.dispose(), [beam]);
   useFrame((state) => {
-    beamMat.uniforms.uTime!.value = state.clock.elapsedTime;
+    beam.setTime(state.clock.elapsedTime);
     const m = marker.current;
     if (m) {
-      m.position.y = y + 7 + Math.sin(state.clock.elapsedTime * 2.2) * 0.6;
+      m.position.y = 7 + Math.sin(state.clock.elapsedTime * 2.2) * 0.6;
       m.rotation.y = state.clock.elapsedTime * 1.4;
     }
   });
   if (!end) return null;
+  const y = world.groundHeight(end[0], end[1]);
   return (
-    <group position={[end[0], 0, end[1]]}>
-      <mesh position={[0, y + 45, 0]} material={beamMat} frustumCulled={false}>
+    <group position={[end[0], y, end[1]]}>
+      <mesh position={[0, 45, 0]} material={beam.material} frustumCulled={false}>
         <cylinderGeometry args={[1.1, 1.6, 90, 24, 1, true]} />
       </mesh>
-      <mesh ref={marker} position={[0, y + 7, 0]} castShadow={false}>
+      <mesh ref={marker} position={[0, 7, 0]}>
         <octahedronGeometry args={[1.3, 0]} />
         <meshBasicMaterial color="#ffc72c" />
       </mesh>
