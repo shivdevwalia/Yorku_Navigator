@@ -4,7 +4,7 @@
 every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 
 ## Current status
-- **Current phase:** Phase 4 — Navigation, finishing (Phases 1–3 done; Phase 2 style choice pending)
+- **Current phase:** Phase 4 done. Waiting on the user's style pick before Phase 5 (landmarks + detail).
 - **Built so far:** app scaffold (Vite + React 18 + TS + R3F 8 + drei 9 + zustand), `src/core/geo.ts`
   projection with tests, CI (typecheck, lint, test, build) on GitHub Actions.
   Core navigation lib in `src/core`: `data.ts` (tolerant loaders for navgraph/buildings JSON),
@@ -31,10 +31,13 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   Style system (PR #9): `StylePreset` A Soft Stylized / B Clean Low-Poly / C Toon (ink outlines); `?style=a|b|c`
   + temporary picker; night window glow, blue hour, label collision, spawn 8 m out from entrance, parapets,
   storefront row, grass noise. Screenshots: docs/screenshots/style-*.jpg. `window.__debug` hook is temporary.
-- **In flight:** integration + route QA (`feat/p4-integration`: minimap↔route wiring, layout fixes, start-from
-  subway/building, real-data route QA suite).
-- **Next up after Wave 4:** wire the minimap to routeStore (`src/ui/minimap/useMinimapRoute.ts` TODO); user
-  picks a style → make it the default and remove the picker; then Phase 5 (landmark buildings, props).
+  Integration (PR #10): minimap shows remaining route; big-map "Directions"; F3 overlay top-left; phone layout
+  checked at 360×740 / 390×844; "Start from" (my position, York U / Pioneer Village stations, any building);
+  `?from=` accepts names/aliases; `src/core/routeQA.test.ts` plans 25 real routes (all pass, <5 ms);
+  step-free snapping uses the connected network; walkway kinds priced as footways.
+- **In flight:** nothing.
+- **Next up:** user picks style → finalize it (default, remove picker/presets/debug hook) + data follow-ups; then
+  Phase 5 (landmark buildings, roofs, entrances/signage, props) in parallel.
 
 ## Work log
 
@@ -47,7 +50,7 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | 3 | Data quality: heights, names, landmark bug, entrances | `feat/p1-data-quality` | [#6](https://github.com/shivdevwalia/Yorku_Navigator/pull/6) | merged |
 | 3 | Real 3D campus world (RealWorld, terrain, ground, buildings, trees, sky/sun, labels) | `feat/p2-world` | [#5](https://github.com/shivdevwalia/Yorku_Navigator/pull/5) | merged |
 | 4 | Navigation: search, route, live directions, arrival, deep links | `feat/p4-navigation` | [#7](https://github.com/shivdevwalia/Yorku_Navigator/pull/7) | merged |
-| 5 | Integration: minimap route, layout, start-from, route QA | `feat/p4-integration` | – | in progress |
+| 5 | Integration: minimap route, layout, start-from, route QA | `feat/p4-integration` | [#10](https://github.com/shivdevwalia/Yorku_Navigator/pull/10) | merged |
 | 4 | Minimap + compass + full map view | `feat/p4-minimap` | [#8](https://github.com/shivdevwalia/Yorku_Navigator/pull/8) | merged |
 | 4 | Art style test (3 presets) + dusk/labels/spawn fixes | `feat/p2-style-test` | [#9](https://github.com/shivdevwalia/Yorku_Navigator/pull/9) | merged |
 
@@ -57,7 +60,9 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 - Synthetic-only entrances: Winters College, Calumet College, Neuroscience Lab, Central Utilities, Winters
   Residence, Sobeys Stadium. Need real entrance points.
 - Only 94 of 1,146 buildings are named (the unnamed large ones are mostly off-campus/industrial); 19 have codes.
-- F3 debug overlay overlaps the minimap (both bottom-right).
+- Data follow-ups from route QA: missing OSM links make Scott → Bergeron (1.91×) and Central Square → Ross (1.88×)
+  detour; Vari Hall's south door is barely connected. See PR #10 body.
+- Style picker is partly hidden behind the nav card on phones (goes away once a style is picked).
 - World known issues: courtyards not walkable (outline-only collision); buildings are boxes + shader.
 - R3F 8 / drei 9 chosen for React 18 compatibility. Consider upgrading to React 19 + R3F 9 later.
 
