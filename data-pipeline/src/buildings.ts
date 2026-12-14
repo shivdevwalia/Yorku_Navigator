@@ -75,7 +75,7 @@ export interface BuildingOverride {
   /** storeys; height = levels x STOREY_HEIGHT (4 m) unless `height` is also given */
   levels?: number;
   /** patch OSM `building:part` ways of this building by way id (`height` in metres or `levels`) */
-  parts?: { id: string; height?: number; levels?: number }[];
+  parts?: { id: string; height?: number; levels?: number; remove?: boolean }[];
   buildingType?: string;
   exclude?: boolean;
   addEntrances?: { lat: number; lon: number; type?: string }[];
@@ -259,6 +259,39 @@ export function buildBuildings(osm: OsmData, massing: MassingPoly[], overrides: 
     raws.push({ id: `w${w.id}`, tags: w.tags, outer: c, holes: [], wayNodeIds: new Set(w.nodes) });
   }
 
+  // OSM `building:part` ways: assign each to the smallest building that contains its centroid
+  const partsByRaw = new Map<string, BuildingPart[]>();
+  {
+    const boxes = raws.map((r) => bboxOf(r.outer));
+    const areas = raws.map((r) => Math.abs(signedArea(r.outer)));
+    for (const w of osm.ways.values()) {
+      const kind = w.tags['building:part'];
+      if (!kind || kind === 'no' || kind === 'roof' || !isClosed(w)) continue;
+      const lv = parseLevels(w.tags['building:levels']);
+      const top = parseMeters(w.tags.height) ?? (lv ? lv * OSM_STOREY_HEIGHT : null);
+      if (!top) continue;
+      const c = wayCoords(osm, w);
+      if (!c) continue;
+      c.pop();
+      if (c.length < 3) continue;
+      const cen = ringCentroid(c);
+      let best = -1;
+      for (let i = 0; i < raws.length; i++) {
+        const bx = boxes[i]!;
+        if (cen[0] < bx[0] || cen[0] > bx[2] || cen[1] < bx[1] || cen[1] > bx[3]) continue;
+        if ((best < 0 || areas[i]! < areas[best]!) && pointInRing(cen[0], cen[1], raws[i]!.outer)) best = i;
+      }
+      if (best < 0) continue;
+      const minLv = parseLevels(w.tags['building:min_level']);
+      const minH = parseMeters(w.tags.min_height) ?? (minLv ? minLv * OSM_STOREY_HEIGHT : 0);
+      const outline = signedArea(c) < 0 ? [...c].reverse() : c;
+      const part: BuildingPart = { id: `w${w.id}`, outline: outline.map(([x, z]) => [r2(x), r2(z)] as XZ), height: r2(top) };
+      if (minH > 0) part.minHeight = r2(minH);
+      const key = raws[best]!.id;
+      partsByRaw.set(key, [...(partsByRaw.get(key) ?? []), part]);
+    }
+  }
+
   // Entrance nodes: index on a coarse grid
   interface EntNode {
     id: number;
@@ -367,6 +400,8 @@ export function buildBuildings(osm: OsmData, massing: MassingPoly[], overrides: 
     // overrides
     const matches = [...(byId.get(r.id) ?? []), ...(name ? byName.get(norm(name)) ?? [] : [])];
     let excluded = false;
+    let dropParts = false;
+    const partList: BuildingPart[] = (partsByRaw.get(r.id) ?? []).map((p) => ({ ...p }));
     for (const o of matches) {
       if (o.exclude) excluded = true;
       if (o.name) {
@@ -375,9 +410,21 @@ export function buildBuildings(osm: OsmData, massing: MassingPoly[], overrides: 
       }
       if (o.code) b.code = o.code;
       if (o.aliases) b.aliases.push(...o.aliases);
-      if (o.height) {
-        b.height = o.height;
+      if (o.height || o.levels) {
+        b.height = o.height ?? o.levels! * STOREY_HEIGHT;
         b.heightSource = 'override';
+        if (!o.parts) dropParts = true;
+      }
+      if (o.parts) {
+        for (const po of o.parts) {
+          const i = partList.findIndex((p) => p.id === po.id);
+          if (po.remove) {
+            if (i >= 0) partList.splice(i, 1);
+            continue;
+          }
+          const hh = po.height ?? (po.levels ? po.levels * STOREY_HEIGHT : undefined);
+          if (hh && i >= 0) partList[i]!.height = r2(hh);
+        }
       }
       if (o.buildingType) b.buildingType = o.buildingType;
       for (const e of o.addEntrances ?? []) {
@@ -386,6 +433,26 @@ export function buildBuildings(osm: OsmData, massing: MassingPoly[], overrides: 
       }
     }
     if (excluded) continue;
+    // parts: if they cover most of a building of unknown height, the lowest big part is the base height; only taller parts are kept
+    if (!dropParts && partList.length) {
+      let base = b.height;
+      if (b.heightSource === 'massing-block' || b.heightSource === 'default') {
+        const flat = partList.filter((p) => !p.minHeight);
+        const pa = (p: BuildingPart): number => Math.abs(signedArea(p.outline));
+        const covered = flat.reduce((acc, p) => acc + pa(p), 0);
+        if (covered >= 0.5 * area) {
+          base = Math.min(...flat.filter((p) => pa(p) >= 0.1 * covered).map((p) => p.height));
+          b.height = r2(base);
+          b.heightSource = 'osm-parts';
+        }
+      }
+      const kept = partList.filter((p) => p.height > base + 1.5 || (p.minHeight ?? 0) > 0).sort((p, q) => (p.id < q.id ? -1 : 1));
+      if (kept.length) {
+        b.parts = kept;
+        const top = Math.max(...kept.map((p) => p.height));
+        if (top - b.height > 1.5) b.heightMax = r2(top);
+      }
+    }
     // dedupe aliases (case-insensitive), never repeat name/code
     const seen = new Set<string>([norm(b.name ?? ''), norm(b.code ?? '')]);
     b.aliases = b.aliases.filter((a) => {

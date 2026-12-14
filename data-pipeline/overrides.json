@@ -8,7 +8,10 @@
       "code": "VH",
       "aliases": [
         "Vari"
-      ]
+      ],
+      "height": 14,
+      "parts": [],
+      "note": "Height: OSM levels=3 x 3.5 m = 10.5 m is too low for its tall lobby/lecture floors; York Facilities lists a 3rd & 4th floor fit-out project, so 4 floors x 3.5 m. OSM building:part rotunda (18 m) is kept."
     },
     {
       "match": {
@@ -20,7 +23,15 @@
         "Ross S",
         "North Ross",
         "South Ross"
-      ]
+      ],
+      "height": 12,
+      "parts": [
+        {
+          "id": "w839466832",
+          "height": 34
+        }
+      ],
+      "note": "Podium ~3 storeys x 4 m = 12 m (estimate). Tower part (OSM way w839466832, 3583 m2): 8 floors above ground per SkyscraperPage and UrbanDB (OSM says 9 levels, probably counting the basement) x ~4.2 m = 34 m. Massing gives a 42 m block maximum shared with Scott, Curtis and Central Square, so it is ignored."
     },
     {
       "match": {
@@ -69,7 +80,9 @@
       "aliases": [
         "Curtis",
         "Curtis Lecture Hall"
-      ]
+      ],
+      "height": 13,
+      "note": "3 storeys with double-height lecture-hall volumes; OSM height=9 (3 x 3 m) is too low. Estimate, no source with a measured height."
     },
     {
       "match": {
@@ -130,7 +143,9 @@
       "match": {
         "name": "Central Square"
       },
-      "code": "CSQ"
+      "code": "CSQ",
+      "height": 14,
+      "note": "3-4 storey brick complex; massing 42 m is the shared Ross/Scott block maximum. Estimate."
     },
     {
       "match": {
