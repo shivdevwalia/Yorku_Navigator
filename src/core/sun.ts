@@ -76,6 +76,8 @@ export interface SkyLighting {
   fogColor: RGB;
   /** Elevation (radians) of the shadow-casting light. Never below `MIN_LIGHT_ELEVATION`. */
   lightElevation: number;
+  /** 0 by day … 1 at dusk and night: how strongly lit windows should glow. */
+  windowGlow: number;
 }
 
 /** Shadows would be absurdly long (and the light almost horizontal) below this elevation. */
@@ -92,24 +94,45 @@ const mix = (a: RGB, b: RGB, t: number): RGB => [
 ];
 const hex = (h: number): RGB => [(h >> 16) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255];
 
-type PaletteKey = 'light' | 'hemiSky' | 'hemiGround' | 'zenith' | 'horizon';
-type Palette = Record<PaletteKey, RGB>;
+export type PaletteKey = 'light' | 'hemiSky' | 'hemiGround' | 'zenith' | 'horizon';
+export type Palette = Record<PaletteKey, RGB>;
+export type PaletteName = 'night' | 'blue' | 'dawn' | 'day';
 
-const NIGHT: Palette = {
-  light: hex(0x7d93d6),
-  hemiSky: hex(0x35466e),
-  hemiGround: hex(0x1d2538),
-  zenith: hex(0x0b1230),
-  horizon: hex(0x1b2748),
+/** Per-look overrides of the sky and light settings (see `StylePreset.lighting`). */
+export interface SkyTuning {
+  /** Replace whole palettes, e.g. a warmer `day`. */
+  palettes?: Partial<Record<PaletteName, Palette>>;
+  /** Multiplies the directional light intensity. */
+  sunScale?: number;
+  /** Multiplies the hemisphere (ambient) light intensity. */
+  hemiScale?: number;
+  /** Lowest elevation (radians) of the shadow-casting light; higher means shorter, friendlier shadows. */
+  minElevation?: number;
+}
+
+export const NIGHT: Palette = {
+  light: hex(0x8fa4e6),
+  hemiSky: hex(0x5a6fa8),
+  hemiGround: hex(0x343e5c),
+  zenith: hex(0x121c4a),
+  horizon: hex(0x2c3b6a),
 };
-const DAWN: Palette = {
+/** Blue hour: the sun is a few degrees below the horizon; the sky is a rich, fairly bright blue. */
+export const BLUE: Palette = {
+  light: hex(0xa7b6ff),
+  hemiSky: hex(0x8195d4),
+  hemiGround: hex(0x55536e),
+  zenith: hex(0x26398a),
+  horizon: hex(0xc58fa8),
+};
+export const DAWN: Palette = {
   light: hex(0xffa464),
   hemiSky: hex(0xf2b9a0),
   hemiGround: hex(0x6a6a58),
   zenith: hex(0x5d86c4),
   horizon: hex(0xf5a97c),
 };
-const DAY: Palette = {
+export const DAY: Palette = {
   light: hex(0xfff1d6),
   hemiSky: hex(0xcfe8ff),
   hemiGround: hex(0x8aa468),
@@ -118,29 +141,42 @@ const DAY: Palette = {
 };
 
 /** Sky, fog and light settings for a sun altitude in radians. Never fully dark. */
-export function skyLighting(altitude: number): SkyLighting {
+export function skyLighting(altitude: number, tuning: SkyTuning = {}): SkyLighting {
   const deg = altitude / RAD;
   const day = smoothstep(-6, 12, deg); // 0 night … 1 day
+  const twilight = smoothstep(-16, -4, deg); // 0 deep night … 1 blue hour
   const dawn = Math.max(0, 1 - Math.abs(deg - 2) / 9); // warm band around the horizon
   const high = smoothstep(4, 35, deg); // 0 low sun … 1 high sun
+  const P = {
+    night: tuning.palettes?.night ?? NIGHT,
+    blue: tuning.palettes?.blue ?? BLUE,
+    dawn: tuning.palettes?.dawn ?? DAWN,
+    day: tuning.palettes?.day ?? DAY,
+  };
 
   const pick = (k: PaletteKey): RGB => {
-    const daylight = mix(DAWN[k], DAY[k], high);
-    const withDawn = mix(daylight, DAWN[k], dawn * 0.65);
-    return mix(NIGHT[k], withDawn, day);
+    const dark = mix(P.night[k], P.blue[k], twilight);
+    const daylight = mix(P.dawn[k], P.day[k], high);
+    const withDawn = mix(daylight, P.dawn[k], dawn * 0.65);
+    return mix(dark, withDawn, day);
   };
 
   const horizon = pick('horizon');
   return {
     day,
     lightColor: pick('light'),
-    lightIntensity: 0.7 + 1.7 * day * (0.55 + 0.45 * high),
+    lightIntensity: (0.9 + 1.5 * day * (0.55 + 0.45 * high)) * (tuning.sunScale ?? 1),
     hemiSky: pick('hemiSky'),
     hemiGround: pick('hemiGround'),
-    hemiIntensity: 0.75 + 0.3 * day,
+    hemiIntensity: 1.05 * (tuning.hemiScale ?? 1),
     skyZenith: pick('zenith'),
     skyHorizon: horizon,
     fogColor: horizon,
-    lightElevation: Math.max(MIN_LIGHT_ELEVATION, day > 0.02 ? altitude : 50 * RAD),
+    lightElevation: Math.max(
+      tuning.minElevation ?? MIN_LIGHT_ELEVATION,
+      MIN_LIGHT_ELEVATION,
+      day > 0.02 ? altitude : 50 * RAD,
+    ),
+    windowGlow: 1 - smoothstep(-2, 8, deg),
   };
 }

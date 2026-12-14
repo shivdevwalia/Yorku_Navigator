@@ -1,42 +1,68 @@
 import * as THREE from 'three';
+import type { StylePreset } from './style/stylePreset';
+import { createSurfaceMaterial } from './style/styleMaterials';
 
 export interface BuildingMaterial {
-  material: THREE.MeshStandardMaterial;
+  material: THREE.MeshStandardMaterial | THREE.MeshToonMaterial;
+  /** Ink outline hull (inverted-hull, drawn with the same geometry) or null. Needs `aSmooth`. */
+  outline: THREE.MeshBasicMaterial | null;
   setHighlight: (index: number) => void;
   setTime: (t: number) => void;
+  /** 0 by day … 1 at night: how many windows glow. */
+  setNight: (n: number) => void;
   uniforms: {
     /** Index of the highlighted building (see `aInfo.x`), or −1. */
     uHighlight: THREE.IUniform<number>;
     uTime: THREE.IUniform<number>;
+    uNight: THREE.IUniform<number>;
   };
+  dispose: () => void;
 }
 
+const col = (hex: string) => new THREE.Color(hex);
+
 /**
- * Stylised building material: MeshStandardMaterial plus a facade pattern in world space (window grid
- * on ~3.8 m floors, floor bands, darker base trim) and lighter roofs. Walls are detected by their
- * normal, so no UVs are needed. Windows fade out with screen-space frequency to avoid moiré.
+ * Stylised building material: the preset's lit material plus a facade pattern in world space.
+ * Walls are detected by their normal and `aInfo.w` (wall / roof / parapet), so no UVs are needed:
+ *   - window grid on floors, varying with the building class (small residential windows, wide
+ *     university strips, glass curtain walls) and a taller storefront row on the ground floor,
+ *   - floor bands, a darker plinth and a soft vertical gradient (cheap ambient occlusion feel),
+ *   - roofs with a parapet lip, and warm emissive windows (random per window) at dusk and night.
+ * Windows fade out with screen-space frequency to avoid moiré.
  */
-export function createBuildingMaterial(): BuildingMaterial {
+export function createBuildingMaterial(preset: StylePreset): BuildingMaterial {
+  const b = preset.building;
   const uniforms = {
     uHighlight: { value: -1 },
     uTime: { value: 0 },
+    uNight: { value: 0 },
+    uRoof: { value: col(b.roof) },
+    uRoofMix: { value: b.roofMix },
+    uLip: { value: col(b.lip) },
+    uBaseDark: { value: b.baseDark },
+    uBaseH: { value: b.baseHeight },
+    uBand: { value: b.floorBand },
+    uGlassTop: { value: col(b.glassTop) },
+    uGlassBot: { value: col(b.glassBottom) },
+    uGlassVar: { value: b.glassVariation },
+    uGlassStr: { value: b.glassStrength },
+    uStore: { value: col(b.storefront) },
+    uLit: { value: col(b.litWindow) },
+    uLitShare: { value: b.litShare },
+    uLitStr: { value: b.litStrength },
+    uWallGrad: { value: b.wallGradient },
   };
-  const material = new THREE.MeshStandardMaterial({
-    vertexColors: true,
-    roughness: 0.85,
-    metalness: 0.0,
-  });
+  const material = createSurfaceMaterial(preset, { roughness: 0.85 });
   material.onBeforeCompile = (shader) => {
-    shader.uniforms.uHighlight = uniforms.uHighlight;
-    shader.uniforms.uTime = uniforms.uTime;
+    Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
         `#include <common>
-attribute vec3 aInfo;
+attribute vec4 aInfo;
 varying vec3 vBPos;
 varying vec3 vBNormal;
-varying vec3 vBInfo;`,
+varying vec4 vBInfo;`,
       )
       .replace(
         '#include <begin_vertex>',
@@ -49,11 +75,13 @@ vBInfo = aInfo;`,
       .replace(
         '#include <common>',
         `#include <common>
-uniform float uHighlight;
-uniform float uTime;
+uniform float uHighlight, uTime, uNight, uRoofMix, uBaseDark, uBaseH, uBand;
+uniform float uGlassVar, uGlassStr, uLitShare, uLitStr, uWallGrad;
+uniform vec3 uRoof, uLip, uGlassTop, uGlassBot, uStore, uLit;
 varying vec3 vBPos;
 varying vec3 vBNormal;
-varying vec3 vBInfo;
+varying vec4 vBInfo;
+vec3 bEmit = vec3(0.0);
 float bHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float bNoise(vec2 p) {
   vec2 i = floor(p); vec2 f = fract(p);
@@ -65,66 +93,123 @@ float bNoise(vec2 p) {
         '#include <color_fragment>',
         `#include <color_fragment>
 {
-  vec3 N = normalize(vBNormal);
   vec3 wall = diffuseColor.rgb;
-  float style = floor(vBInfo.z + 0.5);
+  float code = floor(vBInfo.z + 0.5);
+  float style = mod(code, 4.0);
+  float cls = floor(code / 4.0);
+  float part = floor(vBInfo.w + 0.5);
   float bid = floor(vBInfo.x + 0.5); // varyings interpolate with tiny errors: round before hashing
-  if (N.y > 0.5) {
-    // Roof: lighter, slightly mottled.
-    vec3 roof = mix(wall, vec3(0.86, 0.84, 0.80), 0.62);
-    roof *= 0.93 + 0.1 * bNoise(vBPos.xz * 0.4);
+  if (part > 0.5 && part < 1.5) {
+    // Roof: tinted, slightly mottled.
+    vec3 roof = mix(wall, uRoof, uRoofMix);
+    roof *= 0.94 + 0.1 * bNoise(vBPos.xz * 0.4);
     diffuseColor.rgb = roof;
+  } else if (part > 1.5 && part < 2.5) {
+    diffuseColor.rgb = mix(wall, uLip, 0.85); // parapet cap
+  } else if (part > 2.5) {
+    diffuseColor.rgb = mix(wall, uRoof, uRoofMix * 0.6) * 0.86; // inside of the parapet
   } else {
+    vec3 N = normalize(vBNormal);
     vec2 tangent = vec2(-N.z, N.x);
     float u = dot(vBPos.xz, tangent);
     float h = vBPos.y - vBInfo.y;
-    const float FLOOR_H = 3.8;
-    // Facade parameters per style: window pitch, window width/height as a share of the bay, sill.
+    // Window pitch, width/height as a share of the bay, sill: concrete / brick / glass.
     float pitch = 3.0; float ww = 0.55; float wh = 0.52; float sill = 0.26;
     if (style > 1.5) { pitch = 1.9; ww = 0.92; wh = 0.80; sill = 0.10; }
     else if (style > 0.5) { pitch = 2.6; ww = 0.42; wh = 0.50; sill = 0.28; }
-    vec2 cell = vec2(u / pitch, h / FLOOR_H);
+    float floorH = 3.8;
+    float gfH = 0.0; // ground-floor row height (storefront)
+    if (cls < 0.5) {
+      // Houses, garages, sheds: small windows on lower floors.
+      floorH = 3.0; pitch = 2.4; ww *= 0.62; wh *= 0.82; sill = 0.30;
+    } else {
+      gfH = 4.6;
+      // Institutions: wide strip windows (unless it is a curtain wall); commercial: regular bays.
+      if (cls < 1.5 && style < 1.5) { pitch = 3.6; ww = 0.88; wh = 0.46; sill = 0.30; }
+    }
+    bool ground = h < gfH;
+    float gp = 4.2;
+    vec2 cell = ground ? vec2(u / gp, h / gfH) : vec2(u / pitch, (h - gfH) / floorH);
     vec2 f = fract(cell);
-    float px = max(fwidth(cell.x), fwidth(cell.y));
+    float cww = ground ? 0.92 : ww;
+    float cwh = ground ? 0.74 : wh;
+    float csill = ground ? 0.1 : sill;
+    float px = max(fwidth(u) / (ground ? gp : pitch), fwidth(h) / (ground ? max(gfH, 1.0) : floorH));
     float aa = clamp(px, 0.01, 0.5);
-    float wx = smoothstep(0.5 - ww * 0.5 - aa, 0.5 - ww * 0.5 + aa, f.x) - smoothstep(0.5 + ww * 0.5 - aa, 0.5 + ww * 0.5 + aa, f.x);
-    float wy = smoothstep(sill - aa, sill + aa, f.y) - smoothstep(sill + wh - aa, sill + wh + aa, f.y);
+    float wx = smoothstep(0.5 - cww * 0.5 - aa, 0.5 - cww * 0.5 + aa, f.x) - smoothstep(0.5 + cww * 0.5 - aa, 0.5 + cww * 0.5 + aa, f.x);
+    float wy = smoothstep(csill - aa, csill + aa, f.y) - smoothstep(csill + cwh - aa, csill + cwh + aa, f.y);
     float fade = 1.0 - smoothstep(0.22, 0.55, px);
-    float groundFloor = 1.0 - smoothstep(FLOOR_H * 0.95, FLOOR_H * 1.05, h);
-    float winMask = wx * wy * fade * (1.0 - 0.0 * groundFloor);
-    // Window glass: sky-blue gradient with per-window variation (blinds, reflections).
-    vec2 id = floor(cell);
+    float winMask = wx * wy * fade;
+    // Window glass: gradient with per-window variation (blinds, reflections); tinted storefront row.
+    vec2 id = floor(cell) + (ground ? vec2(0.0, 50.0) : vec2(0.0));
     float r = bHash(id + bid * 7.31);
-    vec3 glass = mix(vec3(0.13, 0.20, 0.28), vec3(0.46, 0.63, 0.78), f.y);
-    glass *= 0.75 + 0.5 * r;
-    if (style > 1.5) glass = mix(glass, vec3(0.55, 0.72, 0.85), 0.35);
-    // Floor bands and a darker base trim.
-    float band = 1.0 - 0.14 * (1.0 - smoothstep(0.0, 0.07, f.y)) * fade;
-    float trim = mix(0.68, 1.0, smoothstep(0.2, 1.1, h));
-    // Slight vertical grime gradient and per-bay variation of the wall colour.
-    vec3 w = wall * band * trim * (0.94 + 0.08 * bHash(vec2(floor(u / pitch), bid)));
-    diffuseColor.rgb = mix(w, glass, winMask * 0.92);
+    vec3 glass = mix(uGlassBot, uGlassTop, f.y);
+    if (ground) glass = mix(uStore * 0.8, uStore * 1.3, f.y);
+    glass *= 1.0 - uGlassVar * 0.5 + uGlassVar * r;
+    // Lit windows at dusk and night: warm, random per window.
+    float lr = bHash(id * 1.37 + bid * 3.17 + 11.0);
+    float litChance = ground ? max(uLitShare, 0.75) : uLitShare;
+    float lit = step(1.0 - litChance, lr) * uNight;
+    glass *= 1.0 - 0.35 * uNight * (1.0 - lit);
+    vec3 litCol = uLit * (0.75 + 0.5 * bHash(id + 5.0));
+    bEmit = litCol * winMask * lit * uLitStr;
+    // Floor bands, a darker plinth, a soft sky-light gradient up the wall.
+    float fy = ground ? 1.0 : fract((h - gfH) / floorH);
+    float band = 1.0 - uBand * (1.0 - smoothstep(0.0, 0.07, fy)) * fade;
+    float plinth = mix(1.0 - uBaseDark, 1.0, smoothstep(0.1, uBaseH, h));
+    float grad = 1.0 - uWallGrad * 0.5 * (1.0 - smoothstep(0.0, 16.0, h));
+    float groundRow = ground ? 0.84 : 1.0;
+    vec3 w = wall * band * plinth * grad * groundRow * (0.94 + 0.08 * bHash(vec2(floor(u / pitch), bid)));
+    diffuseColor.rgb = mix(w, glass, winMask * uGlassStr);
   }
 }`,
       )
       .replace(
         '#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>
+totalEmissiveRadiance += bEmit;
 if (abs(vBInfo.x - uHighlight) < 0.5) {
   float pulse = 0.55 + 0.45 * sin(uTime * 3.0);
   totalEmissiveRadiance += vec3(1.0, 0.32, 0.30) * (0.25 + 0.35 * pulse);
 }`,
       );
   };
-  material.customProgramCacheKey = () => 'yorku-building-v1';
+  material.customProgramCacheKey = () => `yorku-building-v2-${preset.material}`;
+
+  let outline: THREE.MeshBasicMaterial | null = null;
+  if (b.outline) {
+    const width = b.outline.width;
+    outline = new THREE.MeshBasicMaterial({ color: b.outline.color, side: THREE.BackSide });
+    outline.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute vec3 aSmooth;')
+        .replace(
+          '#include <begin_vertex>',
+          `vec3 transformed = vec3(position);
+float dd = length((modelViewMatrix * vec4(position, 1.0)).xyz);
+// Constant-ish screen width: a base width plus a share of the distance.
+transformed += normalize(aSmooth) * (${width.toFixed(3)} + dd * 0.0014);`,
+        );
+    };
+    outline.customProgramCacheKey = () => `yorku-outline-v1-${width}`;
+  }
+
   return {
     material,
+    outline,
     uniforms,
     setHighlight: (index) => {
       uniforms.uHighlight.value = index;
     },
     setTime: (t) => {
       uniforms.uTime.value = t;
+    },
+    setNight: (n) => {
+      uniforms.uNight.value = n;
+    },
+    dispose: () => {
+      material.dispose();
+      outline?.dispose();
     },
   };
 }

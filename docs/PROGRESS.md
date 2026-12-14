@@ -4,7 +4,7 @@
 every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 
 ## Current status
-- **Current phase:** Phase 4 — Navigation (Phases 1–3 done; Phase 2 style choice pending)
+- **Current phase:** Phase 4 — Navigation, finishing (Phases 1–3 done; Phase 2 style choice pending)
 - **Built so far:** app scaffold (Vite + React 18 + TS + R3F 8 + drei 9 + zustand), `src/core/geo.ts`
   projection with tests, CI (typecheck, lint, test, build) on GitHub Actions.
   Core navigation lib in `src/core`: `data.ts` (tolerant loaders for navgraph/buildings JSON),
@@ -24,8 +24,12 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   screen. 18 draw calls, ~538k tris. Screenshots: docs/screenshots/world-v1*.png. **FPS on a real GPU not yet measured.**
   Minimap (PR #8) in `src/ui/minimap`: circular minimap (rotate/north-up, 3 zooms), full-screen map (`M`),
   tap building → name + `onSelectBuilding`. Route display waits on `useMinimapRoute.ts` (TODO: read routeStore).
-- **In flight (Wave 4):** navigation feature (`feat/p4-navigation`: routeStore, search UI, route ribbon,
-  live directions, arrival, deep links), art style test with 3 presets +
+  Navigation (PR #7): `src/route/routeStore.ts` (destination, route, status, progress.remainingPolyline),
+  search bar (`/`), destination card (Go, step-free, Fly me there, Teleport), glowing route ribbon + beacon +
+  building highlight, live turn HUD, auto reroute, arrival confetti, deep links `?to=` / `?from=` (codes only).
+  **First usable version reached (search → route → walk).**
+- **In flight:** integration + route QA (`feat/p4-integration`: minimap↔route wiring, layout fixes, start-from
+  subway/building, real-data route QA suite); art style test with 3 presets +
   visual fixes (`feat/p2-style-test`).
 - **Next up after Wave 4:** wire the minimap to routeStore (`src/ui/minimap/useMinimapRoute.ts` TODO); user
   picks a style → make it the default and remove the picker; then Phase 5 (landmark buildings, props).
@@ -40,7 +44,8 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | 2 | Character + third-person controller (stub world) | `feat/p3-character` | [#4](https://github.com/shivdevwalia/Yorku_Navigator/pull/4) | merged (agent's connection dropped after pushing; orchestrator opened the PR) |
 | 3 | Data quality: heights, names, landmark bug, entrances | `feat/p1-data-quality` | [#6](https://github.com/shivdevwalia/Yorku_Navigator/pull/6) | merged |
 | 3 | Real 3D campus world (RealWorld, terrain, ground, buildings, trees, sky/sun, labels) | `feat/p2-world` | [#5](https://github.com/shivdevwalia/Yorku_Navigator/pull/5) | merged |
-| 4 | Navigation: search, route, live directions, arrival, deep links | `feat/p4-navigation` | [#7](https://github.com/shivdevwalia/Yorku_Navigator/pull/7) | draft, in progress |
+| 4 | Navigation: search, route, live directions, arrival, deep links | `feat/p4-navigation` | [#7](https://github.com/shivdevwalia/Yorku_Navigator/pull/7) | merged |
+| 5 | Integration: minimap route, layout, start-from, route QA | `feat/p4-integration` | – | in progress |
 | 4 | Minimap + compass + full map view | `feat/p4-minimap` | [#8](https://github.com/shivdevwalia/Yorku_Navigator/pull/8) | merged |
 | 4 | Art style test (3 presets) + dusk/labels/spawn fixes | `feat/p2-style-test` | [#9](https://github.com/shivdevwalia/Yorku_Navigator/pull/9) | draft, in progress |
 

@@ -85,8 +85,15 @@ export const useWorldStore = create<WorldState>((set, get) => ({
       const fromQuery = parseDeepLink(window.location.search).from;
       const fromPlace = fromQuery ? await resolveFrom(fromQuery, data.buildings) : null;
       const spawn = fromPlace
-        ? findSpawn([startAsBuilding(fromPlace)], data.navNodes, world, FROM_CODE)
-        : findSpawn(data.buildings, data.navNodes, world, 'VH');
+        ? findSpawn(
+            [startAsBuilding(fromPlace)],
+            data.navNodes,
+            world,
+            FROM_CODE,
+            undefined,
+            data.paths,
+          )
+        : findSpawn(data.buildings, data.navNodes, world, 'VH', undefined, data.paths);
       // Start facing the building, with the camera behind the player (on the open side).
       usePlayerStore.setState({ heading: spawn.heading });
       cameraState.yaw = spawn.heading + Math.PI;

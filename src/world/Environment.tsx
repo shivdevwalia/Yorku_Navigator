@@ -4,6 +4,8 @@ import * as THREE from 'three';
 import { skyLighting, solarPosition, sunDirection } from '../core/sun';
 import type { RGB } from '../core/sun';
 import { usePlayerStore } from '../player/playerStore';
+import type { StylePreset } from './style/stylePreset';
+import { lightingState, usePreset } from './style/styleStore';
 import { useViewStore } from './viewStore';
 
 /** Half-width (m) of the area around the player covered by the shadow map. */
@@ -41,14 +43,44 @@ uniform vec3 uHorizon;
 uniform vec3 uSunDir;
 uniform vec3 uSunColor;
 uniform float uDay;
+uniform float uTime;
+uniform float uBands;
+uniform float uClouds;
+uniform float uCloudHard;
+uniform float uSunGlow;
 varying vec3 vDir;
+float sHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float sNoise(vec2 p) {
+  vec2 i = floor(p); vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(sHash(i), sHash(i + vec2(1.0, 0.0)), f.x), mix(sHash(i + vec2(0.0, 1.0)), sHash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+float cloudField(vec2 p) {
+  return sNoise(p) * 0.55 + sNoise(p * 2.3 + 7.0) * 0.3 + sNoise(p * 5.1 + 3.0) * 0.15;
+}
 void main() {
+  vec3 dir = normalize(vDir);
   float h = clamp(vDir.y, -0.2, 1.0);
   float t = pow(clamp(h, 0.0, 1.0), 0.55);
+  if (uBands > 0.5) t = floor(t * uBands) / uBands; // comic: stepped sky gradient
   vec3 col = mix(uHorizon, uZenith, t);
   // Soft glow around the sun.
-  float s = max(dot(normalize(vDir), uSunDir), 0.0);
-  col += uSunColor * (pow(s, 8.0) * 0.18 + pow(s, 600.0) * 1.2) * uDay;
+  float s = max(dot(dir, uSunDir), 0.0);
+  col += uSunColor * (pow(s, 8.0) * 0.18 * uSunGlow + pow(s, 600.0) * 1.2) * uDay;
+  // Clouds on a flat layer: soft puffs, or hard-edged comic clouds with a shaded underside.
+  if (uClouds > 0.0 && dir.y > 0.03) {
+    vec2 p = dir.xz / (dir.y + 0.3) * 1.7 + vec2(uTime * 0.006, 0.0);
+    float n = cloudField(p);
+    float thr = 0.74 - 0.28 * uClouds;
+    float soft = mix(0.16, 0.025, uCloudHard);
+    float c = smoothstep(thr - soft, thr + soft, n);
+    float under = smoothstep(thr - soft, thr + soft, cloudField(p + vec2(0.0, 0.07)));
+    vec3 cloudCol = mix(uHorizon * 1.05 + 0.1, vec3(1.0), uDay);
+    cloudCol *= 1.0 - 0.16 * uCloudHard * (c - under * c > 0.0 ? 1.0 : 0.0) - 0.0;
+    cloudCol = mix(cloudCol, cloudCol * vec3(0.86, 0.9, 1.0), clamp(c - under, 0.0, 1.0) * uCloudHard);
+    float fadeH = smoothstep(0.03, 0.28, dir.y);
+    col = mix(col, cloudCol, c * fadeH * (0.55 + 0.4 * uCloudHard));
+  }
   col = mix(col, uHorizon * 0.85, smoothstep(0.0, -0.2, vDir.y));
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
@@ -71,10 +103,44 @@ class EnvironmentRig {
       uSunDir: { value: new THREE.Vector3(0, 1, 0) },
       uSunColor: { value: new THREE.Color('#fff1d6') },
       uDay: { value: 1 },
+      uTime: { value: 0 },
+      uBands: { value: 0 },
+      uClouds: { value: 0 },
+      uCloudHard: { value: 0 },
+      uSunGlow: { value: 1 },
     },
   });
   readonly pinned = pinnedTime();
   private lastSlot = -1;
+  /** Forces a lighting refresh (a new preset, or a time change). */
+  invalidate(): void {
+    this.lastSlot = -1;
+  }
+
+  /** Sky shader look, tone mapping and shadow softness of a style; refreshes the lighting. */
+  applyPreset(
+    preset: StylePreset,
+    renderer: THREE.WebGLRenderer,
+    sun: THREE.DirectionalLight | null,
+  ) {
+    const u = this.skyMaterial.uniforms;
+    u.uBands!.value = preset.sky.bands;
+    u.uClouds!.value = preset.sky.clouds;
+    u.uCloudHard!.value = preset.sky.cloudHard;
+    u.uSunGlow!.value = preset.sky.sunGlow;
+    renderer.toneMapping =
+      preset.toneMapping === 'aces'
+        ? THREE.ACESFilmicToneMapping
+        : preset.toneMapping === 'neutral'
+          ? THREE.NeutralToneMapping
+          : THREE.NoToneMapping;
+    renderer.toneMappingExposure = preset.exposure;
+    if (sun) {
+      sun.shadow.radius = preset.shadowRadius;
+      sun.shadow.normalBias = preset.shadowNormalBias;
+    }
+    this.invalidate();
+  }
   private readonly lightDir = new THREE.Vector3(0.4, 0.8, 0.3);
 
   attach(scene: THREE.Scene): void {
@@ -97,13 +163,16 @@ class EnvironmentRig {
     sky: THREE.Object3D | null,
     sun: THREE.DirectionalLight | null,
     hemi: THREE.HemisphereLight | null,
+    preset: StylePreset,
+    elapsed: number,
   ): void {
     const now = this.pinned ?? new Date();
     const slot = Math.floor(now.getTime() / 15000); // recompute the sun every 15 s
     if (slot !== this.lastSlot && sun && hemi) {
       this.lastSlot = slot;
       const pos = solarPosition(now);
-      const lighting = skyLighting(pos.altitude);
+      const lighting = skyLighting(pos.altitude, preset.lighting);
+      lightingState.windowGlow = lighting.windowGlow;
       const dir = sunDirection(pos);
       // Light direction: the sun by day; by night a moon opposite it. Never below the minimum elevation.
       const az = lighting.day > 0.02 ? pos.azimuth : pos.azimuth + Math.PI;
@@ -122,6 +191,8 @@ class EnvironmentRig {
       u.uSunDir!.value.set(dir.x, dir.y, dir.z);
       this.fog.color.copy(rgb(lighting.fogColor));
     }
+
+    this.skyMaterial.uniforms.uTime!.value = elapsed;
 
     // Fog: close in on the ground, off in the overview so the whole campus is visible.
     const overview = useViewStore.getState().mode === 'overview';
@@ -160,7 +231,14 @@ export function Environment() {
   const sun = useRef<THREE.DirectionalLight>(null);
   const hemi = useRef<THREE.HemisphereLight>(null);
   const sky = useRef<THREE.Mesh>(null);
+  const gl = useThree((s) => s.gl);
+  const preset = usePreset();
   const [rig] = useState(() => new EnvironmentRig());
+
+  // A new style: sky shader look, tone mapping, shadow softness, and a fresh lighting pass.
+  useEffect(() => {
+    rig.applyPreset(preset, gl, sun.current);
+  }, [preset, rig, gl]);
 
   useEffect(() => {
     rig.attach(scene);
@@ -170,8 +248,16 @@ export function Environment() {
     };
   }, [scene, rig]);
 
-  useFrame((_, delta) => {
-    rig.update(delta, camera, sky.current, sun.current, hemi.current);
+  useFrame((state, delta) => {
+    rig.update(
+      delta,
+      camera,
+      sky.current,
+      sun.current,
+      hemi.current,
+      preset,
+      state.clock.elapsedTime,
+    );
   });
 
   return (

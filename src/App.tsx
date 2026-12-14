@@ -8,6 +8,7 @@ import { DebugOverlay } from './world/DebugOverlay';
 import { LabelLayer } from './world/LabelLayer';
 import { LoadingScreen } from './world/LoadingScreen';
 import { Minimap } from './ui/minimap';
+import { StylePicker } from './world/style/StylePicker';
 import { useViewStore } from './world/viewStore';
 import { useWorldKeys } from './world/useWorldKeys';
 import { useWorldStore } from './world/worldStore';
@@ -41,6 +42,7 @@ export function App() {
       <div className="overlay">YorkU Navigator — work in progress</div>
       <CharacterPicker />
       <NavigationUI />
+      <StylePicker />
       {isTouch ? (
         <TouchControls />
       ) : (

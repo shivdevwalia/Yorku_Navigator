@@ -5,6 +5,8 @@
  */
 import * as THREE from 'three';
 import { hashString } from './hash';
+import { STYLE_PRESETS } from './style/stylePreset';
+import type { GroundStyle } from './style/stylePreset';
 import type { LandusePolygon, NavPath } from './worldData';
 import type { Terrain } from './terrain';
 import { terrainNormal } from './terrainMesh';
@@ -15,12 +17,15 @@ export class TriBuilder {
   readonly positions: number[] = [];
   readonly normals: number[] = [];
   readonly colors: number[] = [];
+  /** −1…1 across a ribbon (0 elsewhere): lets the shader darken path edges. */
+  readonly edges: number[] = [];
 
   get triangleCount(): number {
     return this.positions.length / 9;
   }
 
-  vertex(x: number, y: number, z: number, n: THREE.Vector3, c: THREE.Color): void {
+  vertex(x: number, y: number, z: number, n: THREE.Vector3, c: THREE.Color, edge = 0): void {
+    this.edges.push(edge);
     this.positions.push(x, y, z);
     this.normals.push(n.x, n.y, n.z);
     this.colors.push(c.r, c.g, c.b);
@@ -31,6 +36,7 @@ export class TriBuilder {
     geo.setAttribute('position', new THREE.Float32BufferAttribute(this.positions, 3));
     geo.setAttribute('normal', new THREE.Float32BufferAttribute(this.normals, 3));
     geo.setAttribute('color', new THREE.Float32BufferAttribute(this.colors, 3));
+    geo.setAttribute('aEdge', new THREE.Float32BufferAttribute(this.edges, 1));
     geo.computeBoundingSphere();
     geo.computeBoundingBox();
     return geo;
@@ -134,6 +140,7 @@ export function buildLanduseGeometry(
   polygons: readonly LandusePolygon[],
   mesh: Terrain,
   maxEdge = 10,
+  ground: GroundStyle = STYLE_PRESETS.a.ground,
 ): THREE.BufferGeometry {
   const b = new TriBuilder();
   const n = new THREE.Vector3();
@@ -141,8 +148,8 @@ export function buildLanduseGeometry(
   for (const poly of polygons) {
     const style = LANDUSE_STYLE[poly.kind] ?? DEFAULT_LAND;
     const jitter = (hashString(poly.id) % 1000) / 1000;
-    color.set(style.color);
-    if (poly.kind === 'pitch' && poly.sport === 'athletics') color.set('#c9694a');
+    color.set(ground.landuse[poly.kind] ?? style.color);
+    if (poly.kind === 'pitch' && poly.sport === 'athletics') color.set(ground.athletics);
     // Slight per-polygon brightness variation so neighbouring lawns read as separate patches.
     color.multiplyScalar(0.94 + jitter * 0.1);
     const tris: Tri[] = [];
@@ -187,8 +194,6 @@ export const PATH_STYLE: Record<string, PathStyle> = {
 };
 const DEFAULT_PATH: PathStyle = { width: 2.5, color: '#d6cfc0', lift: 0.135 };
 const MARK_LIFT = 0.2;
-const MARK_COLOR = '#f1efe8';
-const STEP_BAR_COLOR = '#a79f90';
 
 /** Resample a flat polyline so that no segment is longer than `maxStep`. */
 export function resamplePolyline(pts: readonly number[], maxStep: number): Vec2[] {
@@ -253,17 +258,17 @@ export function addRibbon(
     B.push({ x: p.x + nx * (offset - h * miter), z: p.z + nz * (offset - h * miter) });
   }
   const n = new THREE.Vector3();
-  const v = (p: Vec2) => {
+  const v = (p: Vec2, edge: number) => {
     terrainNormal(mesh, p.x, p.z, n);
-    b.vertex(p.x, mesh.meshHeightAt(p.x, p.z) + lift, p.z, n, color);
+    b.vertex(p.x, mesh.meshHeightAt(p.x, p.z) + lift, p.z, n, color, edge);
   };
   for (let i = 0; i < m - 1; i++) {
-    v(A[i]!);
-    v(A[i + 1]!);
-    v(B[i]!);
-    v(B[i]!);
-    v(A[i + 1]!);
-    v(B[i + 1]!);
+    v(A[i]!, 1);
+    v(A[i + 1]!, 1);
+    v(B[i]!, -1);
+    v(B[i]!, -1);
+    v(A[i + 1]!, 1);
+    v(B[i + 1]!, -1);
   }
 }
 
@@ -308,18 +313,30 @@ export interface PathGeometries {
   marks: THREE.BufferGeometry;
 }
 
-export function buildPathGeometries(paths: readonly NavPath[], mesh: Terrain): PathGeometries {
+export function buildPathGeometries(
+  paths: readonly NavPath[],
+  mesh: Terrain,
+  ground: GroundStyle = STYLE_PRESETS.a.ground,
+): PathGeometries {
   const surface = new TriBuilder();
   const marks = new TriBuilder();
-  const mark = new THREE.Color(MARK_COLOR);
-  const stepBar = new THREE.Color(STEP_BAR_COLOR);
+  const mark = new THREE.Color(ground.mark);
+  const stepBar = new THREE.Color(ground.stepBar);
   const color = new THREE.Color();
   for (const path of paths) {
     if (path.layer !== 0 || path.kind === 'plaza') continue; // tunnels/bridges aren't ground; plazas are polygons
     const style = PATH_STYLE[path.kind] ?? DEFAULT_PATH;
     const line = resamplePolyline(path.pts, 5);
     if (line.length < 2) continue;
-    addRibbon(surface, line, style.width, 0, style.lift, color.set(style.color), mesh);
+    addRibbon(
+      surface,
+      line,
+      style.width,
+      0,
+      style.lift,
+      color.set(ground.path[path.kind] ?? style.color),
+      mesh,
+    );
     if (path.kind === 'crossing') {
       // Zebra: stripes parallel to the walking direction, spread across the crossing's width.
       for (let o = -1.8; o <= 1.81; o += 0.9)
