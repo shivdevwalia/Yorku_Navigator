@@ -35,7 +35,9 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   checked at 360×740 / 390×844; "Start from" (my position, York U / Pioneer Village stations, any building);
   `?from=` accepts names/aliases; `src/core/routeQA.test.ts` plans 25 real routes (all pass, <5 ms);
   step-free snapping uses the connected network; walkway kinds priced as footways.
-- **In flight:** nothing.
+- **In flight:** Wave 6a data follow-ups (`feat/p1-data-followups`, Sonnet agent launched 2026-12-14): missing
+  walkway links (Scott→Bergeron, Central Square→Ross), Vari Hall south door, real entrances for synthetic-only buildings.
+  Style finalization still waits on the user's pick.
 - **Next up:** user picks style → finalize it (default, remove picker/presets/debug hook) + data follow-ups; then
   Phase 5 (landmark buildings, roofs, entrances/signage, props) in parallel.
 
@@ -53,6 +55,7 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | 5 | Integration: minimap route, layout, start-from, route QA | `feat/p4-integration` | [#10](https://github.com/shivdevwalia/Yorku_Navigator/pull/10) | merged |
 | 4 | Minimap + compass + full map view | `feat/p4-minimap` | [#8](https://github.com/shivdevwalia/Yorku_Navigator/pull/8) | merged |
 | 4 | Art style test (3 presets) + dusk/labels/spawn fixes | `feat/p2-style-test` | [#9](https://github.com/shivdevwalia/Yorku_Navigator/pull/9) | merged |
+| 6 | Data follow-ups: missing links, Vari Hall south door, real entrances | `feat/p1-data-followups` | — | in progress |
 
 ## Known follow-ups
 - Bundle: main chunk 166 kB + lazy 3D chunk ~1 MB.
