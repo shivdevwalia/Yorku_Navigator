@@ -28,9 +28,11 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   search bar (`/`), destination card (Go, step-free, Fly me there, Teleport), glowing route ribbon + beacon +
   building highlight, live turn HUD, auto reroute, arrival confetti, deep links `?to=` / `?from=` (codes only).
   **First usable version reached (search → route → walk).**
+  Style system (PR #9): `StylePreset` A Soft Stylized / B Clean Low-Poly / C Toon (ink outlines); `?style=a|b|c`
+  + temporary picker; night window glow, blue hour, label collision, spawn 8 m out from entrance, parapets,
+  storefront row, grass noise. Screenshots: docs/screenshots/style-*.jpg. `window.__debug` hook is temporary.
 - **In flight:** integration + route QA (`feat/p4-integration`: minimap↔route wiring, layout fixes, start-from
-  subway/building, real-data route QA suite); art style test with 3 presets +
-  visual fixes (`feat/p2-style-test`).
+  subway/building, real-data route QA suite).
 - **Next up after Wave 4:** wire the minimap to routeStore (`src/ui/minimap/useMinimapRoute.ts` TODO); user
   picks a style → make it the default and remove the picker; then Phase 5 (landmark buildings, props).
 
@@ -47,7 +49,7 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | 4 | Navigation: search, route, live directions, arrival, deep links | `feat/p4-navigation` | [#7](https://github.com/shivdevwalia/Yorku_Navigator/pull/7) | merged |
 | 5 | Integration: minimap route, layout, start-from, route QA | `feat/p4-integration` | – | in progress |
 | 4 | Minimap + compass + full map view | `feat/p4-minimap` | [#8](https://github.com/shivdevwalia/Yorku_Navigator/pull/8) | merged |
-| 4 | Art style test (3 presets) + dusk/labels/spawn fixes | `feat/p2-style-test` | [#9](https://github.com/shivdevwalia/Yorku_Navigator/pull/9) | draft, in progress |
+| 4 | Art style test (3 presets) + dusk/labels/spawn fixes | `feat/p2-style-test` | [#9](https://github.com/shivdevwalia/Yorku_Navigator/pull/9) | merged |
 
 ## Known follow-ups
 - Production bundle is about 1 MB (278 kB gzipped). Code-split in Phase 2.
@@ -73,4 +75,6 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 ## Open questions for the user
 - Confirm building codes: Ross, First/Second Student Centre, Kinsmen, Atkinson, Chemistry, Life Sciences,
   Steacie, Burton, Goldfarb and the colleges currently have no code.
-- (Phase 2) Pick art style from the style test.
+- **Pick art style A, B or C** (asked 2026-12-14). Then: make it the default, remove the picker, the losing presets
+  and the `window.__debug` hook.
+- Measure FPS on the laptop with F3 (especially style C overview).
