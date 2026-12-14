@@ -7,6 +7,12 @@ route on the ground, and walk there with a character.
 - Plan: `docs/IMPLEMENTATION_PLAN.md`
 - **What's built and where to pick up: `docs/PROGRESS.md` — read it first.**
 
+## Start of every session (do this before anything else)
+1. `git checkout main && git pull origin main`. Agents' worktrees branch from the local commit, so local main
+   must be current.
+2. Read `docs/PROGRESS.md`. Check `gh pr list` for open PRs and `git ls-remote origin` for unmerged `feat/*`
+   branches left by earlier sessions; finish, merge or relaunch them before starting new work.
+
 ## How work is organized
 - The main session is an **orchestrator**: it does not write app code. It spawns Sonnet subagents,
   each working on its own branch in its own worktree, opening a PR to `main`.
