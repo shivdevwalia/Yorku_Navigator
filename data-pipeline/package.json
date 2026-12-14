@@ -1,0 +1,27 @@
+{
+  "name": "yorku-navigator-data-pipeline",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Offline data pipeline for YorkU Navigator (OSM + Toronto 3D Massing + terrain tiles -> public/data)",
+  "scripts": {
+    "fetch": "tsx src/fetch.ts",
+    "build": "tsx src/build.ts",
+    "validate": "tsx src/validate.ts",
+    "typecheck": "tsc --noEmit",
+    "all": "npm run fetch && npm run build && npm run validate"
+  },
+  "devDependencies": {
+    "@types/adm-zip": "0.5.7",
+    "@types/node": "22.15.0",
+    "@types/pngjs": "6.0.5",
+    "@types/shapefile": "0.6.4",
+    "tsx": "4.19.4",
+    "typescript": "5.9.3"
+  },
+  "dependencies": {
+    "adm-zip": "0.5.16",
+    "pngjs": "7.0.0",
+    "shapefile": "0.6.6"
+  }
+}

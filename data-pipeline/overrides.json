@@ -1,0 +1,277 @@
+{
+  "_readme": "Manual fixes applied by `npm run build`. Each entry matches a building by OSM name (case-insensitive) or id (e.g. \"w29003851\" / \"r11524916\") and may set: name, code, aliases (merged), height (metres, marks heightSource=override), buildingType, exclude (true drops the building), addEntrances [{lat,lon,type}]. Only add codes you are sure about; unknown codes stay null.",
+  "buildings": [
+    {
+      "match": {
+        "name": "Vari Hall"
+      },
+      "code": "VH",
+      "aliases": [
+        "Vari"
+      ]
+    },
+    {
+      "match": {
+        "name": "Ross Building"
+      },
+      "aliases": [
+        "Ross",
+        "Ross N",
+        "Ross S",
+        "North Ross",
+        "South Ross"
+      ]
+    },
+    {
+      "match": {
+        "name": "Scott Library"
+      },
+      "code": "SCL",
+      "aliases": [
+        "Scott",
+        "Scott Lib"
+      ]
+    },
+    {
+      "match": {
+        "name": "Steacie Science & Engineering Library"
+      },
+      "aliases": [
+        "Steacie",
+        "Steacie Library"
+      ]
+    },
+    {
+      "match": {
+        "name": "Bergeron Centre for Engineering Excellence"
+      },
+      "code": "BRG",
+      "aliases": [
+        "Bergeron",
+        "Bergeron Centre",
+        "Engineering Building"
+      ]
+    },
+    {
+      "match": {
+        "name": "Lassonde Building"
+      },
+      "code": "LAS",
+      "aliases": [
+        "Lassonde"
+      ]
+    },
+    {
+      "match": {
+        "name": "Curtis Lecture Halls"
+      },
+      "code": "CLH",
+      "aliases": [
+        "Curtis",
+        "Curtis Lecture Hall"
+      ]
+    },
+    {
+      "match": {
+        "name": "Accolade East"
+      },
+      "code": "ACE",
+      "aliases": [
+        "Accolade East Building"
+      ]
+    },
+    {
+      "match": {
+        "name": "Accolade West"
+      },
+      "code": "ACW",
+      "aliases": [
+        "Accolade West Building"
+      ]
+    },
+    {
+      "match": {
+        "name": "First Student Centre"
+      },
+      "aliases": [
+        "Student Centre",
+        "YUSC"
+      ]
+    },
+    {
+      "match": {
+        "name": "York Lanes"
+      },
+      "code": "YL",
+      "aliases": [
+        "Lanes"
+      ]
+    },
+    {
+      "match": {
+        "name": "Kinsmen"
+      },
+      "aliases": [
+        "Kinsmen Building"
+      ]
+    },
+    {
+      "match": {
+        "name": "Victor Phillip Dahdaleh Building"
+      },
+      "code": "DB",
+      "aliases": [
+        "Dahdaleh",
+        "Dahdaleh Building",
+        "TEL"
+      ]
+    },
+    {
+      "match": {
+        "name": "Central Square"
+      },
+      "code": "CSQ"
+    },
+    {
+      "match": {
+        "name": "Behavioural Sciences"
+      },
+      "code": "BSB",
+      "aliases": [
+        "Behavioural Sciences Building"
+      ]
+    },
+    {
+      "match": {
+        "name": "Petrie Science & Engineering"
+      },
+      "code": "PSE",
+      "aliases": [
+        "Petrie",
+        "Petrie Science and Engineering"
+      ]
+    },
+    {
+      "match": {
+        "name": "Farquharson Life Sciences"
+      },
+      "code": "FRQ",
+      "aliases": [
+        "Farquharson"
+      ]
+    },
+    {
+      "match": {
+        "name": "Seymour Schulich Building"
+      },
+      "code": "SSB",
+      "aliases": [
+        "Schulich",
+        "Schulich School of Business"
+      ]
+    },
+    {
+      "match": {
+        "name": "Stedman Lecture Halls"
+      },
+      "code": "SLH",
+      "aliases": [
+        "Stedman"
+      ]
+    },
+    {
+      "match": {
+        "name": "William Small Centre"
+      },
+      "code": "WSC",
+      "aliases": [
+        "Small Centre"
+      ]
+    },
+    {
+      "match": {
+        "name": "Health, Nursing and Environmental Studies"
+      },
+      "code": "HNES",
+      "aliases": [
+        "HNES Building",
+        "Health Nursing and Environmental Studies"
+      ]
+    },
+    {
+      "match": {
+        "name": "Centre for Film and Theatre"
+      },
+      "code": "CFT",
+      "aliases": [
+        "Film and Theatre"
+      ]
+    },
+    {
+      "match": {
+        "name": "Ignat Kaneff Building - Osgoode Hall Law School"
+      },
+      "code": "IKB",
+      "aliases": [
+        "Osgoode",
+        "Osgoode Hall Law School",
+        "Ignat Kaneff Building"
+      ]
+    },
+    {
+      "match": {
+        "name": "Burton Auditorium"
+      },
+      "aliases": [
+        "Burton"
+      ]
+    },
+    {
+      "match": {
+        "name": "Tait McKenzie Centre"
+      },
+      "aliases": [
+        "Tait McKenzie",
+        "Tait"
+      ]
+    },
+    {
+      "match": {
+        "name": "Atkinson"
+      },
+      "aliases": [
+        "Atkinson Building",
+        "Atkinson College"
+      ]
+    },
+    {
+      "match": {
+        "name": "Second Student Centre"
+      },
+      "aliases": [
+        "Student Centre 2"
+      ]
+    },
+    {
+      "match": {
+        "id": "w560848934"
+      },
+      "aliases": [
+        "York University Station",
+        "Subway",
+        "TTC Subway",
+        "York U Station"
+      ]
+    },
+    {
+      "match": {
+        "id": "w687743202"
+      },
+      "aliases": [
+        "Pioneer Village Station",
+        "Subway",
+        "TTC Subway"
+      ]
+    }
+  ]
+}
