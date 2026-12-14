@@ -120,7 +120,11 @@ export function footprintBase(outline: readonly Vec2[], terrain: Terrain): numbe
   for (let i = 0; i < outline.length; i++) {
     const p = outline[i]!;
     const q = outline[(i + 1) % outline.length]!;
-    lo = Math.min(lo, terrain.heightAt(p.x, p.z), terrain.heightAt((p.x + q.x) / 2, (p.z + q.z) / 2));
+    lo = Math.min(
+      lo,
+      terrain.heightAt(p.x, p.z),
+      terrain.heightAt((p.x + q.x) / 2, (p.z + q.z) / 2),
+    );
   }
   return Number.isFinite(lo) ? lo : 0;
 }
@@ -143,16 +147,24 @@ export function parseTerrain(meta: unknown, bin: ArrayBuffer): Terrain {
   );
 }
 
-export function parseWorldBuildings(raw: unknown, terrain: Terrain): {
+export function parseWorldBuildings(
+  raw: unknown,
+  terrain: Terrain,
+): {
   buildings: WorldBuilding[];
   warnings: string[];
 } {
   const parsed = parseBuildings(raw);
-  const list: unknown[] = Array.isArray(raw) ? raw : isRec(raw) && Array.isArray(raw.buildings) ? raw.buildings : [];
+  const list: unknown[] = Array.isArray(raw)
+    ? raw
+    : isRec(raw) && Array.isArray(raw.buildings)
+      ? raw.buildings
+      : [];
   const holesById = new Map<string, Vec2[][]>();
   for (const b of list) {
     if (!isRec(b)) continue;
-    const id = typeof b.id === 'string' ? b.id : typeof b.id === 'number' ? String(b.id) : undefined;
+    const id =
+      typeof b.id === 'string' ? b.id : typeof b.id === 'number' ? String(b.id) : undefined;
     if (id !== undefined && b.holes) holesById.set(id, readHoles(b.holes));
   }
   const buildings: WorldBuilding[] = [];
@@ -213,7 +225,12 @@ export function parseTrees(raw: unknown): WorldData['trees'] {
         const x = num(p.x);
         const z = num(p.z);
         if (x === undefined || z === undefined) continue;
-        points.push({ x, z, height: num(p.height), species: typeof p.species === 'string' ? p.species : undefined });
+        points.push({
+          x,
+          z,
+          height: num(p.height),
+          species: typeof p.species === 'string' ? p.species : undefined,
+        });
       }
     }
     if (Array.isArray(raw.woods)) {
@@ -221,7 +238,12 @@ export function parseTrees(raw: unknown): WorldData['trees'] {
         if (!isRec(w)) continue;
         const outline = readRing(w.outline);
         if (outline.length >= 3) {
-          woods.push({ id: String(w.id ?? woods.length), kind: 'wood', outline, holes: readHoles(w.holes) });
+          woods.push({
+            id: String(w.id ?? woods.length),
+            kind: 'wood',
+            outline,
+            holes: readHoles(w.holes),
+          });
         }
       }
     }
@@ -233,7 +255,8 @@ export function parseTrees(raw: unknown): WorldData['trees'] {
 export function parseNavGeometry(raw: unknown): { paths: NavPath[]; nodes: Vec2[] } {
   const paths: NavPath[] = [];
   const nodes: Vec2[] = [];
-  if (!isRec(raw) || !Array.isArray(raw.nodes) || !Array.isArray(raw.edges)) return { paths, nodes };
+  if (!isRec(raw) || !Array.isArray(raw.nodes) || !Array.isArray(raw.edges))
+    return { paths, nodes };
   const byId = new Map<string, Vec2>();
   raw.nodes.forEach((n, i) => {
     if (!isRec(n)) return;
@@ -258,14 +281,25 @@ export function parseNavGeometry(raw: unknown): { paths: NavPath[]; nodes: Vec2[
       }
     }
     pts.push(b.x, b.z);
-    paths.push({ kind: typeof e.kind === 'string' ? e.kind : 'footway', pts, layer: num(e.layer) ?? 0 });
+    paths.push({
+      kind: typeof e.kind === 'string' ? e.kind : 'footway',
+      pts,
+      layer: num(e.layer) ?? 0,
+    });
   }
   return { paths, nodes };
 }
 
 export type ProgressFn = (fraction: number, label: string) => void;
 
-const DATA_FILES = ['terrain.json', 'terrain.bin', 'buildings.json', 'landuse.json', 'trees.json', 'navgraph.json'];
+const DATA_FILES = [
+  'terrain.json',
+  'terrain.bin',
+  'buildings.json',
+  'landuse.json',
+  'trees.json',
+  'navgraph.json',
+];
 
 async function fetchRetry(url: string, attempts = 3): Promise<Response> {
   let lastError: unknown;

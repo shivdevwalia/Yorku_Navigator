@@ -19,7 +19,9 @@ export const PARAPET = 0.4;
 /** Walls start this far below the base so they never float above sloping ground. */
 export const SKIRT = 0.6;
 
-const CONCRETE = ['#d6c9b2', '#cdbfa8', '#dbcdb5', '#c7b9a3', '#d3c4a6'].map((c) => new THREE.Color(c));
+const CONCRETE = ['#d6c9b2', '#cdbfa8', '#dbcdb5', '#c7b9a3', '#d3c4a6'].map(
+  (c) => new THREE.Color(c),
+);
 const BRICK = ['#b8654b', '#a95b45', '#c1745a', '#9f5a48'].map((c) => new THREE.Color(c));
 const GLASS = ['#86a9bd', '#7a9eb5', '#93b3c4'].map((c) => new THREE.Color(c));
 
@@ -32,7 +34,11 @@ export function buildingLook(b: Pick<WorldBuilding, 'id' | 'buildingType' | 'hei
   const r = (h % 997) / 997;
   const r2 = ((h >>> 10) % 991) / 991;
   let style: number;
-  if (['house', 'detached', 'residential', 'dormitory', 'apartments', 'terrace'].includes(b.buildingType)) {
+  if (
+    ['house', 'detached', 'residential', 'dormitory', 'apartments', 'terrace'].includes(
+      b.buildingType,
+    )
+  ) {
     style = r < 0.8 ? STYLE_BRICK : STYLE_CONCRETE;
   } else if (b.height > 30) {
     style = r < 0.5 ? STYLE_GLASS : STYLE_CONCRETE;
@@ -99,7 +105,7 @@ export function buildBuildingsGeometry(buildings: readonly WorldBuilding[]): THR
     // Roof.
     const contour = b.outline.map((p) => new THREE.Vector2(p.x, p.z));
     const holeV = b.holes.map((h) => h.map((p) => new THREE.Vector2(p.x, p.z)));
-    let faces: number[][] = [];
+    let faces: number[][];
     try {
       faces = THREE.ShapeUtils.triangulateShape(contour, holeV);
     } catch {

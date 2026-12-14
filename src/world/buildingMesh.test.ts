@@ -2,7 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { buildBuildingsGeometry, buildingLook, PARAPET, SKIRT } from './buildingMesh';
 import type { WorldBuilding } from './worldData';
 
-function box(id: string, x0: number, z0: number, x1: number, z1: number, height: number, holes = false): WorldBuilding {
+function box(
+  id: string,
+  x0: number,
+  z0: number,
+  x1: number,
+  z1: number,
+  height: number,
+  holes = false,
+): WorldBuilding {
   const outline = [
     { x: x0, z: z0 },
     { x: x1, z: z0 },
@@ -76,7 +84,8 @@ describe('buildBuildingsGeometry', () => {
       }
       // Wall normals of the outer ring point away from the building centre.
       for (let i = 0; i < p.count; i++) {
-        if (n.getY(i) === 0 && Math.abs(p.getX(i)) < 0.01 && Math.abs(n.getX(i)) > 0.5) expect(n.getX(i)).toBeLessThan(0);
+        if (n.getY(i) === 0 && Math.abs(p.getX(i)) < 0.01 && Math.abs(n.getX(i)) > 0.5)
+          expect(n.getX(i)).toBeLessThan(0);
       }
     }
   });
@@ -85,7 +94,8 @@ describe('buildBuildingsGeometry', () => {
     const geo = buildBuildingsGeometry([box('w1', 0, 0, 10, 10, 12)]);
     const p = geo.getAttribute('position');
     const n = geo.getAttribute('normal');
-    for (let i = 0; i < p.count; i++) if (n.getY(i) === 1) expect(p.getY(i)).toBeCloseTo(14 - PARAPET);
+    for (let i = 0; i < p.count; i++)
+      if (n.getY(i) === 1) expect(p.getY(i)).toBeCloseTo(14 - PARAPET);
   });
 
   it('is deterministic and varies between buildings', () => {
@@ -93,7 +103,9 @@ describe('buildBuildingsGeometry', () => {
     const b = buildingLook({ id: 'w123', buildingType: 'university', height: 12 });
     expect(a.color.getHex()).toBe(b.color.getHex());
     const colors = new Set(
-      Array.from({ length: 40 }, (_, i) => buildingLook({ id: `w${i * 7919}`, buildingType: 'university', height: 12 }).color.getHex()),
+      Array.from({ length: 40 }, (_, i) =>
+        buildingLook({ id: `w${i * 7919}`, buildingType: 'university', height: 12 }).color.getHex(),
+      ),
     );
     expect(colors.size).toBeGreaterThan(8);
   });

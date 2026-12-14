@@ -2,6 +2,8 @@ import * as THREE from 'three';
 
 export interface BuildingMaterial {
   material: THREE.MeshStandardMaterial;
+  setHighlight: (index: number) => void;
+  setTime: (t: number) => void;
   uniforms: {
     /** Index of the highlighted building (see `aInfo.x`), or −1. */
     uHighlight: THREE.IUniform<number>;
@@ -114,5 +116,14 @@ if (abs(vBInfo.x - uHighlight) < 0.5) {
       );
   };
   material.customProgramCacheKey = () => 'yorku-building-v1';
-  return { material, uniforms };
+  return {
+    material,
+    uniforms,
+    setHighlight: (index) => {
+      uniforms.uHighlight.value = index;
+    },
+    setTime: (t) => {
+      uniforms.uTime.value = t;
+    },
+  };
 }

@@ -8,7 +8,10 @@ import {
 } from './groundLayers';
 import { Terrain } from './terrain';
 
-const flat = new Terrain({ x0: -100, z0: -100, spacing: 8, width: 26, height: 26 }, new Float32Array(26 * 26));
+const flat = new Terrain(
+  { x0: -100, z0: -100, spacing: 8, width: 26, height: 26 },
+  new Float32Array(26 * 26),
+);
 const sq = (x0: number, z0: number, x1: number, z1: number) => [
   { x: x0, z: z0 },
   { x: x1, z: z0 },

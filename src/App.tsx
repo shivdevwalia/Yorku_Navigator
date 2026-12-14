@@ -1,46 +1,54 @@
-import { Canvas } from '@react-three/fiber';
-import { useMemo } from 'react';
-import { CameraRig } from './player/CameraRig';
+import { Suspense, lazy, useEffect } from 'react';
 import { CharacterPicker } from './player/CharacterPicker';
-import { PlayerController } from './player/PlayerController';
 import { TouchControls } from './player/TouchControls';
 import { useIsTouch } from './player/useIsTouch';
 import { useKeyboard } from './player/useKeyboard';
-import { StubWorld } from './world/StubWorld';
-import { StubWorldView } from './world/StubWorldView';
+import { DebugOverlay } from './world/DebugOverlay';
+import { LabelLayer } from './world/LabelLayer';
+import { LoadingScreen } from './world/LoadingScreen';
+import { useViewStore } from './world/viewStore';
+import { useWorldKeys } from './world/useWorldKeys';
+import { useWorldStore } from './world/worldStore';
 import './player/player.css';
 
-const SKY_COLOR = '#9fd3f0';
+// The 3D scene (three.js, R3F, drei) is a separate chunk: the loading screen shows while it downloads.
+const GameCanvas = lazy(() => import('./world/GameCanvas'));
 
 export function App() {
-  // Temporary: a stub world with rolling terrain and a few box buildings. The real campus will
-  // implement the same WorldQuery interface.
-  const world = useMemo(() => new StubWorld(), []);
   const isTouch = useIsTouch();
+  const status = useWorldStore((s) => s.status);
+  const data = useWorldStore((s) => s.data);
+  const world = useWorldStore((s) => s.world);
+  const spawn = useWorldStore((s) => s.spawn);
+  const overview = useViewStore((s) => s.mode === 'overview');
   useKeyboard();
+  useWorldKeys();
+
+  useEffect(() => {
+    void useWorldStore.getState().load();
+  }, []);
 
   return (
     <>
-      <Canvas
-        shadows="percentage"
-        dpr={[1, 1.5]}
-        camera={{ position: [0, 6, 10], fov: 55, near: 0.3, far: 3000 }}
-      >
-        <color attach="background" args={[SKY_COLOR]} />
-        <fog attach="fog" args={[SKY_COLOR, 150, 450]} />
-        <StubWorldView world={world} />
-        <PlayerController world={world} />
-        <CameraRig world={world} />
-      </Canvas>
+      {status === 'ready' && data && world && (
+        <Suspense fallback={null}>
+          <GameCanvas data={data} world={world} spawn={spawn} />
+        </Suspense>
+      )}
+      <LabelLayer />
       <div className="overlay">YorkU Navigator — work in progress</div>
       <CharacterPicker />
       {isTouch ? (
         <TouchControls />
       ) : (
         <div className="help">
-          WASD / arrows move · Shift run · Space jump · drag to look · wheel zoom · T turbo
+          {overview
+            ? 'Overview: drag to orbit · wheel zoom · O back to character'
+            : 'WASD / arrows move · Shift run · Space jump · drag to look · wheel zoom · O overview · F3 stats'}
         </div>
       )}
+      <DebugOverlay />
+      <LoadingScreen />
     </>
   );
 }

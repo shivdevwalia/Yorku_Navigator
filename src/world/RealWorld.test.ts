@@ -73,7 +73,11 @@ describe('RealWorld', () => {
 
   it('never ends up inside a building, however fast the move', () => {
     for (let i = 0; i < 20; i++) {
-      const out = world.resolveCollision({ x: 5, z: 12 + i * 0.3 }, { x: 25, z: 12 + i * 0.3 }, 0.4);
+      const out = world.resolveCollision(
+        { x: 5, z: 12 + i * 0.3 },
+        { x: 25, z: 12 + i * 0.3 },
+        0.4,
+      );
       expect(world.buildingAt(out.x, out.z)).toBeNull();
     }
   });
