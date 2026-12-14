@@ -4,7 +4,7 @@
 every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 
 ## Current status
-- **Current phase:** Phase 4 done. Waiting on the user's style pick before Phase 5 (landmarks + detail).
+- **Current phase:** Phase 4 done. Wave 6 in flight (style C finalization + data follow-ups), then Phase 5.
 - **Built so far:** app scaffold (Vite + React 18 + TS + R3F 8 + drei 9 + zustand), `src/core/geo.ts`
   projection with tests, CI (typecheck, lint, test, build) on GitHub Actions.
   Core navigation lib in `src/core`: `data.ts` (tolerant loaders for navgraph/buildings JSON),
@@ -37,9 +37,9 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   step-free snapping uses the connected network; walkway kinds priced as footways.
 - **In flight:** Wave 6a data follow-ups (`feat/p1-data-followups`, Sonnet agent launched 2026-12-14): missing
   walkway links (Scott→Bergeron, Central Square→Ross), Vari Hall south door, real entrances for synthetic-only buildings.
-  Style finalization still waits on the user's pick.
-- **Next up:** user picks style → finalize it (default, remove picker/presets/debug hook) + data follow-ups; then
-  Phase 5 (landmark buildings, roofs, entrances/signage, props) in parallel.
+  Wave 6b style finalization (`feat/p2-style-final`, Sonnet agent launched 2026-12-14): style C only, remove picker,
+  presets A/B and `window.__debug`, cheaper outlines + High/Low quality setting, new screenshots.
+- **Next up:** after Wave 6 merges, Phase 5 (landmark buildings, roofs, entrances/signage, props) in parallel.
 
 ## Work log
 
@@ -56,6 +56,7 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | 4 | Minimap + compass + full map view | `feat/p4-minimap` | [#8](https://github.com/shivdevwalia/Yorku_Navigator/pull/8) | merged |
 | 4 | Art style test (3 presets) + dusk/labels/spawn fixes | `feat/p2-style-test` | [#9](https://github.com/shivdevwalia/Yorku_Navigator/pull/9) | merged |
 | 6 | Data follow-ups: missing links, Vari Hall south door, real entrances | `feat/p1-data-followups` | — | in progress |
+| 6 | Finalize style C, remove picker/debug hook, outline perf + quality setting | `feat/p2-style-final` | — | in progress |
 
 ## Known follow-ups
 - Bundle: main chunk 166 kB + lazy 3D chunk ~1 MB.
@@ -70,9 +71,6 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 - R3F 8 / drei 9 chosen for React 18 compatibility. Consider upgrading to React 19 + R3F 9 later.
 
 ## Remaining work (see IMPLEMENTATION_PLAN.md phases)
-- **Wave 6 (after the style pick):** finalize the chosen style (default, delete picker, losing presets and
-  `window.__debug`); data follow-ups (missing OSM links Scott→Bergeron and Central Square→Ross, Vari Hall south
-  door, synthetic-only entrances) via `data-pipeline/overrides.json`.
 - **Phase 5 — Landmarks + detail:** hand-modelled landmark buildings (Vari Hall rotunda, Scott Library, Bergeron,
   Student Centre, York Lanes, Ross, Aviva, subway entrances) in the chosen style; real roof shapes; doors/awnings
   at entrances; wall signage with building codes; props (benches, lamp posts, bike racks, bus shelters).
@@ -87,10 +85,10 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 - 2026-12-14: Stylized game look on accurate real geography. Open data only, no Google tiles or API keys.
 - 2026-12-14: Web app (Three.js + React Three Fiber + TS + Vite). Keele campus only. Repo stays public.
 - 2026-12-14: Shared local coordinate frame — see "Coordinate frame" in CLAUDE.md.
+- 2026-12-14: User picked art style **C (Toon, ink outlines)**.
 
 ## Open questions for the user
 - Confirm building codes: Ross, First/Second Student Centre, Kinsmen, Atkinson, Chemistry, Life Sciences,
   Steacie, Burton, Goldfarb and the colleges currently have no code.
-- **Pick art style A, B or C** (asked 2026-12-14). Then: make it the default, remove the picker, the losing presets
-  and the `window.__debug` hook.
-- Measure FPS on the laptop with F3 (especially style C overview).
+- Measure FPS on the laptop with F3 in a normal browser (especially the overview, `O`), on Low and High quality.
+  Agents' screenshots come from headless browsers, so real-GPU FPS is unknown.
