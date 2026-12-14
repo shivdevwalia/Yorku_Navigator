@@ -14,8 +14,11 @@ route on the ground, and walk there with a character.
    branches left by earlier sessions; finish, merge or relaunch them before starting new work.
 
 ## How work is organized
-- The main session is an **orchestrator**: it does not write app code. It spawns Sonnet subagents,
-  each working on its own branch in its own worktree, opening a PR to `main`.
+- The main session is an **orchestrator**: it never writes or edits app code (only docs like this file and
+  `docs/PROGRESS.md`). It spawns **Sonnet** subagents (model `claude-sonnet-5-5`; in T3 Code use `delegate_task`
+  with `isolation: "worktree"`), each working on its own branch in its own worktree and opening a PR to `main`.
+  Run independent tasks in parallel. Each brief must be self-contained: tell the agent to read this file,
+  name its branch and the files it owns, list files other agents own, and require push-early + draft PR.
 - The orchestrator reviews PRs, merges them when CI passes and the work is good (no need to ask the user).
 - **After every merge, and whenever an agent is launched or dies, the orchestrator updates and pushes
   `docs/PROGRESS.md` without being asked.** That covers: "Built so far", "In flight", the work-log table,
