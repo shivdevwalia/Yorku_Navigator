@@ -28,8 +28,8 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | 1 | Data pipeline (OSM, heights, elevation) | `feat/p1-data-pipeline` | [#3](https://github.com/shivdevwalia/Yorku_Navigator/pull/3) | merged |
 | 2 | Core nav lib: navgraph, A*, search | `feat/p1-core-nav` | [#2](https://github.com/shivdevwalia/Yorku_Navigator/pull/2) | merged |
 | 2 | Character + third-person controller (stub world) | `feat/p3-character` | [#4](https://github.com/shivdevwalia/Yorku_Navigator/pull/4) | merged (agent's connection dropped after pushing; orchestrator opened the PR) |
-| 3 | Data quality: heights, names, landmark bug, entrances | `feat/p1-data-quality` | – | in progress |
-| 3 | Real 3D campus world (RealWorld, terrain, ground, buildings, trees, sky/sun, labels) | `feat/p2-world` | – | in progress |
+| 3 | Data quality: heights, names, landmark bug, entrances | `feat/p1-data-quality` | – | in progress (retry 2; first agent died on network loss) |
+| 3 | Real 3D campus world (RealWorld, terrain, ground, buildings, trees, sky/sun, labels) | `feat/p2-world` | – | in progress (retry 2; first agent died on network loss) |
 
 ## Known follow-ups
 - Production bundle is about 1 MB (278 kB gzipped). Code-split in Phase 2.

@@ -14,6 +14,9 @@ route on the ground, and walk there with a character.
   and then updates `docs/PROGRESS.md`.
 - Subagents do **not** edit `docs/PROGRESS.md` (avoids merge conflicts); they describe their work in the PR body.
 - Branch names: `feat/p<phase>-<slug>`. Squash-merge.
+- The internet on this machine drops sometimes. Subagents must commit and push after every meaningful step and
+  open a draft PR early. If an agent dies, the orchestrator relaunches it, pointing it at the old worktree
+  (`C:/Users/shivd/.t3/worktrees/Yorku_Navigator/...`) to recover uncommitted work.
 
 ## Environment quirks (Windows)
 - In Git Bash, `node` on PATH may be an old nvm Node 10. Use Node 22:
