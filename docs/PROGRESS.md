@@ -78,7 +78,7 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   birds, footstep/ambient sound, cinematic intro flyover.
 - **Phase 7 — Game features:** bike + fly modes, achievements, orientation quests, collectibles + campus
   completion %, "My classes" (route to a room like CLH 110).
-- **Phase 8 — Launch:** perf pass on a real GPU and phones, quality presets, onboarding, About/attribution
+- **Phase 8 — Launch:** perf pass on a real GPU and phones (user measures FPS with F3 then, Low vs High), quality presets, onboarding, About/attribution
   screen, privacy-friendly analytics, deploy (Vercel/Netlify), test with first-year students.
 
 ## Decisions log
@@ -86,9 +86,10 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 - 2026-12-14: Web app (Three.js + React Three Fiber + TS + Vite). Keele campus only. Repo stays public.
 - 2026-12-14: Shared local coordinate frame — see "Coordinate frame" in CLAUDE.md.
 - 2026-12-14: User picked art style **C (Toon, ink outlines)**.
+- 2026-12-14: Real-GPU FPS check is deferred to the end (Phase 8 perf pass). Don't ask the user before then;
+  agents keep work cheap meanwhile (Iris Xe budget) and report draw calls/tris.
 
 ## Open questions for the user
 - Confirm building codes: Ross, First/Second Student Centre, Kinsmen, Atkinson, Chemistry, Life Sciences,
   Steacie, Burton, Goldfarb and the colleges currently have no code.
-- Measure FPS on the laptop with F3 in a normal browser (especially the overview, `O`), on Low and High quality.
-  Agents' screenshots come from headless browsers, so real-GPU FPS is unknown.
+
