@@ -1,0 +1,215 @@
+.minimap {
+  --mm-size: 180px;
+  --mm-btn: 28px;
+  position: fixed;
+  right: max(12px, env(safe-area-inset-right));
+  bottom: max(12px, env(safe-area-inset-bottom));
+  width: var(--mm-size);
+  height: var(--mm-size);
+  z-index: 8; /* above the touch-control zones (5), below the full-screen map and loading screen */
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+@media (max-width: 640px), (pointer: coarse) {
+  .minimap {
+    --mm-size: 130px;
+    --mm-btn: 26px;
+  }
+}
+
+.minimap-disc {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  overflow: hidden;
+  cursor: pointer;
+  background: #e4e8da;
+  border: 3px solid #fff;
+  box-shadow:
+    0 0 0 2px rgba(227, 24, 55, 0.9),
+    0 6px 18px rgba(0, 0, 0, 0.35);
+  box-sizing: border-box;
+}
+.minimap-disc:focus-visible {
+  outline: 3px solid #e31837;
+  outline-offset: 3px;
+}
+.minimap-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.mm-btn {
+  width: var(--mm-btn, 32px);
+  height: var(--mm-btn, 32px);
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 2px solid #e31837;
+  border-radius: 50%;
+  background: #fff;
+  color: #8a0f26;
+  font:
+    700 18px/1 system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+  box-sizing: border-box;
+}
+.mm-btn:hover:not(:disabled) {
+  background: #fff1f3;
+}
+.mm-btn:active:not(:disabled) {
+  background: #ffd9df;
+}
+.mm-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.mm-btn:focus-visible {
+  outline: 3px solid #8a0f26;
+  outline-offset: 2px;
+}
+
+/* Buttons sit on the disc's rim at 315°, 45° and 135°: 14.64% of the size in from the corner. */
+.minimap .mm-btn {
+  position: absolute;
+}
+.mm-compass {
+  left: calc(var(--mm-size) * 0.1464 - var(--mm-btn) / 2);
+  top: calc(var(--mm-size) * 0.1464 - var(--mm-btn) / 2);
+}
+.mm-zoom-in {
+  right: calc(var(--mm-size) * 0.1464 - var(--mm-btn) / 2);
+  top: calc(var(--mm-size) * 0.1464 - var(--mm-btn) / 2);
+}
+.mm-zoom-out {
+  right: calc(var(--mm-size) * 0.1464 - var(--mm-btn) / 2);
+  bottom: calc(var(--mm-size) * 0.1464 - var(--mm-btn) / 2);
+}
+.mm-needle {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  will-change: transform;
+}
+.mm-needle svg {
+  width: 78%;
+  height: 78%;
+}
+.mm-n {
+  position: absolute;
+  top: -1px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 9px;
+  font-weight: 800;
+  color: #8a0f26;
+  text-shadow: 0 0 2px #fff;
+}
+
+/* Full-screen map */
+.bigmap {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: #e4e8da;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.bigmap-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+.bigmap-canvas:active {
+  cursor: grabbing;
+}
+.bigmap-close {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: #e31837;
+  color: #fff;
+  font-size: 28px;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+}
+.bigmap-close:hover {
+  background: #c8132f;
+}
+.bigmap-tools {
+  position: absolute;
+  right: max(12px, env(safe-area-inset-right));
+  bottom: max(36px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.bigmap-tools .mm-btn {
+  --mm-btn: 40px;
+  font-size: 22px;
+}
+.bigmap-card {
+  position: absolute;
+  left: 50%;
+  bottom: max(36px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: calc(100vw - 100px);
+  padding: 10px 14px 10px 18px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+  border: 2px solid #e31837;
+}
+.bigmap-card-name {
+  font-size: 16px;
+  font-weight: 700;
+  color: #8a0f26;
+}
+.bigmap-card-go {
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: #e31837;
+  color: #fff;
+  font-weight: 700;
+  cursor: pointer;
+}
+.bigmap-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  transform: translateX(-50%);
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.8);
+  color: #555;
+  font-size: 11px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+@media (pointer: coarse) {
+  .bigmap-hint {
+    display: none;
+  }
+}

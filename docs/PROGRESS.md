@@ -4,7 +4,7 @@
 every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 
 ## Current status
-- **Current phase:** Phase 1 — Foundation and real campus data (Phase 3 character work started early, in parallel)
+- **Current phase:** Phase 4 — Navigation (Phases 1–3 done; Phase 2 style choice pending)
 - **Built so far:** app scaffold (Vite + React 18 + TS + R3F 8 + drei 9 + zustand), `src/core/geo.ts`
   projection with tests, CI (typecheck, lint, test, build) on GitHub Actions.
   Core navigation lib in `src/core`: `data.ts` (tolerant loaders for navgraph/buildings JSON),
@@ -18,9 +18,17 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   joystick, playerStore) and `src/world/WorldQuery.ts` + StubWorld + tested `collision.ts`.
   Data quality (PR #6): LiDAR per-part heights, optional `parts` field (8 buildings) + `heightMax`, overrides
   support `levels`/`parts`/`note`, block heights capped at 20 m, landmark lookup never uses unnamed buildings.
-- **In flight:** real 3D campus world (PR #5, `feat/p2-world`, retry 3). It must render `parts`/`heightMax`.
-- **Next up after the world merges:** style test (2–3 looks around Vari Hall) for the user to pick; then
-  Phase 4 navigation UI (search bar, route on ground, minimap).
+  Real 3D world (PR #5) in `src/world`: RealWorld (terrain sampling, grid collision incl. parts), terrain
+  mesh, ground layers, merged building mesh + window shader + `highlightBuilding(id)` (worldStore), instanced
+  trees, sky/sun (real Toronto time, `?time=HH:MM`), labels, `O` overview, `F3`/`?debug` stats, loading
+  screen. 18 draw calls, ~538k tris. Screenshots: docs/screenshots/world-v1*.png. **FPS on a real GPU not yet measured.**
+  Minimap (PR #8) in `src/ui/minimap`: circular minimap (rotate/north-up, 3 zooms), full-screen map (`M`),
+  tap building → name + `onSelectBuilding`. Route display waits on `useMinimapRoute.ts` (TODO: read routeStore).
+- **In flight (Wave 4):** navigation feature (`feat/p4-navigation`: routeStore, search UI, route ribbon,
+  live directions, arrival, deep links), art style test with 3 presets +
+  visual fixes (`feat/p2-style-test`).
+- **Next up after Wave 4:** wire the minimap to routeStore (`src/ui/minimap/useMinimapRoute.ts` TODO); user
+  picks a style → make it the default and remove the picker; then Phase 5 (landmark buildings, props).
 
 ## Work log
 
@@ -31,7 +39,10 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | 2 | Core nav lib: navgraph, A*, search | `feat/p1-core-nav` | [#2](https://github.com/shivdevwalia/Yorku_Navigator/pull/2) | merged |
 | 2 | Character + third-person controller (stub world) | `feat/p3-character` | [#4](https://github.com/shivdevwalia/Yorku_Navigator/pull/4) | merged (agent's connection dropped after pushing; orchestrator opened the PR) |
 | 3 | Data quality: heights, names, landmark bug, entrances | `feat/p1-data-quality` | [#6](https://github.com/shivdevwalia/Yorku_Navigator/pull/6) | merged |
-| 3 | Real 3D campus world (RealWorld, terrain, ground, buildings, trees, sky/sun, labels) | `feat/p2-world` | [#5](https://github.com/shivdevwalia/Yorku_Navigator/pull/5) | draft, in progress (retry 3; earlier agents died on network loss) |
+| 3 | Real 3D campus world (RealWorld, terrain, ground, buildings, trees, sky/sun, labels) | `feat/p2-world` | [#5](https://github.com/shivdevwalia/Yorku_Navigator/pull/5) | merged |
+| 4 | Navigation: search, route, live directions, arrival, deep links | `feat/p4-navigation` | [#7](https://github.com/shivdevwalia/Yorku_Navigator/pull/7) | draft, in progress |
+| 4 | Minimap + compass + full map view | `feat/p4-minimap` | [#8](https://github.com/shivdevwalia/Yorku_Navigator/pull/8) | merged |
+| 4 | Art style test (3 presets) + dusk/labels/spawn fixes | `feat/p2-style-test` | [#9](https://github.com/shivdevwalia/Yorku_Navigator/pull/9) | draft, in progress |
 
 ## Known follow-ups
 - Production bundle is about 1 MB (278 kB gzipped). Code-split in Phase 2.
@@ -39,6 +50,8 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 - Synthetic-only entrances: Winters College, Calumet College, Neuroscience Lab, Central Utilities, Winters
   Residence, Sobeys Stadium. Need real entrance points.
 - Only 94 of 1,146 buildings are named (the unnamed large ones are mostly off-campus/industrial); 19 have codes.
+- F3 debug overlay overlaps the minimap (both bottom-right).
+- World known issues: courtyards not walkable (outline-only collision); buildings are boxes + shader.
 - R3F 8 / drei 9 chosen for React 18 compatibility. Consider upgrading to React 19 + R3F 9 later.
 
 ## Planned next waves
