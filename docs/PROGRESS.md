@@ -16,7 +16,9 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   Verified end to end: real-data search + routing work (routes plan in 5–24 ms).
   Character + controls in `src/player` (4 CC0 Kenney characters, WASD/Shift/Space, follow camera, touch
   joystick, playerStore) and `src/world/WorldQuery.ts` + StubWorld + tested `collision.ts`.
-- **In flight:** data quality fixes (`feat/p1-data-quality`); real 3D campus world (`feat/p2-world`).
+  Data quality (PR #6): LiDAR per-part heights, optional `parts` field (8 buildings) + `heightMax`, overrides
+  support `levels`/`parts`/`note`, block heights capped at 20 m, landmark lookup never uses unnamed buildings.
+- **In flight:** real 3D campus world (PR #5, `feat/p2-world`, retry 3). It must render `parts`/`heightMax`.
 - **Next up after the world merges:** style test (2–3 looks around Vari Hall) for the user to pick; then
   Phase 4 navigation UI (search bar, route on ground, minimap).
 
@@ -28,14 +30,15 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | 1 | Data pipeline (OSM, heights, elevation) | `feat/p1-data-pipeline` | [#3](https://github.com/shivdevwalia/Yorku_Navigator/pull/3) | merged |
 | 2 | Core nav lib: navgraph, A*, search | `feat/p1-core-nav` | [#2](https://github.com/shivdevwalia/Yorku_Navigator/pull/2) | merged |
 | 2 | Character + third-person controller (stub world) | `feat/p3-character` | [#4](https://github.com/shivdevwalia/Yorku_Navigator/pull/4) | merged (agent's connection dropped after pushing; orchestrator opened the PR) |
-| 3 | Data quality: heights, names, landmark bug, entrances | `feat/p1-data-quality` | – | in progress |
-| 3 | Real 3D campus world (RealWorld, terrain, ground, buildings, trees, sky/sun, labels) | `feat/p2-world` | – | in progress |
+| 3 | Data quality: heights, names, landmark bug, entrances | `feat/p1-data-quality` | [#6](https://github.com/shivdevwalia/Yorku_Navigator/pull/6) | merged |
+| 3 | Real 3D campus world (RealWorld, terrain, ground, buildings, trees, sky/sun, labels) | `feat/p2-world` | [#5](https://github.com/shivdevwalia/Yorku_Navigator/pull/5) | draft, in progress (retry 3; earlier agents died on network loss) |
 
 ## Known follow-ups
 - Production bundle is about 1 MB (278 kB gzipped). Code-split in Phase 2.
-- Heights from Toronto massing are block-level and unreliable (being fixed in data-quality).
-- Turn hints can name unnamed buildings by raw OSM id (being fixed in data-quality).
-- Only 93 of 1,146 buildings are named; 19 have codes.
+- Heights still low confidence for colleges (capped 20 m), Steacie, First Student Centre, Behavioural Sciences (9 m).
+- Synthetic-only entrances: Winters College, Calumet College, Neuroscience Lab, Central Utilities, Winters
+  Residence, Sobeys Stadium. Need real entrance points.
+- Only 94 of 1,146 buildings are named (the unnamed large ones are mostly off-campus/industrial); 19 have codes.
 - R3F 8 / drei 9 chosen for React 18 compatibility. Consider upgrading to React 19 + R3F 9 later.
 
 ## Planned next waves
