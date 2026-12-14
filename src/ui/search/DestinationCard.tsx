@@ -13,7 +13,7 @@ export function DestinationCard() {
   const flying = useRouteStore((s) => s.flying);
   const store = useRouteStore.getState();
 
-  if (!destination || flying) return null;
+  if (!destination || flying || status === 'arrived') return null;
   const noRoute = status === 'no-route';
   if (started && !noRoute) return null; // the live HUD takes over
 

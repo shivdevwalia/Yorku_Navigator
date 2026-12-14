@@ -261,7 +261,7 @@ function Confetti() {
 
   return (
     <points ref={pts} geometry={geometry} frustumCulled={false} visible={false}>
-      <pointsMaterial size={0.45} vertexColors transparent depthWrite={false} />
+      <pointsMaterial size={0.25} vertexColors transparent depthWrite={false} />
     </points>
   );
 }
