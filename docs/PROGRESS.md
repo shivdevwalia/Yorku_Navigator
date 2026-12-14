@@ -7,8 +7,11 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 - **Current phase:** Phase 1 — Foundation and real campus data (Phase 3 character work started early, in parallel)
 - **Built so far:** app scaffold (Vite + React 18 + TS + R3F 8 + drei 9 + zustand), `src/core/geo.ts`
   projection with tests, CI (typecheck, lint, test, build) on GitHub Actions.
-- **In flight:** data pipeline (`feat/p1-data-pipeline`), core navigation lib (`feat/p1-core-nav`),
-  character + controller (`feat/p3-character`).
+  Core navigation lib in `src/core`: `data.ts` (tolerant loaders for navgraph/buildings JSON),
+  `navgraph.ts` (adjacency + spatial grid, nearestNode/nearestPointOnEdge), `astar.ts` (avoidSteps, kind
+  cost multipliers), `route.ts` (`planRoute`: best entrance, walking time, turn-by-turn with landmarks),
+  `search.ts` (Fuse.js; exact codes rank first). 76 tests.
+- **In flight:** data pipeline (`feat/p1-data-pipeline`), character + controller (`feat/p3-character`).
 - **Next up when the data pipeline merges:** 2D debug map vs satellite; 3D world (terrain, ground layers,
   extruded buildings).
 
@@ -18,7 +21,7 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 |---|---|---|---|---|
 | 1 | App scaffold, core geo, CI | `feat/p1-scaffold` | [#1](https://github.com/shivdevwalia/Yorku_Navigator/pull/1) | merged |
 | 1 | Data pipeline (OSM, heights, elevation) | `feat/p1-data-pipeline` | – | in progress |
-| 2 | Core nav lib: navgraph, A*, search | `feat/p1-core-nav` | – | in progress |
+| 2 | Core nav lib: navgraph, A*, search | `feat/p1-core-nav` | [#2](https://github.com/shivdevwalia/Yorku_Navigator/pull/2) | merged |
 | 2 | Character + third-person controller (flat-ground stub world) | `feat/p3-character` | – | in progress |
 
 ## Known follow-ups
