@@ -132,6 +132,10 @@ const FALLBACK_HEIGHT = 9;
 const STOREY_HEIGHT = 4;
 /** metres per storey for untagged-height OSM `building:levels` */
 const OSM_STOREY_HEIGHT = 3.5;
+/** `massing-block` heights of non-residential buildings are capped at this (m); small footprints (< 400 m²) at BLOCK_CAP_SMALL */
+const BLOCK_CAP = 20;
+const BLOCK_CAP_SMALL = 12;
+const RESIDENTIAL_TYPES = new Set(['house', 'detached', 'semidetached_house', 'terrace', 'apartments', 'dormitory', 'residential', 'bungalow']);
 
 export function parseMeters(v: string | undefined): number | null {
   if (!v) return null;
@@ -398,7 +402,9 @@ export function buildBuildings(osm: OsmData, massing: MassingPoly[], overrides: 
       b.height = r2(levels * OSM_STOREY_HEIGHT);
       b.heightSource = 'osm-levels';
     } else if (mh) {
-      b.height = r2(mh.height);
+      // The block maximum is wildly high for the low buildings in a block (colleges at 44 m): cap non-residential ones
+      const capped = RESIDENTIAL_TYPES.has(buildingType) ? mh.height : Math.min(mh.height, area < 400 ? BLOCK_CAP_SMALL : BLOCK_CAP);
+      b.height = r2(capped);
       b.heightSource = 'massing-block';
       b.massingCoverage = Math.round(mh.coverage * 100) / 100;
     } else {

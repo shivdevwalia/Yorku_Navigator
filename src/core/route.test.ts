@@ -260,7 +260,7 @@ describe('makeLandmarkLookup', () => {
       landmark: makeLandmarkLookup(unnamed, { maxDistance: 500 }),
     });
     expect(steps.map((s) => s.text)).toEqual(['Head east', 'Turn right', 'Arrive at X']);
-    expect(steps.every((s) => !/[wr]\d+/.test(s.text))).toBe(true);
+    expect(steps.every((s) => !/\b[wr]\d+/.test(s.text))).toBe(true);
   });
 
   it('ignores unnamed buildings even when they are the closest', () => {
