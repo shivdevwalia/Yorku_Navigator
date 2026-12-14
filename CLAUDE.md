@@ -25,6 +25,8 @@ route on the ground, and walk there with a character.
 - Overpass API servers (overpass-api.de and mirrors) reset connections from this machine. Use other
   sources for OSM data (e.g. `https://api.openstreetmap.org/api/0.6/map?bbox=...` split into small tiles,
   or a Geofabrik extract).
+- Never kill all node processes (`taskkill /IM node.exe`): parallel agents run dev servers. Stop only your own
+  PID and use a non-default port.
 - The dev laptop has an Intel Iris Xe integrated GPU, so performance matters.
 
 ## Coordinate frame (all code and data must use this)
