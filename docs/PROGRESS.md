@@ -11,21 +11,28 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   `navgraph.ts` (adjacency + spatial grid, nearestNode/nearestPointOnEdge), `astar.ts` (avoidSteps, kind
   cost multipliers), `route.ts` (`planRoute`: best entrance, walking time, turn-by-turn with landmarks),
   `search.ts` (Fuse.js; exact codes rank first). 76 tests.
-- **In flight:** data pipeline (`feat/p1-data-pipeline`), character + controller (`feat/p3-character`).
-- **Next up when the data pipeline merges:** 2D debug map vs satellite; 3D world (terrain, ground layers,
-  extruded buildings).
+  Data pipeline in `/data-pipeline` (OSM API tiles, Toronto 3D Massing, AWS terrain tiles) producing
+  `public/data/` (buildings 1,146, navgraph 3,022 nodes / 113 km, landuse, trees, pois, terrain 4 m grid; 2.1 MB).
+  Verified end to end: real-data search + routing work (routes plan in 5–24 ms).
+- **In flight:** character + controller (PR #4, CI running); data quality fixes (`feat/p1-data-quality`).
+- **Next up when PR #4 merges:** 3D world from real data (terrain, ground layers, extruded buildings, trees)
+  implementing `WorldQuery`, replacing StubWorld.
 
 ## Work log
 
 | Wave | Task | Branch | PR | Status |
 |---|---|---|---|---|
 | 1 | App scaffold, core geo, CI | `feat/p1-scaffold` | [#1](https://github.com/shivdevwalia/Yorku_Navigator/pull/1) | merged |
-| 1 | Data pipeline (OSM, heights, elevation) | `feat/p1-data-pipeline` | – | in progress |
+| 1 | Data pipeline (OSM, heights, elevation) | `feat/p1-data-pipeline` | [#3](https://github.com/shivdevwalia/Yorku_Navigator/pull/3) | merged |
 | 2 | Core nav lib: navgraph, A*, search | `feat/p1-core-nav` | [#2](https://github.com/shivdevwalia/Yorku_Navigator/pull/2) | merged |
-| 2 | Character + third-person controller (flat-ground stub world) | `feat/p3-character` | – | in progress |
+| 2 | Character + third-person controller (stub world) | `feat/p3-character` | [#4](https://github.com/shivdevwalia/Yorku_Navigator/pull/4) | CI running (agent dropped; orchestrator opened PR) |
+| 3 | Data quality: heights, names, landmark bug, entrances | `feat/p1-data-quality` | – | in progress |
 
 ## Known follow-ups
 - Production bundle is about 1 MB (278 kB gzipped). Code-split in Phase 2.
+- Heights from Toronto massing are block-level and unreliable (being fixed in data-quality).
+- Turn hints can name unnamed buildings by raw OSM id (being fixed in data-quality).
+- Only 93 of 1,146 buildings are named; 19 have codes.
 - R3F 8 / drei 9 chosen for React 18 compatibility. Consider upgrading to React 19 + R3F 9 later.
 
 ## Planned next waves
@@ -40,5 +47,6 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 - 2026-12-14: Shared local coordinate frame — see "Coordinate frame" in CLAUDE.md.
 
 ## Open questions for the user
-- (Phase 1 end) Confirm building codes and nicknames students use.
+- Confirm building codes: Ross, First/Second Student Centre, Kinsmen, Atkinson, Chemistry, Life Sciences,
+  Steacie, Burton, Goldfarb and the colleges currently have no code.
 - (Phase 2) Pick art style from the style test.
