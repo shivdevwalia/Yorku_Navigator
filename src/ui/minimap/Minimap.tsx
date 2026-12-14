@@ -20,7 +20,7 @@ export interface MinimapProps {
   route?: readonly Pt[];
   /** Destination in the shared frame. Defaults to the navigation store's destination. */
   destination?: Vec2;
-  /** Called with a building's OSM id when it is picked on the big map ("Directions"). */
+  /** Called with a building's OSM id when it is picked on the big map ("Directions"). Defaults to routing there. */
   onSelectBuilding?: (id: string) => void;
 }
 
@@ -203,7 +203,7 @@ export function Minimap(props: MinimapProps) {
           route={route}
           destination={destination}
           onClose={() => setBigOpen(false)}
-          onSelectBuilding={props.onSelectBuilding}
+          onSelectBuilding={props.onSelectBuilding ?? fromStore.selectBuilding}
         />
       )}
     </>
