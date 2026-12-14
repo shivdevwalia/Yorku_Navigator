@@ -13,6 +13,8 @@ export interface RibbonData {
   positions: Float32Array;
   dist: Float32Array;
   side: Float32Array;
+  /** Outward unit-ish direction (x, z) of each vertex, for widening the ribbon at a distance. */
+  normal: Float32Array;
   indices: Uint32Array;
   length: number;
 }
@@ -38,6 +40,7 @@ export function buildRibbon(
   const positions = new Float32Array(n * 2 * 3);
   const dist = new Float32Array(n * 2);
   const side = new Float32Array(n * 2);
+  const normal = new Float32Array(n * 2 * 2);
   const indices = new Uint32Array(Math.max(0, n - 1) * 6);
 
   // Segment directions (unit), perpendicular is (-dz, dx).
@@ -77,6 +80,8 @@ export function buildRibbon(
       positions[v * 3 + 2] = z + nz * half * scale * sign;
       dist[v] = acc;
       side[v] = sign;
+      normal[v * 2] = nx * scale * sign;
+      normal[v * 2 + 1] = nz * scale * sign;
     }
   }
   for (let i = 0; i < n - 1; i++) {
@@ -89,5 +94,5 @@ export function buildRibbon(
     indices[o + 4] = v + 3;
     indices[o + 5] = v + 2;
   }
-  return { positions, dist, side, indices, length: acc };
+  return { positions, dist, side, normal, indices, length: acc };
 }

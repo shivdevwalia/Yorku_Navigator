@@ -39,7 +39,7 @@ export function buildDeepLinkSearch(
     p.set('to', destination.code ?? destination.id);
     if (stepFree) p.set('stepfree', '1');
   }
-  const s = p.toString().replace(/%2C/g, ',');
+  const s = p.toString().replace(/%2C/gi, ',').replace(/%3A/gi, ':');
   return s ? `?${s}` : '';
 }
 

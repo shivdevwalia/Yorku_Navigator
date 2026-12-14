@@ -13,12 +13,19 @@ const GOLD = new THREE.Color('#ffc72c');
 const RIBBON_VERT = /* glsl */ `
 attribute float aDist;
 attribute float aSide;
+attribute vec2 aNormal;
+uniform float uHalf;
 varying float vDist;
 varying float vSide;
 void main() {
   vDist = aDist;
   vSide = aSide;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  // Keep the ribbon readable from far away (overview): widen and lift it with camera distance.
+  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  float d = length(mv.xyz);
+  float extra = max(0.0, d * 0.007 - uHalf);
+  vec3 p = position + vec3(aNormal.x, 0.0, aNormal.y) * extra + vec3(0.0, d * 0.002, 0.0);
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
 }`;
 
 const RIBBON_FRAG = /* glsl */ `
@@ -73,6 +80,7 @@ function createRibbonMaterial() {
     uniforms: {
       uTime: { value: 0 },
       uStart: { value: 0 },
+      uHalf: { value: 1.2 },
       uRed: { value: RED },
       uGold: { value: GOLD },
     },
@@ -115,6 +123,7 @@ function Ribbon({ world }: { world: WorldQuery }) {
     g.setAttribute('position', new THREE.BufferAttribute(r.positions, 3));
     g.setAttribute('aDist', new THREE.BufferAttribute(r.dist, 1));
     g.setAttribute('aSide', new THREE.BufferAttribute(r.side, 1));
+    g.setAttribute('aNormal', new THREE.BufferAttribute(r.normal, 2));
     g.setIndex(new THREE.BufferAttribute(r.indices, 1));
     g.computeBoundingSphere();
     return g;
@@ -145,10 +154,19 @@ function Destination({ world }: { world: WorldQuery }) {
   const route = useRouteStore((s) => s.route);
   const end = route?.polyline[route.polyline.length - 1];
   const marker = useRef<THREE.Mesh>(null);
+  const group = useRef<THREE.Group>(null);
+  const beamMesh = useRef<THREE.Mesh>(null);
   const beam = useMemo(() => createBeamMaterial(), []);
   useEffect(() => () => beam.material.dispose(), [beam]);
   useFrame((state) => {
     beam.setTime(state.clock.elapsedTime);
+    const g = group.current;
+    if (g) {
+      // Grow with camera distance so the beacon stays visible in the overview.
+      const k = Math.min(18, Math.max(1, state.camera.position.distanceTo(g.position) / 160));
+      beamMesh.current?.scale.set(Math.min(k, 3), 1, Math.min(k, 3));
+      marker.current?.scale.setScalar(Math.min(k, 12));
+    }
     const m = marker.current;
     if (m) {
       m.position.y = 7 + Math.sin(state.clock.elapsedTime * 2.2) * 0.6;
@@ -158,8 +176,8 @@ function Destination({ world }: { world: WorldQuery }) {
   if (!end) return null;
   const y = world.groundHeight(end[0], end[1]);
   return (
-    <group position={[end[0], y, end[1]]}>
-      <mesh position={[0, 45, 0]} material={beam.material} frustumCulled={false}>
+    <group ref={group} position={[end[0], y, end[1]]}>
+      <mesh ref={beamMesh} position={[0, 45, 0]} material={beam.material} frustumCulled={false}>
         <cylinderGeometry args={[1.1, 1.6, 90, 24, 1, true]} />
       </mesh>
       <mesh ref={marker} position={[0, 7, 0]}>
