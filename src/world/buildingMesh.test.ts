@@ -128,7 +128,6 @@ describe('buildBuildingsGeometry', () => {
   it('puts the roof slightly under the wall tops (parapet) for tall buildings', () => {
     const geo = buildBuildingsGeometry([box('w1', 0, 0, 10, 10, 12)]);
     const p = geo.getAttribute('position');
-    const n = geo.getAttribute('normal');
     const info = geo.getAttribute('aInfo');
     let roofVerts = 0;
     for (let i = 0; i < p.count; i++)

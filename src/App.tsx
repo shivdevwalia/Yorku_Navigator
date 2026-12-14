@@ -6,6 +6,7 @@ import { useKeyboard } from './player/useKeyboard';
 import { DebugOverlay } from './world/DebugOverlay';
 import { LabelLayer } from './world/LabelLayer';
 import { LoadingScreen } from './world/LoadingScreen';
+import { StylePicker } from './world/style/StylePicker';
 import { useViewStore } from './world/viewStore';
 import { useWorldKeys } from './world/useWorldKeys';
 import { useWorldStore } from './world/worldStore';
@@ -38,6 +39,7 @@ export function App() {
       <LabelLayer />
       <div className="overlay">YorkU Navigator — work in progress</div>
       <CharacterPicker />
+      <StylePicker />
       {isTouch ? (
         <TouchControls />
       ) : (

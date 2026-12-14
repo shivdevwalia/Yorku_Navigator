@@ -108,7 +108,13 @@ const rgb = (hex: number): [number, number, number] => [
   ((hex >> 8) & 255) / 255,
   (hex & 255) / 255,
 ];
-const pal = (light: number, hemiSky: number, hemiGround: number, zenith: number, horizon: number) => ({
+const pal = (
+  light: number,
+  hemiSky: number,
+  hemiGround: number,
+  zenith: number,
+  horizon: number,
+) => ({
   light: rgb(light),
   hemiSky: rgb(hemiSky),
   hemiGround: rgb(hemiGround),

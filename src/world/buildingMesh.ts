@@ -89,7 +89,11 @@ export function buildingLook(
     style = r < 0.5 ? STYLE_CONCRETE : r < 0.8 ? STYLE_BRICK : STYLE_GLASS;
   }
   const list =
-    style === STYLE_BRICK ? palette.brick : style === STYLE_GLASS ? palette.glass : palette.concrete;
+    style === STYLE_BRICK
+      ? palette.brick
+      : style === STYLE_GLASS
+        ? palette.glass
+        : palette.concrete;
   const swatches = colors(list);
   const color = swatches[Math.floor(r2 * swatches.length) % swatches.length]!.clone();
   // Subtle brightness / hue wobble per building.

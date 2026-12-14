@@ -4,6 +4,9 @@ import * as THREE from 'three';
 import { createBuildingMaterial } from './buildingMaterial';
 import { buildBuildingsGeometry } from './buildingMesh';
 import { buildLanduseGeometry, buildPathGeometries } from './groundLayers';
+import { createGroundMaterial } from './style/groundMaterial';
+import { createSurfaceMaterial, createTreeMaterial } from './style/styleMaterials';
+import { lightingState, usePreset } from './style/styleStore';
 import { buildTerrainGeometry, decimateTerrain } from './terrainMesh';
 import { buildTreeGeometries } from './treeGeometry';
 import { placeTrees, TREE_VARIANTS } from './treePlacement';
@@ -13,18 +16,50 @@ import { useWorldStore } from './worldStore';
 /** The rendered terrain mesh uses every 2nd height sample (8 m grid); collision uses the full grid. */
 const MESH_STEP = 2;
 
-/** Terrain, ground layers and buildings: a handful of merged meshes. */
-export function WorldMeshes({ data }: { data: WorldData }) {
-  const built = useMemo(() => {
-    const meshTerrain = decimateTerrain(data.terrain, MESH_STEP);
-    const terrain = buildTerrainGeometry(meshTerrain);
-    const landuse = buildLanduseGeometry(data.landuse, meshTerrain);
-    const { surface, marks } = buildPathGeometries(data.paths, meshTerrain);
-    const buildings = buildBuildingsGeometry(data.buildings);
-    return { meshTerrain, terrain, landuse, surface, marks, buildings };
-  }, [data]);
+/** Dispose three.js resources when they are replaced (style switch) or on unmount. */
+function useDispose(item: { dispose: () => void }) {
+  useEffect(() => () => item.dispose(), [item]);
+}
 
-  const buildingMat = useMemo(() => createBuildingMaterial(), []);
+/** Terrain, ground layers and buildings: a handful of merged meshes, coloured by the style preset. */
+export function WorldMeshes({ data }: { data: WorldData }) {
+  const preset = usePreset();
+  const meshTerrain = useMemo(() => decimateTerrain(data.terrain, MESH_STEP), [data]);
+  const terrain = useMemo(
+    () => buildTerrainGeometry(meshTerrain, preset.ground),
+    [meshTerrain, preset],
+  );
+  const landuse = useMemo(
+    () => buildLanduseGeometry(data.landuse, meshTerrain, 10, preset.ground),
+    [data, meshTerrain, preset],
+  );
+  const paths = useMemo(
+    () => buildPathGeometries(data.paths, meshTerrain, preset.ground),
+    [data, meshTerrain, preset],
+  );
+  const buildings = useMemo(
+    () =>
+      buildBuildingsGeometry(data.buildings, {
+        palette: preset.building,
+        smoothNormals: preset.building.outline !== null,
+      }),
+    [data, preset],
+  );
+
+  const buildingMat = useMemo(() => createBuildingMaterial(preset), [preset]);
+  const mats = useMemo(() => {
+    const far = createSurfaceMaterial(preset);
+    far.vertexColors = false;
+    far.color = new THREE.Color(preset.ground.far);
+    return {
+      terrain: createGroundMaterial(preset, { grassNoise: true }),
+      landuse: createGroundMaterial(preset, { polygonOffset: -1, grassNoise: true }),
+      surface: createGroundMaterial(preset, { polygonOffset: -2, pathEdge: true }),
+      marks: createGroundMaterial(preset, { polygonOffset: -3 }),
+      far,
+    };
+  }, [preset]);
+
   const highlightedId = useWorldStore((s) => s.highlightedId);
   const indexById = useMemo(() => {
     const m = new Map<string, number>();
@@ -37,18 +72,20 @@ export function WorldMeshes({ data }: { data: WorldData }) {
   }, [highlightedId, indexById, buildingMat]);
   useFrame((state) => {
     buildingMat.setTime(state.clock.elapsedTime);
+    buildingMat.setNight(lightingState.windowGlow);
   });
 
+  useDispose(terrain);
+  useDispose(landuse);
+  useDispose(paths.surface);
+  useDispose(paths.marks);
+  useDispose(buildings);
+  useDispose(buildingMat);
   useEffect(
     () => () => {
-      built.terrain.dispose();
-      built.landuse.dispose();
-      built.surface.dispose();
-      built.marks.dispose();
-      built.buildings.dispose();
-      buildingMat.material.dispose();
+      for (const m of Object.values(mats)) m.dispose();
     },
-    [built, buildingMat],
+    [mats],
   );
 
   const b = data.terrain.bounds;
@@ -56,52 +93,28 @@ export function WorldMeshes({ data }: { data: WorldData }) {
 
   return (
     <>
-      <mesh geometry={built.terrain} receiveShadow>
-        <meshStandardMaterial vertexColors roughness={1} />
-      </mesh>
+      <mesh geometry={terrain} material={mats.terrain} receiveShadow />
       {/* Far ground beyond the data edge, so the world doesn't end in a void. */}
       <mesh
         position={[(b.minX + b.maxX) / 2, outerY, (b.minZ + b.maxZ) / 2]}
         rotation={[-Math.PI / 2, 0, 0]}
+        material={mats.far}
       >
         <planeGeometry args={[9000, 9000]} />
-        <meshStandardMaterial color="#7fae66" roughness={1} />
       </mesh>
-      <mesh geometry={built.landuse} receiveShadow>
-        <meshStandardMaterial
-          vertexColors
-          roughness={1}
-          polygonOffset
-          polygonOffsetFactor={-1}
-          polygonOffsetUnits={-1}
-        />
-      </mesh>
-      <mesh geometry={built.surface} receiveShadow>
-        <meshStandardMaterial
-          vertexColors
-          roughness={0.95}
-          polygonOffset
-          polygonOffsetFactor={-2}
-          polygonOffsetUnits={-2}
-        />
-      </mesh>
-      <mesh geometry={built.marks} receiveShadow>
-        <meshStandardMaterial
-          vertexColors
-          roughness={0.9}
-          polygonOffset
-          polygonOffsetFactor={-3}
-          polygonOffsetUnits={-3}
-        />
-      </mesh>
-      <mesh geometry={built.buildings} material={buildingMat.material} castShadow receiveShadow />
+      <mesh geometry={landuse} material={mats.landuse} receiveShadow />
+      <mesh geometry={paths.surface} material={mats.surface} receiveShadow />
+      <mesh geometry={paths.marks} material={mats.marks} receiveShadow />
+      <mesh geometry={buildings} material={buildingMat.material} castShadow receiveShadow />
+      {buildingMat.outline && <mesh geometry={buildings} material={buildingMat.outline} />}
     </>
   );
 }
 
 /** Instanced trees: one InstancedMesh per variant. */
 export function Trees({ data }: { data: WorldData }) {
-  const { geometries, groups } = useMemo(() => {
+  const preset = usePreset();
+  const groups = useMemo(() => {
     const instances = placeTrees({
       points: data.trees.points,
       woods: data.trees.woods,
@@ -109,18 +122,29 @@ export function Trees({ data }: { data: WorldData }) {
       paths: data.paths,
       terrain: data.terrain,
     });
-    const geos = buildTreeGeometries();
     const byVariant = Array.from({ length: TREE_VARIANTS }, () => [] as typeof instances);
     for (const t of instances) byVariant[t.variant]!.push(t);
-    return { geometries: geos, groups: byVariant };
+    return byVariant;
   }, [data]);
-
-  useEffect(() => () => geometries.forEach((g) => g.dispose()), [geometries]);
+  const geometries = useMemo(() => buildTreeGeometries(preset.trees), [preset]);
+  const material = useMemo(() => createTreeMaterial(preset), [preset]);
+  useEffect(
+    () => () => {
+      geometries.forEach((g) => g.dispose());
+    },
+    [geometries],
+  );
+  useDispose(material);
 
   return (
     <>
       {groups.map((trees, v) => (
-        <TreeVariant key={v} geometry={geometries[v]!} trees={trees} />
+        <TreeVariant
+          key={`${preset.id}-${v}`}
+          geometry={geometries[v]!}
+          material={material}
+          trees={trees}
+        />
       ))}
     </>
   );
@@ -128,9 +152,11 @@ export function Trees({ data }: { data: WorldData }) {
 
 function TreeVariant({
   geometry,
+  material,
   trees,
 }: {
   geometry: THREE.BufferGeometry;
+  material: THREE.Material;
   trees: ReturnType<typeof placeTrees>;
 }) {
   const ref = useRef<THREE.InstancedMesh>(null);
@@ -162,12 +188,10 @@ function TreeVariant({
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     mesh.computeBoundingSphere();
-  }, [trees]);
+  }, [trees, material]);
 
   if (trees.length === 0) return null;
   return (
-    <instancedMesh ref={ref} args={[geometry, undefined, trees.length]} castShadow receiveShadow>
-      <meshStandardMaterial vertexColors roughness={0.9} flatShading />
-    </instancedMesh>
+    <instancedMesh ref={ref} args={[geometry, material, trees.length]} castShadow receiveShadow />
   );
 }
