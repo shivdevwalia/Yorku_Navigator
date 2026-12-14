@@ -1,0 +1,8 @@
+node_modules
+dist
+public/data
+data-pipeline
+package-lock.json
+docs/PROGRESS.md
+docs
+CLAUDE.md
