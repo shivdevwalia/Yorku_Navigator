@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { MIN_LIGHT_ELEVATION, skyLighting, solarPosition, sunDirection } from './sun';
+import { DAY, MIN_LIGHT_ELEVATION, skyLighting, solarPosition, sunDirection } from './sun';
 
 const deg = (r: number) => (r * 180) / Math.PI;
+const rad60 = () => (60 * Math.PI) / 180;
 
 describe('solarPosition (Keele campus)', () => {
   it('summer solstice solar noon: sun due south at about 69.7° altitude', () => {
@@ -51,6 +52,35 @@ describe('skyLighting', () => {
     expect(night.hemiIntensity).toBeGreaterThan(0.3);
     // Moonlit blue: blue channel dominates.
     expect(night.lightColor[2]).toBeGreaterThan(night.lightColor[0]);
+  });
+
+  it('has a bright blue hour and lit windows at dusk and night, none by day', () => {
+    const rad = (d: number) => (d * Math.PI) / 180;
+    const blue = skyLighting(rad(-5));
+    const night = skyLighting(rad(-40));
+    const day = skyLighting(rad(50));
+    expect(day.windowGlow).toBe(0);
+    expect(blue.windowGlow).toBeGreaterThan(0.8);
+    expect(night.windowGlow).toBe(1);
+    // Blue hour sky is blue, and clearly brighter than the deep night sky.
+    expect(blue.skyZenith[2]).toBeGreaterThan(blue.skyZenith[0]);
+    expect(blue.skyZenith[2]).toBeGreaterThan(night.skyZenith[2]);
+    // Ambient light never drops far below the daytime level.
+    expect(night.hemiIntensity).toBeGreaterThan(0.9 * day.hemiIntensity);
+  });
+
+  it('applies look tuning: palette overrides and intensity scales', () => {
+    const plain = skyLighting(rad60());
+    const tuned = skyLighting(rad60(), {
+      sunScale: 2,
+      hemiScale: 0.5,
+      palettes: {
+        day: { ...DAY, zenith: [1, 0, 0] },
+      },
+    });
+    expect(tuned.lightIntensity).toBeCloseTo(plain.lightIntensity * 2, 9);
+    expect(tuned.hemiIntensity).toBeCloseTo(plain.hemiIntensity * 0.5, 9);
+    expect(tuned.skyZenith[0]).toBeGreaterThan(0.9);
   });
 
   it('clamps the shadow light elevation', () => {

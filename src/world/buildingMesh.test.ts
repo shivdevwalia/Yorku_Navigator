@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { buildBuildingsGeometry, buildingLook, PARAPET, SKIRT } from './buildingMesh';
+import {
+  buildBuildingsGeometry,
+  buildingClass,
+  buildingLook,
+  CLASS_COMMERCIAL,
+  CLASS_INSTITUTION,
+  CLASS_SMALL,
+  insetRing,
+  LIP_WIDTH,
+  PARAPET,
+  PART_ROOF,
+  SKIRT,
+} from './buildingMesh';
 import type { WorldBuilding } from './worldData';
 
 function box(
@@ -50,10 +62,10 @@ describe('buildBuildingsGeometry', () => {
     const ids = new Set<number>();
     for (let i = 0; i < info.count; i++) ids.add(info.getX(i));
     expect([...ids].sort()).toEqual([0, 1]);
-    // 4 walls × 4 verts + 4 roof verts each.
-    expect(geo.getAttribute('position').count).toBe(2 * (16 + 4));
-    // 4 walls × 2 triangles + 2 roof triangles each.
-    expect(geo.getIndex()!.count).toBe(2 * 10 * 3);
+    // 4 walls × 4 verts + 4 roof verts + 4 edges × 8 parapet verts each.
+    expect(geo.getAttribute('position').count).toBe(2 * (16 + 4 + 32));
+    // 4 walls × 2 triangles + 2 roof triangles + 4 edges × 4 parapet triangles each.
+    expect(geo.getIndex()!.count).toBe(2 * (10 + 16) * 3);
   });
 
   it('draws the parts instead of the main outline when present', () => {
@@ -71,7 +83,7 @@ describe('buildBuildingsGeometry', () => {
     });
     b.parts = [part(0, 5, 6), part(5, 10, 20)];
     const geo = buildBuildingsGeometry([b]);
-    expect(geo.getAttribute('position').count).toBe(2 * 20);
+    expect(geo.getAttribute('position').count).toBe(2 * 20); // 50 m² parts: plain roofs
     geo.computeBoundingBox();
     expect(geo.boundingBox!.max.y).toBeCloseTo(2 + 20);
     const info = geo.getAttribute('aInfo');
@@ -117,8 +129,58 @@ describe('buildBuildingsGeometry', () => {
     const geo = buildBuildingsGeometry([box('w1', 0, 0, 10, 10, 12)]);
     const p = geo.getAttribute('position');
     const n = geo.getAttribute('normal');
+    const info = geo.getAttribute('aInfo');
+    let roofVerts = 0;
     for (let i = 0; i < p.count; i++)
-      if (n.getY(i) === 1) expect(p.getY(i)).toBeCloseTo(14 - PARAPET);
+      if (info.getW(i) === PART_ROOF) {
+        roofVerts++;
+        expect(p.getY(i)).toBeCloseTo(14 - PARAPET);
+      }
+    expect(roofVerts).toBe(4);
+  });
+
+  it('insets the roof from the walls by the lip width and caps the parapet at wall height', () => {
+    const geo = buildBuildingsGeometry([box('w1', 0, 0, 10, 10, 12)]);
+    const p = geo.getAttribute('position');
+    const info = geo.getAttribute('aInfo');
+    for (let i = 0; i < p.count; i++) {
+      if (info.getW(i) === PART_ROOF) {
+        expect(Math.min(p.getX(i), 10 - p.getX(i))).toBeCloseTo(LIP_WIDTH);
+        expect(Math.min(p.getZ(i), 10 - p.getZ(i))).toBeCloseTo(LIP_WIDTH);
+      }
+    }
+    // Small buildings (< 60 m²) keep a plain roof: 4 walls × 4 + 4 roof verts, no lip.
+    const small = buildBuildingsGeometry([box('s1', 0, 0, 6, 6, 12)]);
+    expect(small.getAttribute('position').count).toBe(20);
+  });
+
+  it('insetRing moves a ring towards the solid, and hole rings away from the hole', () => {
+    const sq = [
+      { x: 0, z: 0 },
+      { x: 10, z: 0 },
+      { x: 10, z: 10 },
+      { x: 0, z: 10 },
+    ];
+    for (const r of [sq, [...sq].reverse()]) {
+      const inner = insetRing(r, 1, 1);
+      for (const v of inner) {
+        expect(Math.min(v.x, 10 - v.x)).toBeCloseTo(1);
+        expect(Math.min(v.z, 10 - v.z)).toBeCloseTo(1);
+      }
+    }
+    const hole = insetRing(sq, 1, -1); // a courtyard: the solid is outside, so the ring grows
+    for (const v of hole) {
+      expect(Math.max(-v.x, v.x - 10)).toBeCloseTo(1);
+    }
+  });
+
+  it('classifies buildings for window variation', () => {
+    expect(buildingClass({ buildingType: 'semidetached_house' })).toBe(CLASS_SMALL);
+    expect(buildingClass({ buildingType: 'garage' })).toBe(CLASS_SMALL);
+    expect(buildingClass({ buildingType: 'university' })).toBe(CLASS_INSTITUTION);
+    expect(buildingClass({ buildingType: 'retail' })).toBe(CLASS_COMMERCIAL);
+    expect(buildingClass({ buildingType: 'yes', area: 2000 })).toBe(CLASS_INSTITUTION);
+    expect(buildingClass({ buildingType: 'yes', area: 50 })).toBe(CLASS_SMALL);
   });
 
   it('is deterministic and varies between buildings', () => {
