@@ -18,6 +18,8 @@ import {
 } from './navContext';
 import type { NavContext, StoreRoute } from './navContext';
 import { routeRuntime, teleport, flight } from './runtime';
+import { loadStations } from './startPoint';
+import type { StartPlace } from './startPoint';
 
 export interface RouteDestination {
   id: string;
@@ -59,9 +61,16 @@ interface RouteState {
   flying: boolean;
   /** True when the destination had no entrance and its centre is used. */
   approximateEntrance: boolean;
+  /** Where the route starts when it is not the player (a station or a building); null = my position. */
+  startPlace: StartPlace | null;
+  /** Subway stations for the "Start from" menu (loaded once from pois.json). */
+  stations: StartPlace[];
 
   setDestination: (id: string | null) => void;
   setStepFree: (stepFree: boolean) => void;
+  /** Plan from a place instead of the player (`null` = my position). */
+  setStartPlace: (place: StartPlace | null) => void;
+  setStations: (stations: StartPlace[]) => void;
   start: () => void;
   cancel: () => void;
   /** Plan again from the player's current position (same destination). */
@@ -96,11 +105,22 @@ export function playerStart(): { x: number; z: number } {
   return { x: p.x, z: p.z };
 }
 
-function syncUrl(destination: RouteDestination | null, stepFree: boolean): void {
+/** True once we have written `?from=` ourselves, so that clearing it is ours to do. */
+let wroteFrom = false;
+
+function syncUrl(
+  destination: RouteDestination | null,
+  stepFree: boolean,
+  startPlace: StartPlace | null,
+): void {
   try {
+    // `?from=` is only touched for a chosen start place (and cleaned up again), never for a spawn
+    // point the page was opened with.
+    const from = startPlace ? startPlace.ref : wroteFrom ? null : undefined;
+    wroteFrom = startPlace !== null;
     const next =
       window.location.pathname +
-      buildDeepLinkSearch(window.location.search, destination, stepFree) +
+      buildDeepLinkSearch(window.location.search, destination, stepFree, from) +
       window.location.hash;
     window.history.replaceState(null, '', next);
   } catch {
@@ -119,7 +139,7 @@ interface Planned {
   approximateEntrance: boolean;
 }
 
-function plan(b: WorldBuilding, stepFree: boolean): Planned {
+function plan(b: WorldBuilding, stepFree: boolean, place: StartPlace | null): Planned {
   const c = getNavContext();
   if (!c) {
     return {
@@ -129,7 +149,13 @@ function plan(b: WorldBuilding, stepFree: boolean): Planned {
       approximateEntrance: false,
     };
   }
-  const result = planToBuilding(c, playerStart(), b, { stepFree });
+  // From the player, or from the entrance of a start place that gives the quickest walk.
+  const starts = place ? place.points : [playerStart()];
+  let result = planToBuilding(c, starts[0]!, b, { stepFree });
+  for (const from of starts.slice(1)) {
+    const r = planToBuilding(c, from, b, { stepFree });
+    if (r.ok && (!result.ok || r.duration < result.duration)) result = r;
+  }
   if (!result.ok) {
     let message = failureMessage(result.reason, b.name);
     if (stepFree && result.reason === 'no-path') {
@@ -145,6 +171,7 @@ function plan(b: WorldBuilding, stepFree: boolean): Planned {
   };
 }
 
+/** Everything about a route except where it starts (`startPlace` is kept while choosing a destination). */
 const idle = {
   destination: null,
   route: null,
@@ -159,27 +186,39 @@ const idle = {
 export const useRouteStore = create<RouteState>((set, get) => ({
   ...idle,
   stepFree: false,
+  startPlace: null,
+  stations: [],
 
   setDestination(id) {
     flight.active = false;
     if (id === null) {
-      set(idle);
+      set({ ...idle, startPlace: null });
       highlightBuilding(null);
-      syncUrl(null, false);
+      syncUrl(null, false, null);
       routeRuntime.routeVersion++;
       return;
     }
     const b = getNavContext()?.byId.get(id);
     if (!b) return;
-    const { stepFree } = get();
-    set({ ...idle, destination: toDestination(b), status: 'routing' });
+    let { stepFree, startPlace } = get();
+    // Starting from the destination itself makes no sense: back to "My position".
+    if (startPlace?.id === b.id) startPlace = null;
+    set({ ...idle, destination: toDestination(b), status: 'routing', startPlace });
     highlightBuilding(b.id);
-    const planned = plan(b, stepFree);
+    const planned = plan(b, stepFree, startPlace);
     routeRuntime.routeVersion++;
     routeRuntime.along = 0;
     set({ ...planned, progress: null });
-    syncUrl(toDestination(b), stepFree);
+    syncUrl(toDestination(b), stepFree, startPlace);
   },
+
+  setStartPlace(place) {
+    set({ startPlace: place });
+    const d = get().destination;
+    if (d) get().setDestination(d.id);
+  },
+
+  setStations: (stations) => set({ stations }),
 
   setStepFree(stepFree) {
     set({ stepFree });
@@ -189,8 +228,21 @@ export const useRouteStore = create<RouteState>((set, get) => ({
     }
   },
 
-  start: () => {
-    if (get().route) set({ started: true });
+  start() {
+    const { route, startPlace, destination, stepFree } = get();
+    if (!route) return;
+    if (startPlace && route.polyline.length >= 2) {
+      // The walk begins at the start place: move the player there first, then it is "my position".
+      const a = route.polyline[0]!;
+      const b = route.polyline[1]!;
+      teleport.request = { x: a[0], z: a[1], heading: Math.atan2(b[0] - a[0], b[1] - a[1]) };
+      set({ started: true, startPlace: null });
+      if (destination) {
+        syncUrl({ ...destination }, stepFree, null);
+      }
+      return;
+    }
+    set({ started: true });
   },
 
   cancel: () => get().setDestination(null),
@@ -200,7 +252,7 @@ export const useRouteStore = create<RouteState>((set, get) => ({
     if (!destination) return;
     const b = getNavContext()?.byId.get(destination.id);
     if (!b) return;
-    const planned = plan(b, stepFree);
+    const planned = plan(b, stepFree, get().startPlace);
     routeRuntime.routeVersion++;
     routeRuntime.along = 0;
     set({ ...planned, progress: null });
@@ -263,9 +315,9 @@ export const useRouteStore = create<RouteState>((set, get) => ({
 
   finishArrival() {
     if (get().status !== 'arrived') return;
-    set(idle);
+    set({ ...idle, startPlace: null });
     highlightBuilding(null);
-    syncUrl(null, false);
+    syncUrl(null, false, null);
     routeRuntime.routeVersion++;
   },
 }));
@@ -306,4 +358,16 @@ export function applyDeepLink(): boolean {
   useRouteStore.setState({ stepFree: link.stepFree });
   useRouteStore.getState().setDestination(b.id);
   return true;
+}
+
+let stationsRequested = false;
+
+/** Loads the subway stations for the "Start from" menu (once). */
+export function ensureStations(): void {
+  if (stationsRequested) return;
+  stationsRequested = true;
+  void loadStations().then((stations) => {
+    if (stations.length > 0) useRouteStore.getState().setStations(stations);
+    else stationsRequested = false; // offline: try again next time the menu opens
+  });
 }

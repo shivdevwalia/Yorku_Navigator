@@ -28,6 +28,9 @@ export function tickTracker(now: number): void {
   if (!useWorldStore.getState().rendered) return;
   if (s.flying) return; // the camera is away; the player has not moved
 
+  // Previewing a route from a start place: the player is not on it, so there is nothing to track.
+  if (s.startPlace && !s.started) return;
+
   // No route yet (e.g. "walk closer to a path"): retry now and then once the player has moved.
   if (s.status !== 'no-route') retryAnchor = null;
   if (s.status === 'no-route' && s.destination) {

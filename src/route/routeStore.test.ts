@@ -4,14 +4,18 @@ import { Terrain } from '../world/terrain';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { usePlayerStore } from '../player/playerStore';
 import { parseNavGeometry, parseWorldBuildings } from '../world/worldData';
-import type { WorldData } from '../world/worldData';
+import type { WorldBuilding, WorldData } from '../world/worldData';
 import { useWorldStore } from '../world/worldStore';
 import { searchDestinations, useRouteStore } from './routeStore';
 import { flight, routeRuntime, teleport } from './runtime';
+import { buildingPlace, stationsFromPois } from './startPoint';
+import poisRaw from '../../public/data/pois.json?raw';
 import { tickTracker } from './tracker';
 
 let vhEntrance = { x: 0, z: 0 };
 let scottId = '';
+let allBuildings: WorldBuilding[] = [];
+const getBuilding = (code: string) => allBuildings.find((b) => b.code === code)!;
 
 function setPlayer(x: number, z: number) {
   usePlayerStore.setState({ position: { x, y: 0, z } });
@@ -37,13 +41,14 @@ beforeAll(() => {
   } as WorldData;
   useWorldStore.setState({ data, status: 'ready', rendered: true });
   const vh = buildings.find((b) => b.code === 'VH')!;
+  allBuildings = buildings;
   vhEntrance = { x: vh.entrances[0]!.x, z: vh.entrances[0]!.z };
   scottId = searchDestinations('Scott Library', 1)[0]!.id;
 });
 
 beforeEach(() => {
   useRouteStore.getState().setDestination(null);
-  useRouteStore.setState({ stepFree: false });
+  useRouteStore.setState({ stepFree: false, startPlace: null });
   teleport.request = null;
   flight.active = false;
   setPlayer(vhEntrance.x, vhEntrance.z);
@@ -151,5 +156,61 @@ describe('live tracking', () => {
     const end = useRouteStore.getState().route!.polyline.at(-1)!;
     expect(teleport.request).not.toBeNull();
     expect(Math.hypot(teleport.request!.x - end[0], teleport.request!.z - end[1])).toBeLessThan(4);
+  });
+});
+
+describe('start places', () => {
+  const stations = stationsFromPois(JSON.parse(poisRaw));
+  const york = stations[0]!;
+
+  it('plans from a station entrance instead of the player', () => {
+    useRouteStore.getState().setStartPlace(york);
+    useRouteStore.getState().setDestination(scottId);
+    const s = useRouteStore.getState();
+    expect(s.startPlace?.id).toBe(york.id);
+    expect(s.status).toBe('navigating');
+    const a = s.route!.polyline[0]!;
+    expect(york.points.some((p) => Math.hypot(p.x - a[0], p.z - a[1]) < 1)).toBe(true);
+  });
+
+  it('re-plans when the start changes, and back to my position', () => {
+    useRouteStore.getState().setDestination(scottId);
+    const mine = useRouteStore.getState().route!;
+    useRouteStore.getState().setStartPlace(york);
+    const fromStation = useRouteStore.getState().route!;
+    expect(fromStation.polyline[0]).not.toEqual(mine.polyline[0]);
+    useRouteStore.getState().setStartPlace(null);
+    expect(useRouteStore.getState().route!.polyline[0]).toEqual(mine.polyline[0]);
+  });
+
+  it('does not reroute from the player while previewing; Go moves the player to the start', () => {
+    useRouteStore.getState().setStartPlace(york);
+    useRouteStore.getState().setDestination(scottId);
+    const route = useRouteStore.getState().route!;
+    tickTracker(1000);
+    tickTracker(5000);
+    expect(useRouteStore.getState().route).toBe(route); // the player is far from it: no reroute
+    useRouteStore.getState().start();
+    const s = useRouteStore.getState();
+    expect(s.started).toBe(true);
+    expect(s.startPlace).toBeNull();
+    expect(teleport.request).not.toBeNull();
+    expect(teleport.request!.x).toBeCloseTo(route.polyline[0]![0], 3);
+  });
+
+  it('starts from a building and ignores a start that is the destination', () => {
+    const vh = getBuilding('VH');
+    useRouteStore.getState().setStartPlace(buildingPlace(vh));
+    useRouteStore.getState().setDestination(scottId);
+    expect(useRouteStore.getState().startPlace?.id).toBe(vh.id);
+    useRouteStore.getState().setDestination(vh.id);
+    expect(useRouteStore.getState().startPlace).toBeNull();
+  });
+
+  it('forgets the start place on cancel', () => {
+    useRouteStore.getState().setStartPlace(york);
+    useRouteStore.getState().setDestination(scottId);
+    useRouteStore.getState().cancel();
+    expect(useRouteStore.getState().startPlace).toBeNull();
   });
 });

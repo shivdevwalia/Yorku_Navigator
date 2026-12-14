@@ -3,11 +3,45 @@ import { RealWorld } from './RealWorld';
 import type { SolidBuilding } from './RealWorld';
 import { findSpawn } from './spawn';
 import { buildingVolumes, loadWorldData } from './worldData';
-import type { WorldData } from './worldData';
-import { findBuildingByQuery, parseDeepLink } from '../route/deeplink';
+import type { WorldBuilding, WorldData } from './worldData';
+import { parseDeepLink } from '../route/deeplink';
+import { loadStations, resolveStartQuery } from '../route/startPoint';
+import type { StartPlace } from '../route/startPoint';
 import { cameraState } from '../player/cameraState';
 import { usePlayerStore } from '../player/playerStore';
 import type { Spawn } from './spawn';
+
+const FROM_CODE = '__from';
+
+/** A start place dressed as a building so `findSpawn` can stand the player at its entrance. */
+function startAsBuilding(place: StartPlace): WorldBuilding {
+  const c = place.points[0]!;
+  return {
+    id: place.id,
+    name: place.name,
+    named: true,
+    code: FROM_CODE,
+    buildingType: 'start',
+    outline: [],
+    holes: [],
+    height: 0,
+    base: 0,
+    top: 0,
+    centroid: { x: c.x, z: c.z },
+    area: 0,
+    entrances: place.points.map((p) => ({ x: p.x, z: p.z, type: 'yes', synthetic: false })),
+    parts: [],
+  };
+}
+
+async function resolveFrom(
+  query: string,
+  buildings: readonly WorldBuilding[],
+): Promise<StartPlace | null> {
+  // Stations come from pois.json; skip fetching it when the query cannot be a station.
+  const stations = /york|pioneer|subway|station|ttc/i.test(query) ? await loadStations() : [];
+  return resolveStartQuery(query, buildings, stations);
+}
 
 export type LoadStatus = 'idle' | 'loading' | 'ready' | 'error';
 
@@ -47,10 +81,12 @@ export const useWorldStore = create<WorldState>((set, get) => ({
         buildingVolumes(b).map((p) => ({ id: b.id, outline: p.outline, top: b.base + p.height })),
       );
       const world = new RealWorld(data.terrain, solids);
-      // `?from=<code>` starts the player at that building's entrance (default: Vari Hall).
+      // `?from=` (a code, name, nickname or station) starts the player at that place (default: Vari Hall).
       const fromQuery = parseDeepLink(window.location.search).from;
-      const fromCode = (fromQuery && findBuildingByQuery(data.buildings, fromQuery)?.code) || 'VH';
-      const spawn = findSpawn(data.buildings, data.navNodes, world, fromCode);
+      const fromPlace = fromQuery ? await resolveFrom(fromQuery, data.buildings) : null;
+      const spawn = fromPlace
+        ? findSpawn([startAsBuilding(fromPlace)], data.navNodes, world, FROM_CODE)
+        : findSpawn(data.buildings, data.navNodes, world, 'VH');
       // Start facing the building, with the camera behind the player (on the open side).
       usePlayerStore.setState({ heading: spawn.heading });
       cameraState.yaw = spawn.heading + Math.PI;

@@ -31,10 +31,14 @@ export function buildDeepLinkSearch(
   currentSearch: string,
   destination: { code: string | null; id: string } | null,
   stepFree: boolean,
+  /** `?from=` value: a string sets it, `null` removes it, `undefined` leaves it alone. */
+  from?: string | null,
 ): string {
   const p = new URLSearchParams(currentSearch);
   p.delete('to');
   p.delete('stepfree');
+  if (from === null) p.delete('from');
+  else if (from !== undefined) p.set('from', from);
   if (destination) {
     p.set('to', destination.code ?? destination.id);
     if (stepFree) p.set('stepfree', '1');

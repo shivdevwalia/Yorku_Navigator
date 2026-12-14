@@ -3,10 +3,10 @@
  * that they look like walks a person would take (found, not much longer than the crow flies, no long
  * stretches along roads, step-free routes exist between the main academic buildings, fast to plan).
  *
- * `npx vitest run src/core/routeQA.test.ts` prints the table (set QA_TABLE=1 for a markdown version).
+ * `npx vitest run src/core/routeQA.test.ts` prints the table (set VITE_QA_TABLE=1 for a markdown version).
  */
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import buildingsRaw from '../../public/data/buildings.json?raw';
+import navgraphRaw from '../../public/data/navgraph.json?raw';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { parseBuildings } from './data';
 import type { Building } from './data';
@@ -14,9 +14,6 @@ import { loadNavGraph } from './navgraph';
 import type { NavGraph } from './navgraph';
 import { makeLandmarkLookup, planRoute } from './route';
 import type { LandmarkLookup, RoutePlan } from './route';
-
-const dataDir = resolve(__dirname, '../../public/data');
-const readJson = (f: string): unknown => JSON.parse(readFileSync(resolve(dataDir, f), 'utf8'));
 
 let graph: NavGraph;
 let buildings: Building[];
@@ -200,8 +197,8 @@ function plan(from: Key, to: Key, avoidSteps: boolean): Row | null {
 }
 
 beforeAll(() => {
-  graph = loadNavGraph(readJson('navgraph.json')).data;
-  buildings = parseBuildings(readJson('buildings.json')).data;
+  graph = loadNavGraph(JSON.parse(navgraphRaw)).data;
+  buildings = parseBuildings(JSON.parse(buildingsRaw)).data;
   landmark = makeLandmarkLookup(buildings);
   // JIT warm-up so the timing assertions measure planning, not first-call compilation.
   plan('VH', 'SCOTT', false);
@@ -246,7 +243,7 @@ describe('route QA on the real campus data', () => {
 
   it('prints the table', () => {
     const rows = PAIRS.map(([a, b]) => plan(a, b, false)).filter((r): r is Row => r !== null);
-    const md = process.env.QA_TABLE === '1';
+    const md = import.meta.env.VITE_QA_TABLE === '1';
     const f = (n: number, d = 0) => n.toFixed(d);
     const lines: string[] = [];
     if (md) {

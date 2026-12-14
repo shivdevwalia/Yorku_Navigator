@@ -35,6 +35,8 @@ export interface WorldBuilding {
   /** True when the data has a real name (not just an id fallback). */
   named: boolean;
   code: string | null;
+  /** Other names people use ("Osgoode", "Subway"); searched together with the name. */
+  aliases?: string[];
   buildingType: string;
   outline: Vec2[];
   holes: Vec2[][];
@@ -229,6 +231,7 @@ export function parseWorldBuildings(
       name: b.name,
       named: b.name !== b.id && b.name !== b.code,
       code: b.code,
+      aliases: b.aliases,
       buildingType: b.buildingType,
       outline,
       holes: holesById.get(b.id) ?? [],
