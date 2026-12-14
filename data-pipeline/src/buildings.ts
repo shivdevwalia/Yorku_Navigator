@@ -310,6 +310,32 @@ export function buildBuildings(osm: OsmData, massing: MassingPoly[], overrides: 
     }
   }
 
+  // Surveyed entrance nodes that sit 3-6 m off every outline (mapped slightly outside the wall): attach to the nearest building
+  const ringDist = (ring: XZ[], x: number, z: number): number => {
+    let d = Infinity;
+    for (let i = 0; i < ring.length; i++) {
+      const a = ring[i]!,
+        c = ring[(i + 1) % ring.length]!;
+      if (x < Math.min(a[0], c[0]) - 6 || x > Math.max(a[0], c[0]) + 6 || z < Math.min(a[1], c[1]) - 6 || z > Math.max(a[1], c[1]) + 6) continue;
+      d = Math.min(d, closestOnSegment(x, z, a[0], a[1], c[0], c[1]).d);
+    }
+    return d;
+  };
+  const looseEntrance = new Map<number, string>(); // entrance node id -> raw building id
+  for (const e of entNodes) {
+    if (e.subway) continue;
+    let best: { id: string; d: number } | null = null;
+    for (const r of raws) {
+      const d = ringDist(r.outer, e.x, e.z);
+      if (d <= 3) {
+        best = null;
+        break;
+      }
+      if (d <= 6 && (!best || d < best.d)) best = { id: r.id, d };
+    }
+    if (best) looseEntrance.set(e.id, best.id);
+  }
+
   const ov = overrides.buildings;
   const byId = new Map<string, BuildingOverride[]>();
   const byName = new Map<string, BuildingOverride[]>();
@@ -383,7 +409,7 @@ export function buildBuildings(osm: OsmData, massing: MassingPoly[], overrides: 
     // entrances: OSM entrance nodes on / within 3 m of the outline (subway entrances: 15 m for stations)
     const rings = [outer, ...holes];
     for (const e of entNodes) {
-      const reach = e.subway ? (t.building === 'train_station' ? 15 : 0) : 3;
+      const reach = e.subway ? (t.building === 'train_station' ? 15 : 0) : looseEntrance.get(e.id) === r.id ? 6 : 3;
       if (reach === 0) continue;
       let d = Infinity;
       for (const ring of rings)
