@@ -10,8 +10,11 @@ route on the ground, and walk there with a character.
 ## How work is organized
 - The main session is an **orchestrator**: it does not write app code. It spawns Sonnet subagents,
   each working on its own branch in its own worktree, opening a PR to `main`.
-- The orchestrator reviews PRs, merges them when CI passes and the work is good (no need to ask the user),
-  and then updates `docs/PROGRESS.md`.
+- The orchestrator reviews PRs, merges them when CI passes and the work is good (no need to ask the user).
+- **After every merge, and whenever an agent is launched or dies, the orchestrator updates and pushes
+  `docs/PROGRESS.md` without being asked.** That covers: "Built so far", "In flight", the work-log table,
+  "Remaining work", known follow-ups, decisions (e.g. the user's style pick) and open questions for the user.
+  A fresh session must be able to continue from that file alone.
 - Subagents do **not** edit `docs/PROGRESS.md` (avoids merge conflicts); they describe their work in the PR body.
 - Branch names: `feat/p<phase>-<slug>`. Squash-merge.
 - The internet on this machine drops sometimes. Subagents must commit and push after every meaningful step and
