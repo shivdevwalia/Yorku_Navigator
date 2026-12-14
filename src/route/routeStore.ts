@@ -200,9 +200,10 @@ export const useRouteStore = create<RouteState>((set, get) => ({
     }
     const b = getNavContext()?.byId.get(id);
     if (!b) return;
-    let { stepFree, startPlace } = get();
+    const { stepFree } = get();
     // Starting from the destination itself makes no sense: back to "My position".
-    if (startPlace?.id === b.id) startPlace = null;
+    const current = get().startPlace;
+    const startPlace = current?.id === b.id ? null : current;
     set({ ...idle, destination: toDestination(b), status: 'routing', startPlace });
     highlightBuilding(b.id);
     const planned = plan(b, stepFree, startPlace);
