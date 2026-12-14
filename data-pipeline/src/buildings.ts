@@ -78,12 +78,34 @@ export interface BuildingOverride {
   parts?: { id: string; height?: number; levels?: number; remove?: boolean }[];
   buildingType?: string;
   exclude?: boolean;
-  addEntrances?: { lat: number; lon: number; type?: string }[];
+  /** real entrances missing in OSM; `note` records the evidence */
+  addEntrances?: { lat: number; lon: number; type?: string; note?: string }[];
   /** free text: basis of the override */
+  note?: string;
+}
+/**
+ * Walkway links missing in OSM (see navgraph.ts `applyAddEdges`). Only add links that exist on the ground;
+ * `note` must give the evidence.
+ */
+export interface AddEdgeOverride {
+  /** short unique name, used in logs and error messages */
+  id: string;
+  /** edge kind in navgraph.json (default `path`) */
+  kind?: 'footway' | 'sidewalk' | 'path' | 'plaza' | 'pedestrian' | 'steps' | 'crossing' | 'connector' | 'service';
+  /** default: true except for `steps` */
+  stepFree?: boolean;
+  /** OSM-style layer of the new edge (default 0 = ground level) */
+  layer?: number;
+  /** polyline as [lat, lon] pairs (at least 2). The first and last points are joined to the existing network. */
+  points: [number, number][];
+  /** how far (metres) an end point may be from the network before it is joined to the nearest edge (default 3) */
+  snap?: number;
+  /** evidence for the link */
   note?: string;
 }
 export interface Overrides {
   buildings: BuildingOverride[];
+  addEdges?: AddEdgeOverride[];
 }
 export function loadOverrides(): Overrides {
   if (!fs.existsSync(OVERRIDES_PATH)) return { buildings: [] };

@@ -197,10 +197,23 @@ Manual fixes applied during `npm run build`:
 
 `match` is an OSM `name` (case-insensitive) or id. Optional fields: `name`, `code`, `aliases` (merged),
 `height` (metres) or `levels` (storeys × 4 m), both set `heightSource: "override"`, `buildingType`, `exclude: true`,
-`addEntrances: [{lat, lon, type?}]`, `note` (free text: the basis of the override) and
+`addEntrances: [{lat, lon, type?, note?}]` (real entrances missing in OSM; `note` = evidence), `note` (free text: the basis of the override) and
 `parts: [{id, height? | levels?, remove?}]`. A height/levels override drops the building's OSM `building:part`
 volumes unless `parts` is given (use `"parts": []` to keep them all); listed ids get their height patched or are
 removed. Only put codes in that you are sure about; an unknown code stays `null`.
+
+Top-level `addEdges` adds walkway links that are missing in OSM (the navgraph is otherwise built only from OSM):
+
+```jsonc
+{ "addEdges": [ { "id": "csq-ross-plaza", "kind": "plaza", "points": [[lat, lon], [lat, lon], ...],
+                  "stepFree": true, "layer": 0, "snap": 3, "note": "evidence" } ] }
+```
+
+`points` is a polyline (≥ 2 points). Its first and last point are joined to the network: an existing node within
+1 m is reused, otherwise the nearest edge within `snap` metres (default 3) is split there, otherwise a free node is
+created. The build fails if a link does not end up in the connected network. `kind` defaults to `path` (any
+navgraph kind is allowed), `stepFree` to `true` (`false` for `steps`), `layer` to 0. Only add links that exist
+on the ground and record the evidence in `note`.
 
 ## Attribution
 
