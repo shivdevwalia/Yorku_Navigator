@@ -60,7 +60,13 @@ export function makeObstructions(
   const sGrid = new SpatialGrid(nSegs, 16);
   for (let i = 0; i < nSegs; i++) {
     const [ax, az, bx, bz] = [segs[i * 5]!, segs[i * 5 + 1]!, segs[i * 5 + 2]!, segs[i * 5 + 3]!];
-    sGrid.insert(i, Math.min(ax, bx) - 4, Math.min(az, bz) - 4, Math.max(ax, bx) + 4, Math.max(az, bz) + 4);
+    sGrid.insert(
+      i,
+      Math.min(ax, bx) - 4,
+      Math.min(az, bz) - 4,
+      Math.max(ax, bx) + 4,
+      Math.max(az, bz) + 4,
+    );
   }
 
   const scratch: number[] = [];
@@ -76,7 +82,13 @@ export function makeObstructions(
       scratch.length = 0;
       for (const i of bGrid.query(x - margin, z - margin, x + margin, z + margin, scratch)) {
         const bb = bBox[i]!;
-        if (x < bb.minX - margin || x > bb.maxX + margin || z < bb.minZ - margin || z > bb.maxZ + margin) continue;
+        if (
+          x < bb.minX - margin ||
+          x > bb.maxX + margin ||
+          z < bb.minZ - margin ||
+          z > bb.maxZ + margin
+        )
+          continue;
         const ring = buildings[i]!.outline;
         if (pointInPolygon({ x, z }, ring)) return true;
         for (let k = 0; k < ring.length; k++) {

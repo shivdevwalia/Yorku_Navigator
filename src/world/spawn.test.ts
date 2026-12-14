@@ -4,7 +4,10 @@ import { findSpawn } from './spawn';
 import { Terrain } from './terrain';
 import type { WorldBuilding } from './worldData';
 
-const terrain = new Terrain({ x0: -100, z0: -100, spacing: 10, width: 21, height: 21 }, new Float32Array(441));
+const terrain = new Terrain(
+  { x0: -100, z0: -100, spacing: 10, width: 21, height: 21 },
+  new Float32Array(441),
+);
 const outline = [
   { x: 0, z: 0 },
   { x: 20, z: 0 },

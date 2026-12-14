@@ -17,6 +17,7 @@ import { cameraState } from './cameraState';
 import { LOOK_SENSITIVITY, consumeLook, input } from './input';
 import { dampFactor } from './movement';
 import { usePlayerStore } from './playerStore';
+import { useViewStore } from '../world/viewStore';
 
 interface Props {
   world: WorldQuery;
@@ -74,6 +75,12 @@ export function CameraRig({ world }: Props) {
   }, [gl]);
 
   useFrame((state, delta) => {
+    if (useViewStore.getState().mode === 'overview') {
+      // The overview camera (orbit controls) owns the camera; drop any look input meanwhile.
+      consumeLook();
+      effective.current.initialised = false;
+      return;
+    }
     const dt = Math.min(delta, 0.1);
     const { position } = usePlayerStore.getState();
     const t = target.current;

@@ -61,7 +61,7 @@ export class RealWorld implements WorldQuery {
       Math.min(prev.z, next.z) - m,
       Math.max(prev.x, next.x) + m,
       Math.max(prev.z, next.z) + m,
-      (this.scratch.length = 0, this.scratch),
+      ((this.scratch.length = 0), this.scratch),
     );
     if (ids.length === 0) return { x: next.x, z: next.z };
     return moveCircle(
@@ -83,7 +83,7 @@ export class RealWorld implements WorldQuery {
       Math.min(from.z, to.z),
       Math.max(from.x, to.x),
       Math.max(from.z, to.z),
-      (this.scratch.length = 0, this.scratch),
+      ((this.scratch.length = 0), this.scratch),
     );
     let bestT = Infinity;
     const a = { x: from.x, z: from.z };

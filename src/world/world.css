@@ -1,0 +1,93 @@
+.loading-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(180deg, #7fc1ee 0%, #cfe8f7 100%);
+  color: #1b2a38;
+}
+.loading-card {
+  width: min(360px, 80vw);
+  text-align: center;
+}
+.loading-title {
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: #e31837;
+  text-shadow: 0 2px 0 rgba(255, 255, 255, 0.7);
+  margin-bottom: 18px;
+}
+.loading-bar {
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.7);
+  overflow: hidden;
+}
+.loading-bar-fill {
+  height: 100%;
+  background: #e31837;
+  border-radius: 999px;
+  transition: width 0.2s ease;
+}
+.loading-label {
+  margin-top: 10px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.loading-error {
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+.loading-retry {
+  padding: 8px 18px;
+  border: 0;
+  border-radius: 999px;
+  background: #e31837;
+  color: #fff;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.debug-overlay {
+  position: fixed;
+  top: max(52px, env(safe-area-inset-top));
+  left: max(12px, env(safe-area-inset-left));
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.62);
+  color: #d8ffd8;
+  font:
+    12px/1.4 ui-monospace,
+    Consolas,
+    monospace;
+  pointer-events: none;
+  user-select: none;
+  z-index: 20;
+}
+
+.building-labels {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 4;
+}
+.building-label {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.9);
+  color: #7a0f20;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+  will-change: transform, opacity;
+}

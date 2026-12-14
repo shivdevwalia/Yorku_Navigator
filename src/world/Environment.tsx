@@ -69,7 +69,10 @@ export function Environment() {
   const target = useMemo(() => new THREE.Object3D(), []);
   const pinned = useMemo(pinnedTime, []);
   const lastMinute = useRef(-1);
-  const state = useRef({ dir: new THREE.Vector3(0.4, 0.8, 0.3), lightDir: new THREE.Vector3(0.4, 0.8, 0.3) });
+  const state = useRef({
+    dir: new THREE.Vector3(0.4, 0.8, 0.3),
+    lightDir: new THREE.Vector3(0.4, 0.8, 0.3),
+  });
 
   const skyMaterial = useMemo(
     () =>
@@ -112,7 +115,11 @@ export function Environment() {
       // Light direction: the sun by day; by night a moon opposite it. Never below the minimum elevation.
       const az = pos.altitude > 0 || lighting.day > 0.02 ? pos.azimuth : pos.azimuth + Math.PI;
       const e = lighting.lightElevation;
-      state.current.lightDir.set(Math.sin(az) * Math.cos(e), Math.sin(e), -Math.cos(az) * Math.cos(e));
+      state.current.lightDir.set(
+        Math.sin(az) * Math.cos(e),
+        Math.sin(e),
+        -Math.cos(az) * Math.cos(e),
+      );
       const l = sun.current;
       if (l) {
         l.color.copy(rgb(lighting.lightColor));
@@ -154,7 +161,11 @@ export function Environment() {
       const ld = state.current.lightDir;
       target.position.set(gx, p.y, gz);
       target.updateMatrixWorld();
-      l.position.set(gx + ld.x * LIGHT_DISTANCE, p.y + ld.y * LIGHT_DISTANCE, gz + ld.z * LIGHT_DISTANCE);
+      l.position.set(
+        gx + ld.x * LIGHT_DISTANCE,
+        p.y + ld.y * LIGHT_DISTANCE,
+        gz + ld.z * LIGHT_DISTANCE,
+      );
     }
   });
 

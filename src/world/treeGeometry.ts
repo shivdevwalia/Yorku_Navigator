@@ -1,7 +1,12 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
-type Part = { geo: THREE.BufferGeometry; color: string; pos?: [number, number, number]; scale?: [number, number, number] };
+type Part = {
+  geo: THREE.BufferGeometry;
+  color: string;
+  pos?: [number, number, number];
+  scale?: [number, number, number];
+};
 
 function bake(parts: Part[]): THREE.BufferGeometry {
   const baked = parts.map((p) => {

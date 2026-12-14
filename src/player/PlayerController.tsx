@@ -15,6 +15,7 @@ import {
   targetVelocity,
 } from './movement';
 import { usePlayerStore } from './playerStore';
+import { useViewStore } from '../world/viewStore';
 
 /** How long (ms) a jump press stays queued waiting for the player to be on the ground. */
 const JUMP_BUFFER_MS = 120;
@@ -42,6 +43,7 @@ export function PlayerController({ world, spawn = { x: 0, z: 0 } }: Props) {
   });
 
   useFrame((_, delta) => {
+    if (useViewStore.getState().mode === 'overview') return; // character waits while flying over the campus
     const dt = Math.min(delta, 1 / 20); // avoid huge steps after a tab switch
     if (dt <= 0) return;
     const s = sim.current;

@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { makeObstructions, placeTrees } from './treePlacement';
 import { Terrain } from './terrain';
 
-const terrain = new Terrain({ x0: -200, z0: -200, spacing: 8, width: 51, height: 51 }, new Float32Array(51 * 51).fill(3));
+const terrain = new Terrain(
+  { x0: -200, z0: -200, spacing: 8, width: 51, height: 51 },
+  new Float32Array(51 * 51).fill(3),
+);
 const sq = (x0: number, z0: number, x1: number, z1: number) => [
   { x: x0, z: z0 },
   { x: x1, z: z0 },
@@ -61,7 +64,12 @@ describe('tree placement', () => {
   });
 
   it('respects holes in wood polygons', () => {
-    const wood = { id: 'w', kind: 'wood', outline: sq(-100, -100, 100, 100), holes: [sq(-60, -60, 60, 60)] };
+    const wood = {
+      id: 'w',
+      kind: 'wood',
+      outline: sq(-100, -100, 100, 100),
+      holes: [sq(-60, -60, 60, 60)],
+    };
     const trees = placeTrees({ points: [], woods: [wood], buildings: [], paths: [], terrain });
     for (const t of trees) expect(Math.abs(t.x) > 60 || Math.abs(t.z) > 60).toBe(true);
   });

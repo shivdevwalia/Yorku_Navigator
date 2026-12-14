@@ -97,7 +97,10 @@ export function subdivideTriangle(tri: Tri, maxEdge: number, out: Tri[]): void {
 }
 
 /** Triangulate a polygon with holes into (x, z) triangles (any winding in, any winding out). */
-export function triangulatePolygon(outline: readonly Vec2[], holes: readonly (readonly Vec2[])[]): Tri[] {
+export function triangulatePolygon(
+  outline: readonly Vec2[],
+  holes: readonly (readonly Vec2[])[],
+): Tri[] {
   const contour = outline.map((p) => new THREE.Vector2(p.x, p.z));
   const holeV = holes.map((h) => h.map((p) => new THREE.Vector2(p.x, p.z)));
   let faces: number[][];
@@ -316,7 +319,8 @@ export function buildPathGeometries(paths: readonly NavPath[], mesh: Terrain): P
     addRibbon(surface, line, style.width, 0, style.lift, color.set(style.color), mesh);
     if (path.kind === 'crossing') {
       // Zebra: stripes parallel to the walking direction, spread across the crossing's width.
-      for (let o = -1.8; o <= 1.81; o += 0.9) addRibbon(marks, line, 0.45, o, MARK_LIFT, mark, mesh);
+      for (let o = -1.8; o <= 1.81; o += 0.9)
+        addRibbon(marks, line, 0.45, o, MARK_LIFT, mark, mesh);
     } else if (path.kind === 'steps') {
       // Step edges: short bars across the stairs every 0.8 m.
       let carry = 0.4;
