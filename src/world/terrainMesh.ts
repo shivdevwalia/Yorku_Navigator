@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { valueNoise } from './hash';
+import { STYLE_PRESETS } from './style/stylePreset';
+import type { GroundStyle } from './style/stylePreset';
 import { Terrain } from './terrain';
 
 /** Keep every `step`-th sample of the grid (a coarser mesh grid with the same extent). */
@@ -23,16 +25,18 @@ export function terrainNormal(t: Terrain, x: number, z: number, out: THREE.Vecto
   return out.set(-dhdx, 1, -dhdz).normalize();
 }
 
-const GRASS_A = new THREE.Color('#8fcb6e');
-const GRASS_B = new THREE.Color('#78b45c');
-const DIRT = new THREE.Color('#a8a070');
-
 /**
  * One indexed mesh for the whole heightmap, with a soft grass colour field in vertex colours.
  * Each cell is split along the NE–SW diagonal, matching `Terrain.meshHeightAt`, so ground layers
  * draped on `meshHeightAt` sit exactly on the visible surface.
  */
-export function buildTerrainGeometry(t: Terrain): THREE.BufferGeometry {
+export function buildTerrainGeometry(
+  t: Terrain,
+  ground: GroundStyle = STYLE_PRESETS.a.ground,
+): THREE.BufferGeometry {
+  const grassA = new THREE.Color(ground.grassA);
+  const grassB = new THREE.Color(ground.grassB);
+  const dirt = new THREE.Color(ground.dirt);
   const { x0, z0, spacing, width, height } = t.meta;
   const count = width * height;
   const pos = new Float32Array(count * 3);
@@ -48,10 +52,10 @@ export function buildTerrainGeometry(t: Terrain): THREE.BufferGeometry {
       pos[i * 3 + 1] = y;
       pos[i * 3 + 2] = z;
       const n = valueNoise(x / 55, z / 55) * 0.65 + valueNoise(x / 17, z / 17) * 0.35;
-      tmp.copy(GRASS_A).lerp(GRASS_B, n);
+      tmp.copy(grassA).lerp(grassB, n);
       // Steeper ground shows a bit of bare earth.
       const slope = Math.abs(t.heightAt(x + 4, z) - t.heightAt(x - 4, z)) / 8;
-      tmp.lerp(DIRT, Math.min(0.5, Math.max(0, slope - 0.18) * 2));
+      tmp.lerp(dirt, Math.min(0.5, Math.max(0, slope - 0.18) * 2));
       col[i * 3] = tmp.r;
       col[i * 3 + 1] = tmp.g;
       col[i * 3 + 2] = tmp.b;

@@ -50,7 +50,14 @@ export const useWorldStore = create<WorldState>((set, get) => ({
       // `?from=<code>` starts the player at that building's entrance (default: Vari Hall).
       const fromQuery = parseDeepLink(window.location.search).from;
       const fromCode = (fromQuery && findBuildingByQuery(data.buildings, fromQuery)?.code) || 'VH';
-      const spawn = findSpawn(data.buildings, data.navNodes, world, fromCode);
+      const spawn = findSpawn(
+        data.buildings,
+        data.navNodes,
+        world,
+        fromCode,
+        undefined,
+        data.paths,
+      );
       // Start facing the building, with the camera behind the player (on the open side).
       usePlayerStore.setState({ heading: spawn.heading });
       cameraState.yaw = spawn.heading + Math.PI;
