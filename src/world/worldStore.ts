@@ -1,0 +1,55 @@
+import { create } from 'zustand';
+import { RealWorld } from './RealWorld';
+import { findSpawn } from './spawn';
+import { loadWorldData } from './worldData';
+import type { WorldData } from './worldData';
+import type { Vec2 } from './WorldQuery';
+
+export type LoadStatus = 'idle' | 'loading' | 'ready' | 'error';
+
+interface WorldState {
+  status: LoadStatus;
+  /** 0..1 */
+  progress: number;
+  label: string;
+  error: string | null;
+  data: WorldData | null;
+  world: RealWorld | null;
+  spawn: Vec2;
+  /** Set once the first frame of the real world has been drawn (hides the loading screen). */
+  rendered: boolean;
+  /** OSM id of the building to glow (e.g. the route destination), or null. */
+  highlightedId: string | null;
+  load: () => Promise<void>;
+  markRendered: () => void;
+}
+
+export const useWorldStore = create<WorldState>((set, get) => ({
+  status: 'idle',
+  progress: 0,
+  label: '',
+  error: null,
+  data: null,
+  world: null,
+  spawn: { x: 0, z: 0 },
+  rendered: false,
+  highlightedId: null,
+  async load() {
+    if (get().status === 'loading' || get().status === 'ready') return;
+    set({ status: 'loading', progress: 0, label: 'Loading campus data…', error: null });
+    try {
+      const data = await loadWorldData((progress, label) => set({ progress, label }));
+      const world = new RealWorld(data.terrain, data.buildings);
+      const spawn = findSpawn(data.buildings, data.navNodes, world);
+      set({ status: 'ready', progress: 1, data, world, spawn });
+    } catch (e) {
+      set({ status: 'error', error: e instanceof Error ? e.message : String(e) });
+    }
+  },
+  markRendered: () => set({ rendered: true }),
+}));
+
+/** Make a building glow (pass its OSM id), or clear the highlight with `null`. */
+export function highlightBuilding(id: string | null): void {
+  useWorldStore.setState({ highlightedId: id });
+}

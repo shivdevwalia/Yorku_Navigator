@@ -48,6 +48,7 @@ export interface TreePoint {
   x: number;
   z: number;
   height?: number;
+  species?: string;
 }
 
 export interface NavPath {
@@ -212,7 +213,7 @@ export function parseTrees(raw: unknown): WorldData['trees'] {
         const x = num(p.x);
         const z = num(p.z);
         if (x === undefined || z === undefined) continue;
-        points.push({ x, z, height: num(p.height) });
+        points.push({ x, z, height: num(p.height), species: typeof p.species === 'string' ? p.species : undefined });
       }
     }
     if (Array.isArray(raw.woods)) {
