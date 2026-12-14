@@ -14,9 +14,11 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   Data pipeline in `/data-pipeline` (OSM API tiles, Toronto 3D Massing, AWS terrain tiles) producing
   `public/data/` (buildings 1,146, navgraph 3,022 nodes / 113 km, landuse, trees, pois, terrain 4 m grid; 2.1 MB).
   Verified end to end: real-data search + routing work (routes plan in 5–24 ms).
-- **In flight:** character + controller (PR #4, CI running); data quality fixes (`feat/p1-data-quality`).
-- **Next up when PR #4 merges:** 3D world from real data (terrain, ground layers, extruded buildings, trees)
-  implementing `WorldQuery`, replacing StubWorld.
+  Character + controls in `src/player` (4 CC0 Kenney characters, WASD/Shift/Space, follow camera, touch
+  joystick, playerStore) and `src/world/WorldQuery.ts` + StubWorld + tested `collision.ts`.
+- **In flight:** data quality fixes (`feat/p1-data-quality`); real 3D campus world (`feat/p2-world`).
+- **Next up after the world merges:** style test (2–3 looks around Vari Hall) for the user to pick; then
+  Phase 4 navigation UI (search bar, route on ground, minimap).
 
 ## Work log
 
@@ -25,8 +27,9 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | 1 | App scaffold, core geo, CI | `feat/p1-scaffold` | [#1](https://github.com/shivdevwalia/Yorku_Navigator/pull/1) | merged |
 | 1 | Data pipeline (OSM, heights, elevation) | `feat/p1-data-pipeline` | [#3](https://github.com/shivdevwalia/Yorku_Navigator/pull/3) | merged |
 | 2 | Core nav lib: navgraph, A*, search | `feat/p1-core-nav` | [#2](https://github.com/shivdevwalia/Yorku_Navigator/pull/2) | merged |
-| 2 | Character + third-person controller (stub world) | `feat/p3-character` | [#4](https://github.com/shivdevwalia/Yorku_Navigator/pull/4) | CI running (agent dropped; orchestrator opened PR) |
+| 2 | Character + third-person controller (stub world) | `feat/p3-character` | [#4](https://github.com/shivdevwalia/Yorku_Navigator/pull/4) | merged (agent's connection dropped after pushing; orchestrator opened the PR) |
 | 3 | Data quality: heights, names, landmark bug, entrances | `feat/p1-data-quality` | – | in progress |
+| 3 | Real 3D campus world (RealWorld, terrain, ground, buildings, trees, sky/sun, labels) | `feat/p2-world` | – | in progress |
 
 ## Known follow-ups
 - Production bundle is about 1 MB (278 kB gzipped). Code-split in Phase 2.
