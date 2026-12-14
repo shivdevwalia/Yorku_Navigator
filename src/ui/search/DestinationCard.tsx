@@ -1,0 +1,66 @@
+import { useRouteStore } from '../../route/routeStore';
+import { formatDistance, formatDuration } from '../../route/tracking';
+
+/** Preview card for the chosen destination: distance, time, and the Go / Fly / Teleport actions. */
+export function DestinationCard() {
+  const destination = useRouteStore((s) => s.destination);
+  const route = useRouteStore((s) => s.route);
+  const status = useRouteStore((s) => s.status);
+  const message = useRouteStore((s) => s.message);
+  const started = useRouteStore((s) => s.started);
+  const stepFree = useRouteStore((s) => s.stepFree);
+  const approximate = useRouteStore((s) => s.approximateEntrance);
+  const flying = useRouteStore((s) => s.flying);
+  const store = useRouteStore.getState();
+
+  if (!destination || flying || status === 'arrived') return null;
+  const noRoute = status === 'no-route';
+  if (started && !noRoute) return null; // the live HUD takes over
+
+  return (
+    <section className="nav-card" aria-live="polite">
+      <header className="nav-card-head">
+        <h2>{destination.name}</h2>
+        {destination.code && <span className="nav-chip">{destination.code}</span>}
+      </header>
+
+      {status === 'routing' && <p className="nav-card-sub">Planning your route…</p>}
+      {noRoute && <p className="nav-card-warn">{message ?? 'No route found.'}</p>}
+      {route && !noRoute && (
+        <p className="nav-card-sub">
+          <strong>{formatDistance(route.length)}</strong> ·{' '}
+          <strong>{formatDuration(route.duration)}</strong> on foot
+          {approximate && ' · approximate entrance'}
+        </p>
+      )}
+
+      <label className="nav-toggle">
+        <input
+          type="checkbox"
+          checked={stepFree}
+          onChange={(e) => store.setStepFree(e.target.checked)}
+        />
+        <span>Step-free route</span>
+      </label>
+
+      <div className="nav-actions">
+        {route && !noRoute && (
+          <button className="nav-btn primary" onClick={() => store.start()}>
+            Go
+          </button>
+        )}
+        {route && !noRoute && (
+          <button className="nav-btn" onClick={() => store.startFlight()}>
+            Fly me there
+          </button>
+        )}
+        <button className="nav-btn" onClick={() => store.teleportToDestination()}>
+          Teleport
+        </button>
+        <button className="nav-btn ghost" onClick={() => store.cancel()}>
+          Cancel
+        </button>
+      </div>
+    </section>
+  );
+}

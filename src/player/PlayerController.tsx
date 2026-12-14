@@ -16,6 +16,7 @@ import {
 } from './movement';
 import { usePlayerStore } from './playerStore';
 import { useViewStore } from '../world/viewStore';
+import { flight, teleport } from '../route/runtime';
 
 /** How long (ms) a jump press stays queued waiting for the player to be on the ground. */
 const JUMP_BUFFER_MS = 120;
@@ -47,6 +48,19 @@ export function PlayerController({ world, spawn = { x: 0, z: 0 } }: Props) {
     const dt = Math.min(delta, 1 / 20); // avoid huge steps after a tab switch
     if (dt <= 0) return;
     const s = sim.current;
+    const tp = teleport.request;
+    if (tp) {
+      // "Teleport" from the route UI: jump to the requested spot.
+      teleport.request = null;
+      s.x = tp.x;
+      s.z = tp.z;
+      s.y = world.groundHeight(tp.x, tp.z);
+      s.vx = s.vz = s.vy = 0;
+      s.grounded = true;
+      s.heading = tp.heading;
+      teleport.cameraSnap = true;
+    }
+    if (flight.active) return; // standing still while the fly-over camera is away
     const { speedMultiplier } = usePlayerStore.getState();
 
     // Horizontal velocity: accelerate smoothly towards the camera-relative input direction.

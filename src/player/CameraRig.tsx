@@ -18,6 +18,7 @@ import { LOOK_SENSITIVITY, consumeLook, input } from './input';
 import { dampFactor } from './movement';
 import { usePlayerStore } from './playerStore';
 import { useViewStore } from '../world/viewStore';
+import { flight, teleport } from '../route/runtime';
 
 interface Props {
   world: WorldQuery;
@@ -79,6 +80,15 @@ export function CameraRig({ world }: Props) {
       consumeLook(); // the overview camera has its own controls; drop drag/zoom meant for this rig
       effective.current.initialised = false; // snap back behind the player when returning
       return;
+    }
+    if (flight.active) {
+      consumeLook();
+      effective.current.initialised = false;
+      return; // the fly-over camera owns the camera
+    }
+    if (teleport.cameraSnap) {
+      teleport.cameraSnap = false;
+      effective.current.initialised = false; // jump to the new spot instead of gliding there
     }
     const dt = Math.min(delta, 0.1);
     const { position } = usePlayerStore.getState();
