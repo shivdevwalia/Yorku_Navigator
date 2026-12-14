@@ -5,7 +5,9 @@ import type { SolidBuilding } from './RealWorld';
 import { findSpawn } from './spawn';
 import { loadWorldData } from './worldData';
 import type { WorldData } from './worldData';
-import type { Vec2 } from './WorldQuery';
+import { cameraState } from '../player/cameraState';
+import { usePlayerStore } from '../player/playerStore';
+import type { Spawn } from './spawn';
 
 export type LoadStatus = 'idle' | 'loading' | 'ready' | 'error';
 
@@ -17,7 +19,7 @@ interface WorldState {
   error: string | null;
   data: WorldData | null;
   world: RealWorld | null;
-  spawn: Vec2;
+  spawn: Spawn;
   /** Set once the first frame of the real world has been drawn (hides the loading screen). */
   rendered: boolean;
   /** OSM id of the building to glow (e.g. the route destination), or null. */
@@ -33,7 +35,7 @@ export const useWorldStore = create<WorldState>((set, get) => ({
   error: null,
   data: null,
   world: null,
-  spawn: { x: 0, z: 0 },
+  spawn: { x: 0, z: 0, heading: Math.PI },
   rendered: false,
   highlightedId: null,
   async load() {
@@ -46,6 +48,9 @@ export const useWorldStore = create<WorldState>((set, get) => ({
       );
       const world = new RealWorld(data.terrain, solids);
       const spawn = findSpawn(data.buildings, data.navNodes, world);
+      // Start facing the building, with the camera behind the player (on the open side).
+      usePlayerStore.setState({ heading: spawn.heading });
+      cameraState.yaw = spawn.heading + Math.PI;
       set({ status: 'ready', progress: 1, data, world, spawn });
     } catch (e) {
       set({ status: 'error', error: e instanceof Error ? e.message : String(e) });

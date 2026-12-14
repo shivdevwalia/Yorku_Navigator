@@ -10,7 +10,7 @@ type Part = {
 
 function bake(parts: Part[]): THREE.BufferGeometry {
   const baked = parts.map((p) => {
-    let g = p.geo.index ? p.geo.toNonIndexed() : p.geo.clone();
+    const g = p.geo.index ? p.geo.toNonIndexed() : p.geo.clone();
     g.deleteAttribute('uv');
     if (p.scale) g.scale(...p.scale);
     if (p.pos) g.translate(...p.pos);
@@ -24,7 +24,6 @@ function bake(parts: Part[]): THREE.BufferGeometry {
       col[i * 3 + 2] = c.b;
     }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    g = g.toNonIndexed();
     return g;
   });
   const merged = mergeGeometries(baked, false)!;
@@ -40,9 +39,9 @@ const TRUNK = '#7a5a3c';
  * 0 round deciduous (two canopy blobs), 1 conifer (stacked cones), 2 tall oval.
  */
 export function buildTreeGeometries(): THREE.BufferGeometry[] {
-  const trunk = (h: number, r = 0.22) => new THREE.CylinderGeometry(r * 0.7, r, h, 5);
+  const trunk = (h: number, r = 0.22) => new THREE.CylinderGeometry(r * 0.7, r, h, 5, 1, true);
   const blob = (r: number) => new THREE.IcosahedronGeometry(r, 0);
-  const cone = (r: number, h: number) => new THREE.ConeGeometry(r, h, 6);
+  const cone = (r: number, h: number) => new THREE.ConeGeometry(r, h, 6, 1, true);
   const round = bake([
     { geo: trunk(2.6), color: TRUNK, pos: [0, 1.3, 0] },
     { geo: blob(2.5), color: '#4f9a45', pos: [0, 4.4, 0], scale: [1, 0.9, 1] },

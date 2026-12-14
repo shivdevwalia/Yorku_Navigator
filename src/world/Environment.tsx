@@ -198,8 +198,8 @@ export function Environment() {
         shadow-camera-bottom={-SHADOW_EXTENT}
         shadow-camera-near={1}
         shadow-camera-far={LIGHT_DISTANCE + 160}
-        shadow-bias={-0.0004}
-        shadow-normalBias={0.06}
+        shadow-bias={-0.0005}
+        shadow-normalBias={0.14}
       />
     </>
   );

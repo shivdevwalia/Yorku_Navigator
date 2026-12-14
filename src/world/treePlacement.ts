@@ -171,7 +171,7 @@ export function placeTrees(input: PlaceTreesInput): TreeInstance[] {
       }
     }
   }
-  const cap = input.maxScattered ?? 1800;
+  const cap = input.maxScattered ?? 1100;
   if (scattered.length > cap) {
     // Thin evenly rather than truncating, so no wood loses all its trees.
     const keep = cap / scattered.length;

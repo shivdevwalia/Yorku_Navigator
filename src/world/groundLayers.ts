@@ -63,6 +63,9 @@ export const LANDUSE_STYLE: Record<string, LandStyle> = {
 };
 const DEFAULT_LAND: LandStyle = { color: '#86c46a', lift: 0.03 };
 
+/** Broad natural areas sit on gently rolling ground, so they can use bigger triangles. */
+const LARGE_AREA_KINDS = new Set(['grass', 'scrub', 'wood']);
+
 type Tri = [number, number, number, number, number, number];
 
 /** Split triangles (longest edge first) until every edge is at most `maxEdge`. */
@@ -130,7 +133,7 @@ function faceUp(t: Tri): Tri {
 export function buildLanduseGeometry(
   polygons: readonly LandusePolygon[],
   mesh: Terrain,
-  maxEdge = 8,
+  maxEdge = 10,
 ): THREE.BufferGeometry {
   const b = new TriBuilder();
   const n = new THREE.Vector3();
@@ -144,7 +147,7 @@ export function buildLanduseGeometry(
     color.multiplyScalar(0.94 + jitter * 0.1);
     const tris: Tri[] = [];
     for (const t of triangulatePolygon(poly.outline, poly.holes)) {
-      subdivideTriangle(t, maxEdge, tris);
+      subdivideTriangle(t, LARGE_AREA_KINDS.has(poly.kind) ? maxEdge * 2.4 : maxEdge, tris);
     }
     for (const t of tris) {
       const [ax, az, bx, bz, cx, cz] = faceUp(t);

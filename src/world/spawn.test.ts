@@ -39,10 +39,13 @@ describe('findSpawn', () => {
       { x: 10, z: 14 },
       { x: 40, z: 40 },
     ];
-    expect(findSpawn([vh], nodes, world)).toEqual({ x: 10, z: 14 });
+    const s = findSpawn([vh], nodes, world);
+    expect(s).toMatchObject({ x: 10, z: 14 });
+    // Faces the entrance at (10, 10): north (−z), i.e. heading π.
+    expect(Math.abs(Math.abs(s.heading) - Math.PI)).toBeLessThan(1e-9);
   });
 
   it('falls back when the building code is unknown', () => {
-    expect(findSpawn([vh], [], world, 'ZZ')).toEqual({ x: 0, z: 0 });
+    expect(findSpawn([vh], [], world, 'ZZ')).toMatchObject({ x: 0, z: 0 });
   });
 });

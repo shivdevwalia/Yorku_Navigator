@@ -10,7 +10,7 @@ import type { RealWorld } from './RealWorld';
 import { Trees, WorldMeshes } from './WorldMeshes';
 import type { WorldData } from './worldData';
 import { useWorldStore } from './worldStore';
-import type { Vec2 } from './WorldQuery';
+import type { Spawn } from './spawn';
 
 /** Tells the loading screen that the real world has been drawn. */
 function ReadySignal() {
@@ -24,7 +24,7 @@ function ReadySignal() {
 interface Props {
   data: WorldData;
   world: RealWorld;
-  spawn: Vec2;
+  spawn: Spawn;
 }
 
 /** The whole 3D scene. Lazy-loaded so the loading screen appears before three.js is parsed. */
