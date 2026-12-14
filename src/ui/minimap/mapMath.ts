@@ -141,7 +141,7 @@ export function clipPolylineToCircle(
     const C = fx * fx + fz * fz - r2;
     let t0 = 0;
     let t1 = 1;
-    let visible = true;
+    let visible: boolean;
     if (A < 1e-12) {
       visible = C <= 0;
     } else {

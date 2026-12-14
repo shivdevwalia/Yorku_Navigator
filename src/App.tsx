@@ -6,6 +6,7 @@ import { useKeyboard } from './player/useKeyboard';
 import { DebugOverlay } from './world/DebugOverlay';
 import { LabelLayer } from './world/LabelLayer';
 import { LoadingScreen } from './world/LoadingScreen';
+import { Minimap } from './ui/minimap';
 import { useViewStore } from './world/viewStore';
 import { useWorldKeys } from './world/useWorldKeys';
 import { useWorldStore } from './world/worldStore';
@@ -51,6 +52,7 @@ export function App() {
         © OpenStreetMap contributors · Contains information licensed under the Open Government
         Licence – Toronto
       </div>
+      <Minimap />
       <DebugOverlay />
       <LoadingScreen />
     </>
