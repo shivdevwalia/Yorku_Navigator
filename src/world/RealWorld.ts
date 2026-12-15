@@ -12,6 +12,8 @@ export interface SolidBuilding {
   holes?: readonly (readonly Vec2[])[];
   /** Roof height in metres (same frame as terrain heights). */
   top: number;
+  /** False for thin props (lamp posts): they stop the player but never pull the camera in. Default true. */
+  blocksCamera?: boolean;
   /**
    * Underside in metres (same frame) for an overhang that hangs above the ground. Overhangs
    * higher than the player's head do not block walking; the camera still hits them.
@@ -30,6 +32,7 @@ export class RealWorld implements WorldQuery {
   /** Grid ids of obstacles that block walking (everything except high overhangs). */
   private readonly walkBlockers: boolean[] = [];
   private readonly ids: string[] = [];
+  private readonly blocksCamera: boolean[] = [];
   private readonly grid: SpatialGrid;
   private readonly scratch: number[] = [];
 
@@ -50,6 +53,7 @@ export class RealWorld implements WorldQuery {
           b.bottom - terrain.heightAt(b.outline[0]!.x, b.outline[0]!.z) <= MIN_SOLID_HEIGHT,
       );
       this.ids.push(b.id);
+      this.blocksCamera.push(b.blocksCamera !== false);
     }
     this.grid = new SpatialGrid(this.obstacles.length, cellSize);
     this.obstacles.forEach((o, i) => this.grid.insert(i, o.minX, o.minZ, o.maxX, o.maxZ));
@@ -106,6 +110,7 @@ export class RealWorld implements WorldQuery {
     const a = { x: from.x, z: from.z };
     const b = { x: to.x, z: to.z };
     for (const i of ids) {
+      if (!this.blocksCamera[i]) continue;
       const ob = this.obstacles[i]!;
       const top = this.tops[i]!;
       const bottom = this.bottoms[i]!;

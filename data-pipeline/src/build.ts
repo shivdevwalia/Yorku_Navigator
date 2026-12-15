@@ -7,6 +7,7 @@ import { LAT0, LON0, OUT_DIR, PUBLIC_DATA_DIR } from './lib/config.js';
 import { loadOsm } from './lib/osm.js';
 import { loadMassing } from './massing.js';
 import { buildNavGraph } from './navgraph.js';
+import { buildProps } from './props.js';
 import { buildTerrain, writeTerrain } from './terrain.js';
 
 const log = (m: string): void => console.log(`[build] ${m}`);
@@ -48,6 +49,7 @@ function main(): void {
   writeJson('landuse.json', { version: 1, frame: FRAME, polygons: landuse });
   writeJson('trees.json', { version: 1, frame: FRAME, ...trees });
   writeJson('pois.json', { version: 1, frame: FRAME, pois });
+  writeJson('props.json', { version: 1, frame: FRAME, ...buildProps(osm) });
   fs.writeFileSync(path.join(OUT_DIR, 'navgraph-stats.json'), JSON.stringify(graph.stats, null, 2));
   log('done');
 }
