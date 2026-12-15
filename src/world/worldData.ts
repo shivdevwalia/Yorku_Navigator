@@ -51,6 +51,12 @@ export interface WorldBuilding {
   entrances: Entrance[];
   /** Optional sub-volumes (see `BuildingPart`); empty when the building is a single prism. */
   parts: BuildingPart[];
+  /** Optional OSM roof tags (see DATA_FORMAT.md): raw `roof:shape`, metres, `#rrggbb`. */
+  roofShape?: string | null;
+  roofHeight?: number;
+  roofLevels?: number;
+  roofColour?: string;
+  buildingColour?: string;
 }
 
 export interface LandusePolygon {
@@ -208,12 +214,25 @@ export function parseWorldBuildings(
       : [];
   const holesById = new Map<string, Vec2[][]>();
   const partsById = new Map<string, BuildingPart[]>();
+  const roofById = new Map<string, Pick<WorldBuilding, 'roofShape' | 'roofHeight' | 'roofLevels' | 'roofColour' | 'buildingColour'>>();
   for (const b of list) {
     if (!isRec(b)) continue;
     const id =
       typeof b.id === 'string' ? b.id : typeof b.id === 'number' ? String(b.id) : undefined;
     if (id !== undefined && b.holes) holesById.set(id, readHoles(b.holes));
     if (id !== undefined && b.parts) partsById.set(id, readParts(b.parts));
+    if (id !== undefined) {
+      const hex = (v: unknown) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : undefined);
+      const roof = {
+        roofShape: typeof b.roofShape === 'string' ? b.roofShape : null,
+        roofHeight: num(b.roofHeight),
+        roofLevels: num(b.roofLevels),
+        roofColour: hex(b.roofColour),
+        buildingColour: hex(b.buildingColour),
+      };
+      if (roof.roofShape || roof.roofHeight || roof.roofLevels || roof.roofColour || roof.buildingColour)
+        roofById.set(id, roof);
+    }
   }
   const buildings: WorldBuilding[] = [];
   for (const b of parsed.data) {
@@ -242,6 +261,7 @@ export function parseWorldBuildings(
       area: Math.abs(ringArea(outline)),
       entrances: b.entrances,
       parts: partsById.get(b.id) ?? [],
+      ...roofById.get(b.id),
     });
   }
   return { buildings, warnings: parsed.warnings };

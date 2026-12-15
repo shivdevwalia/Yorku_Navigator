@@ -5,10 +5,19 @@
  *   - `color`  base wall colour (hash of the building id + palette: concrete, brick or glass)
  *   - `aInfo`  (building index, ground base height, style code, part)
  *              style code = facade style (0 concrete / 1 brick / 2 glass) + 4 × building class
- *              part = 0 wall, 1 roof, 2 parapet cap, 3 inside of the parapet
+ *              part = 0 wall, 1 roof, 2 parapet cap, 3 inside of the parapet, 4 gable wall (no windows),
+ *              5 roof in its own vertex colour (tiles, OSM roof colour), 6 rooftop box
  */
 import * as THREE from 'three';
 import { hashString } from './hash';
+import {
+  emitDome,
+  emitSlopedRoof,
+  orientedBox,
+  resolveRoof,
+  rooftopBoxes,
+  type RoofSink,
+} from './roofShapes';
 import { STYLE } from './style/style';
 import type { BuildingStyle } from './style/style';
 import type { WorldBuilding } from './worldData';
@@ -29,6 +38,9 @@ export const PART_WALL = 0;
 export const PART_ROOF = 1;
 export const PART_LIP = 2; // the flat top of the parapet
 export const PART_PARAPET_INNER = 3; // inside face of the parapet
+export const PART_GABLE = 4; // wall triangle under a pitched roof: plain wall colour, no windows
+export const PART_ROOF_TILE = 5; // roof drawn in its vertex colour (pitched roofs, OSM roof:colour)
+export const PART_ROOFBOX = 6; // rooftop mechanical box / penthouse
 
 /** Roofs sit this far below the wall tops so the walls form a small parapet. */
 export const PARAPET = 0.4;
@@ -74,7 +86,10 @@ function colors(list: readonly string[]): THREE.Color[] {
  * `style` is the facade style (concrete / brick / glass); `cls` the building class.
  */
 export function buildingLook(
-  b: Pick<WorldBuilding, 'id' | 'buildingType' | 'height'> & { area?: number },
+  b: Pick<WorldBuilding, 'id' | 'buildingType' | 'height'> & {
+    area?: number;
+    buildingColour?: string;
+  },
   palette: LookPalette = STYLE.building,
 ): { style: number; cls: number; color: THREE.Color } {
   const h = hashString(b.id);
@@ -98,6 +113,8 @@ export function buildingLook(
   const color = swatches[Math.floor(r2 * swatches.length) % swatches.length]!.clone();
   // Subtle brightness / hue wobble per building.
   color.offsetHSL((r - 0.5) * 0.015, 0, (r2 - 0.5) * 0.06);
+  // A surveyed wall colour (OSM building:colour) pulls the palette colour towards it.
+  if (b.buildingColour) color.lerp(new THREE.Color(b.buildingColour), 0.55);
   return { style, cls: buildingClass(b), color };
 }
 
@@ -149,10 +166,25 @@ export function buildBuildingsGeometry(
   buildings.forEach((b, bi) => {
     const { style, cls, color } = buildingLook(b, opts.palette);
     const styleCode = style + 4 * cls;
+    const roofSpec = resolveRoof({
+      id: b.id,
+      buildingType: b.buildingType,
+      height: b.height,
+      area: b.area,
+      outline: b.outline,
+      holes: b.holes,
+      partCount: b.parts.length,
+      roofShape: b.roofShape,
+      roofHeight: b.roofHeight,
+      roofLevels: b.roofLevels,
+      roofColour: b.roofColour,
+    });
+    const pitched = roofSpec.kind !== 'flat';
+    const roofColour = roofSpec.colour ? new THREE.Color(roofSpec.colour) : color;
     for (const part of buildingVolumes(b)) {
       const bottom = part.minHeight > 0 ? b.base + part.minHeight : b.base - SKIRT;
-      const wallTop = b.base + part.height;
-      const roofY = part.height > 4 ? wallTop - PARAPET : wallTop;
+      const wallTop = b.base + part.height - (pitched ? roofSpec.height : 0);
+      const roofY = part.height > 4 && !pitched ? wallTop - PARAPET : wallTop;
 
       const push = (
         x: number,
@@ -162,10 +194,11 @@ export function buildBuildingsGeometry(
         ny: number,
         nz: number,
         kind = PART_WALL,
+        c: THREE.Color = color,
       ) => {
         pos.push(x, y, z);
         nor.push(nx, ny, nz);
-        col.push(color.r, color.g, color.b);
+        col.push(c.r, c.g, c.b);
         info.push(bi, b.base, styleCode, kind);
         return pos.length / 3 - 1;
       };
@@ -207,6 +240,56 @@ export function buildBuildingsGeometry(
       addWalls(part.outline, 1);
       for (const hole of part.holes) addWalls(hole, -1); // hole walls face into the courtyard
 
+      if (pitched) {
+        // Pitched / domed roof: faces from the roof builder, gable walls under it.
+        const sink: RoofSink = {
+          roof(a, b2, c) {
+            const ux = b2[0] - a[0];
+            const uy = b2[1] - a[1];
+            const uz = b2[2] - a[2];
+            const vx = c[0] - a[0];
+            const vy = c[1] - a[1];
+            const vz = c[2] - a[2];
+            let nx = uy * vz - uz * vy;
+            let ny = uz * vx - ux * vz;
+            let nz = ux * vy - uy * vx;
+            const l = Math.hypot(nx, ny, nz);
+            if (l < 1e-9) return;
+            const f = ny < 0 ? -1 / l : 1 / l;
+            nx *= f;
+            ny *= f;
+            nz *= f;
+            const i0 = push(a[0], a[1], a[2], nx, ny, nz, PART_ROOF_TILE, roofColour);
+            const i1 = push(b2[0], b2[1], b2[2], nx, ny, nz, PART_ROOF_TILE, roofColour);
+            const i2 = push(c[0], c[1], c[2], nx, ny, nz, PART_ROOF_TILE, roofColour);
+            tri(i0, i1, i2, nx, ny, nz);
+          },
+          gable(a, b2, c, d, nx, nz) {
+            const i0 = push(a[0], a[1], a[2], nx, 0, nz, PART_GABLE);
+            const i1 = push(b2[0], b2[1], b2[2], nx, 0, nz, PART_GABLE);
+            const i2 = push(c[0], c[1], c[2], nx, 0, nz, PART_GABLE);
+            const i3 = push(d[0], d[1], d[2], nx, 0, nz, PART_GABLE);
+            tri(i0, i1, i2, nx, 0, nz);
+            tri(i0, i2, i3, nx, 0, nz);
+          },
+        };
+        const obox = orientedBox(part.outline);
+        const kind = roofSpec.kind;
+        if (kind === 'dome') {
+          emitDome(part.outline, obox, roofSpec.height, wallTop, sink);
+        } else if (kind !== 'flat') {
+          const contour = part.outline.map((p) => new THREE.Vector2(p.x, p.z));
+          let faces: number[][] = [];
+          try {
+            faces = THREE.ShapeUtils.triangulateShape(contour, []);
+          } catch {
+            faces = [];
+          }
+          emitSlopedRoof(kind, part.outline, faces, obox, roofSpec.height, wallTop, sink);
+        }
+        continue;
+      }
+
       // Roof: with a parapet lip (inset roof, flat cap, inner face) on all but small buildings.
       const lip = roofY < wallTop && Math.abs(ringArea(part.outline)) >= LIP_MIN_AREA;
       const roofOutline = lip ? insetRing(part.outline, LIP_WIDTH, 1) : part.outline;
@@ -230,7 +313,9 @@ export function buildBuildingsGeometry(
         ({ all, faces } = roofPoly(part.outline, part.holes));
       }
       const first = pos.length / 3;
-      for (const v of all) push(v.x, roofY, v.y, 0, 1, 0, PART_ROOF);
+      // An explicit OSM roof:colour paints the flat roof in that colour.
+      const flatKind = b.roofColour ? PART_ROOF_TILE : PART_ROOF;
+      for (const v of all) push(v.x, roofY, v.y, 0, 1, 0, flatKind, roofColour);
       for (const f of faces) tri(first + f[0]!, first + f[1]!, first + f[2]!, 0, 1, 0);
 
       if (lipOk) {
@@ -268,6 +353,41 @@ export function buildBuildingsGeometry(
         addLip(part.outline, roofOutline, 1);
         part.holes.forEach((h, hi) => addLip(h, roofHoles[hi]!, -1));
       }
+
+      // Mechanical boxes and penthouses on large flat roofs (deterministic per building).
+      if (b.parts.length === 0 && part.height > 6) {
+        for (const rb of rooftopBoxes(b.id, part.outline, part.holes, b.area)) {
+          const c = Math.cos(rb.angle);
+          const sn = Math.sin(rb.angle);
+          const tint = boxColour(b.id, rb.x);
+          const corner = (sx: number, sz: number): [number, number] => [
+            rb.x + sx * rb.hx * c - sz * rb.hz * sn,
+            rb.z + sx * rb.hx * sn + sz * rb.hz * c,
+          ];
+          const cs = [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)];
+          const y1 = roofY + rb.h;
+          // Four sides.
+          for (let k = 0; k < 4; k++) {
+            const p0 = cs[k]!;
+            const p1 = cs[(k + 1) % 4]!;
+            const dx = p1[0] - p0[0];
+            const dz = p1[1] - p0[1];
+            const l = Math.hypot(dx, dz) || 1;
+            const nx = dz / l;
+            const nz = -dx / l;
+            const i0 = push(p0[0], roofY - 0.05, p0[1], nx, 0, nz, PART_ROOFBOX, tint);
+            const i1 = push(p1[0], roofY - 0.05, p1[1], nx, 0, nz, PART_ROOFBOX, tint);
+            const i2 = push(p1[0], y1, p1[1], nx, 0, nz, PART_ROOFBOX, tint);
+            const i3 = push(p0[0], y1, p0[1], nx, 0, nz, PART_ROOFBOX, tint);
+            tri(i0, i1, i2, nx, 0, nz);
+            tri(i0, i2, i3, nx, 0, nz);
+          }
+          // Lid.
+          const t = cs.map((q) => push(q[0], y1, q[1], 0, 1, 0, PART_ROOFBOX, tint));
+          tri(t[0]!, t[1]!, t[2]!, 0, 1, 0);
+          tri(t[0]!, t[2]!, t[3]!, 0, 1, 0);
+        }
+      }
     }
   });
 
@@ -282,6 +402,11 @@ export function buildBuildingsGeometry(
   geo.computeBoundingSphere();
   geo.computeBoundingBox();
   return geo;
+}
+
+const BOX_COLOURS = ['#b9c2d8', '#cfd4e2', '#a4b0cc', '#e2b46a', '#c7ccd9'].map((h) => new THREE.Color(h));
+function boxColour(id: string, salt: number): THREE.Color {
+  return BOX_COLOURS[(hashString(id) + Math.floor(Math.abs(salt) * 7)) % BOX_COLOURS.length]!;
 }
 
 /** Normals averaged over vertices that share a position (to 1 cm): corners push out evenly. */
