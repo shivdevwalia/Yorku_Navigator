@@ -1,73 +1,44 @@
 /**
- * Material factory: the one place where the preset's `material` model (standard / flat / toon)
- * switches code paths. Everything else (shader patches, colours) is shared.
+ * Material factory for the toon look: every lit surface is a `MeshToonMaterial` with vertex colours
+ * and a stepped light gradient. Shader patches (buildings, ground) build on these.
  */
 import * as THREE from 'three';
-import type { StylePreset } from './stylePreset';
+import { STYLE } from './style';
 
-const gradientCache = new Map<string, THREE.DataTexture>();
+let gradient: THREE.DataTexture | null = null;
 
 /** A 1-D nearest-filtered gradient map for `MeshToonMaterial`: one pixel per light band. */
-export function toonGradient(bands: readonly number[]): THREE.DataTexture {
-  const key = bands.join(',');
-  let tex = gradientCache.get(key);
-  if (!tex) {
-    const data = new Uint8Array(bands.map((b) => Math.round(Math.min(1, Math.max(0, b)) * 255)));
-    tex = new THREE.DataTexture(data, data.length, 1, THREE.RedFormat);
-    tex.minFilter = THREE.NearestFilter;
-    tex.magFilter = THREE.NearestFilter;
-    tex.generateMipmaps = false;
-    tex.needsUpdate = true;
-    gradientCache.set(key, tex);
+function toonGradient(): THREE.DataTexture {
+  if (!gradient) {
+    const data = new Uint8Array(
+      STYLE.toonBands.map((b) => Math.round(Math.min(1, Math.max(0, b)) * 255)),
+    );
+    gradient = new THREE.DataTexture(data, data.length, 1, THREE.RedFormat);
+    gradient.minFilter = THREE.NearestFilter;
+    gradient.magFilter = THREE.NearestFilter;
+    gradient.generateMipmaps = false;
+    gradient.needsUpdate = true;
   }
-  return tex;
+  return gradient;
 }
 
 export interface SurfaceOptions {
-  roughness?: number;
   polygonOffset?: number;
 }
 
-/** A vertex-coloured lit material in the preset's material model. */
-export function createSurfaceMaterial(
-  preset: StylePreset,
-  opts: SurfaceOptions = {},
-): THREE.MeshStandardMaterial | THREE.MeshToonMaterial {
+/** A vertex-coloured toon-lit material. */
+export function createSurfaceMaterial(opts: SurfaceOptions = {}): THREE.MeshToonMaterial {
   const po = opts.polygonOffset ?? 0;
-  const common = {
+  return new THREE.MeshToonMaterial({
     vertexColors: true,
     polygonOffset: po !== 0,
     polygonOffsetFactor: po,
     polygonOffsetUnits: po,
-  };
-  if (preset.material === 'toon') {
-    const m = new THREE.MeshToonMaterial({
-      ...common,
-      gradientMap: toonGradient(preset.toonBands),
-    });
-    // Flat shading isn't part of MeshToonMaterial's typings, but the renderer honours it.
-    (m as unknown as { flatShading: boolean }).flatShading = false;
-    return m;
-  }
-  return new THREE.MeshStandardMaterial({
-    ...common,
-    roughness: opts.roughness ?? 0.95,
-    metalness: 0,
-    flatShading: preset.material === 'flat',
+    gradientMap: toonGradient(),
   });
 }
 
-/** Material for the instanced trees (vertex colours; flat facets unless the canopy is soft). */
-export function createTreeMaterial(preset: StylePreset): THREE.Material {
-  if (preset.material === 'toon') {
-    return new THREE.MeshToonMaterial({
-      vertexColors: true,
-      gradientMap: toonGradient(preset.toonBands),
-    });
-  }
-  return new THREE.MeshStandardMaterial({
-    vertexColors: true,
-    roughness: 0.9,
-    flatShading: !preset.trees.soft,
-  });
+/** Material for the instanced trees (vertex colours, flat facets). */
+export function createTreeMaterial(): THREE.MeshToonMaterial {
+  return new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonGradient() });
 }

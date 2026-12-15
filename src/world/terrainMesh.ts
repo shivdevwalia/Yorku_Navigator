@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { valueNoise } from './hash';
-import { STYLE_PRESETS } from './style/stylePreset';
-import type { GroundStyle } from './style/stylePreset';
+import { STYLE } from './style/style';
+import type { GroundStyle } from './style/style';
 import { Terrain } from './terrain';
 
 /** Keep every `step`-th sample of the grid (a coarser mesh grid with the same extent). */
@@ -32,7 +32,7 @@ export function terrainNormal(t: Terrain, x: number, z: number, out: THREE.Vecto
  */
 export function buildTerrainGeometry(
   t: Terrain,
-  ground: GroundStyle = STYLE_PRESETS.a.ground,
+  ground: GroundStyle = STYLE.ground,
 ): THREE.BufferGeometry {
   const grassA = new THREE.Color(ground.grassA);
   const grassB = new THREE.Color(ground.grassB);

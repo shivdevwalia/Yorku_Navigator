@@ -9,6 +9,8 @@ import { Environment } from './Environment';
 import { LabelDriver } from './Labels';
 import { OverviewCamera, PLAYER_FAR, PLAYER_NEAR } from './OverviewCamera';
 import type { RealWorld } from './RealWorld';
+import { QualityWatch } from './QualityWatch';
+import { useQualitySettings } from './quality';
 import { Trees, WorldMeshes } from './WorldMeshes';
 import type { WorldData } from './worldData';
 import { useWorldStore } from './worldStore';
@@ -31,10 +33,12 @@ interface Props {
 
 /** The whole 3D scene. Lazy-loaded so the loading screen appears before three.js is parsed. */
 export default function GameCanvas({ data, world, spawn }: Props) {
+  const { maxDpr } = useQualitySettings();
   return (
     <Canvas
+      flat // toon look: no tone mapping
       shadows="percentage"
-      dpr={[1, 1.5]}
+      dpr={[1, maxDpr]}
       gl={{ powerPreference: 'high-performance' }}
       camera={{ position: [spawn.x, 8, spawn.z + 12], fov: 55, near: PLAYER_NEAR, far: PLAYER_FAR }}
     >
@@ -48,6 +52,7 @@ export default function GameCanvas({ data, world, spawn }: Props) {
       <OverviewCamera terrain={data.terrain} />
       <LabelDriver buildings={data.buildings} />
       <DebugDriver />
+      <QualityWatch />
       <ReadySignal />
     </Canvas>
   );

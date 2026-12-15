@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { StylePreset } from './stylePreset';
+import { STYLE } from './style';
 import { createSurfaceMaterial } from './styleMaterials';
 
 export interface GroundMaterialOptions {
@@ -12,19 +12,16 @@ export interface GroundMaterialOptions {
 }
 
 /**
- * Ground material: the preset's lit material plus in-shader detail, with no textures:
+ * Ground material: the toon-lit surface plus in-shader detail, with no textures:
  *   - grass colour noise (three octaves of value noise in world space, only on green surfaces and
  *     faded out with distance so the far field stays calm),
  *   - darker edges on walkways and roads, driven by the ribbon's cross coordinate.
  */
-export function createGroundMaterial(
-  preset: StylePreset,
-  opts: GroundMaterialOptions = {},
-): THREE.Material {
-  const material = createSurfaceMaterial(preset, { polygonOffset: opts.polygonOffset });
+export function createGroundMaterial(opts: GroundMaterialOptions = {}): THREE.Material {
+  const material = createSurfaceMaterial({ polygonOffset: opts.polygonOffset });
   const uniforms = {
-    uGrassNoise: { value: opts.grassNoise ? preset.ground.grassNoise : 0 },
-    uPathEdge: { value: opts.pathEdge ? preset.ground.pathEdge : 0 },
+    uGrassNoise: { value: opts.grassNoise ? STYLE.ground.grassNoise : 0 },
+    uPathEdge: { value: opts.pathEdge ? STYLE.ground.pathEdge : 0 },
   };
   const edge = opts.pathEdge === true;
   material.onBeforeCompile = (shader) => {
@@ -70,6 +67,6 @@ ${edge ? 'diffuseColor.rgb *= 1.0 - uPathEdge * smoothstep(0.6, 1.0, abs(vGEdge)
       );
   };
   material.customProgramCacheKey = () =>
-    `yorku-ground-v1-${preset.material}-${edge ? 'e' : 'n'}-${opts.grassNoise ? 'g' : 'n'}`;
+    `yorku-ground-v2-${edge ? 'e' : 'n'}-${opts.grassNoise ? 'g' : 'n'}`;
   return material;
 }

@@ -4,13 +4,14 @@ import * as THREE from 'three';
 import { skyLighting, solarPosition, sunDirection } from '../core/sun';
 import type { RGB } from '../core/sun';
 import { usePlayerStore } from '../player/playerStore';
-import type { StylePreset } from './style/stylePreset';
-import { lightingState, usePreset } from './style/styleStore';
+import { lightingState } from './lightingState';
+import { useQualitySettings } from './quality';
+import { RENDER_ORDER } from './renderOrder';
+import { STYLE } from './style/style';
 import { useViewStore } from './viewStore';
 
 /** Half-width (m) of the area around the player covered by the shadow map. */
 export const SHADOW_EXTENT = 70;
-const SHADOW_MAP_SIZE = 2048;
 const LIGHT_DISTANCE = 160;
 
 /** `?time=HH:MM` pins the sun to a local clock time today (handy for screenshots and testing). */
@@ -44,10 +45,10 @@ uniform vec3 uSunDir;
 uniform vec3 uSunColor;
 uniform float uDay;
 uniform float uTime;
-uniform float uBands;
-uniform float uClouds;
-uniform float uCloudHard;
-uniform float uSunGlow;
+const float BANDS = ${STYLE.sky.bands.toFixed(1)}; // comic: stepped sky gradient
+const float CLOUDS = ${STYLE.sky.clouds.toFixed(3)};
+const float CLOUD_HARD = ${STYLE.sky.cloudHard.toFixed(3)};
+const float SUN_GLOW = ${STYLE.sky.sunGlow.toFixed(3)};
 varying vec3 vDir;
 float sHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float sNoise(vec2 p) {
@@ -62,24 +63,24 @@ void main() {
   vec3 dir = normalize(vDir);
   float h = clamp(vDir.y, -0.2, 1.0);
   float t = pow(clamp(h, 0.0, 1.0), 0.55);
-  if (uBands > 0.5) t = floor(t * uBands) / uBands; // comic: stepped sky gradient
+  t = floor(t * BANDS) / BANDS;
   vec3 col = mix(uHorizon, uZenith, t);
   // Soft glow around the sun.
   float s = max(dot(dir, uSunDir), 0.0);
-  col += uSunColor * (pow(s, 8.0) * 0.18 * uSunGlow + pow(s, 600.0) * 1.2) * uDay;
+  col += uSunColor * (pow(s, 8.0) * 0.18 * SUN_GLOW + pow(s, 600.0) * 1.2) * uDay;
   // Clouds on a flat layer: soft puffs, or hard-edged comic clouds with a shaded underside.
-  if (uClouds > 0.0 && dir.y > 0.03) {
+  if (dir.y > 0.03) {
     vec2 p = dir.xz / (dir.y + 0.3) * 1.7 + vec2(uTime * 0.006, 0.0);
     float n = cloudField(p);
-    float thr = 0.74 - 0.28 * uClouds;
-    float soft = mix(0.16, 0.025, uCloudHard);
+    float thr = 0.74 - 0.28 * CLOUDS;
+    float soft = mix(0.16, 0.025, CLOUD_HARD);
     float c = smoothstep(thr - soft, thr + soft, n);
     float under = smoothstep(thr - soft, thr + soft, cloudField(p + vec2(0.0, 0.07)));
     vec3 cloudCol = mix(uHorizon * 1.05 + 0.1, vec3(1.0), uDay);
-    cloudCol *= 1.0 - 0.16 * uCloudHard * (c - under * c > 0.0 ? 1.0 : 0.0) - 0.0;
-    cloudCol = mix(cloudCol, cloudCol * vec3(0.86, 0.9, 1.0), clamp(c - under, 0.0, 1.0) * uCloudHard);
+    cloudCol *= 1.0 - 0.16 * CLOUD_HARD * (c - under * c > 0.0 ? 1.0 : 0.0) - 0.0;
+    cloudCol = mix(cloudCol, cloudCol * vec3(0.86, 0.9, 1.0), clamp(c - under, 0.0, 1.0) * CLOUD_HARD);
     float fadeH = smoothstep(0.03, 0.28, dir.y);
-    col = mix(col, cloudCol, c * fadeH * (0.55 + 0.4 * uCloudHard));
+    col = mix(col, cloudCol, c * fadeH * (0.55 + 0.4 * CLOUD_HARD));
   }
   col = mix(col, uHorizon * 0.85, smoothstep(0.0, -0.2, vDir.y));
   gl_FragColor = vec4(col, 1.0);
@@ -104,43 +105,10 @@ class EnvironmentRig {
       uSunColor: { value: new THREE.Color('#fff1d6') },
       uDay: { value: 1 },
       uTime: { value: 0 },
-      uBands: { value: 0 },
-      uClouds: { value: 0 },
-      uCloudHard: { value: 0 },
-      uSunGlow: { value: 1 },
     },
   });
   readonly pinned = pinnedTime();
   private lastSlot = -1;
-  /** Forces a lighting refresh (a new preset, or a time change). */
-  invalidate(): void {
-    this.lastSlot = -1;
-  }
-
-  /** Sky shader look, tone mapping and shadow softness of a style; refreshes the lighting. */
-  applyPreset(
-    preset: StylePreset,
-    renderer: THREE.WebGLRenderer,
-    sun: THREE.DirectionalLight | null,
-  ) {
-    const u = this.skyMaterial.uniforms;
-    u.uBands!.value = preset.sky.bands;
-    u.uClouds!.value = preset.sky.clouds;
-    u.uCloudHard!.value = preset.sky.cloudHard;
-    u.uSunGlow!.value = preset.sky.sunGlow;
-    renderer.toneMapping =
-      preset.toneMapping === 'aces'
-        ? THREE.ACESFilmicToneMapping
-        : preset.toneMapping === 'neutral'
-          ? THREE.NeutralToneMapping
-          : THREE.NoToneMapping;
-    renderer.toneMappingExposure = preset.exposure;
-    if (sun) {
-      sun.shadow.radius = preset.shadowRadius;
-      sun.shadow.normalBias = preset.shadowNormalBias;
-    }
-    this.invalidate();
-  }
   private readonly lightDir = new THREE.Vector3(0.4, 0.8, 0.3);
 
   attach(scene: THREE.Scene): void {
@@ -163,7 +131,6 @@ class EnvironmentRig {
     sky: THREE.Object3D | null,
     sun: THREE.DirectionalLight | null,
     hemi: THREE.HemisphereLight | null,
-    preset: StylePreset,
     elapsed: number,
   ): void {
     const now = this.pinned ?? new Date();
@@ -171,7 +138,7 @@ class EnvironmentRig {
     if (slot !== this.lastSlot && sun && hemi) {
       this.lastSlot = slot;
       const pos = solarPosition(now);
-      const lighting = skyLighting(pos.altitude, preset.lighting);
+      const lighting = skyLighting(pos.altitude, STYLE.lighting);
       lightingState.windowGlow = lighting.windowGlow;
       const dir = sunDirection(pos);
       // Light direction: the sun by day; by night a moon opposite it. Never below the minimum elevation.
@@ -231,14 +198,19 @@ export function Environment() {
   const sun = useRef<THREE.DirectionalLight>(null);
   const hemi = useRef<THREE.HemisphereLight>(null);
   const sky = useRef<THREE.Mesh>(null);
-  const gl = useThree((s) => s.gl);
-  const preset = usePreset();
   const [rig] = useState(() => new EnvironmentRig());
+  const { shadowMapSize } = useQualitySettings();
 
-  // A new style: sky shader look, tone mapping, shadow softness, and a fresh lighting pass.
+  // Three allocates the shadow map once: when the quality changes its size, drop the old one so it
+  // is recreated at the new size (the `shadow-mapSize` prop below sets the size itself).
+  const shadowSize = useRef(shadowMapSize);
   useEffect(() => {
-    rig.applyPreset(preset, gl, sun.current);
-  }, [preset, rig, gl]);
+    if (shadowSize.current === shadowMapSize) return;
+    shadowSize.current = shadowMapSize;
+    const shadow = sun.current?.shadow;
+    shadow?.map?.dispose();
+    if (shadow) shadow.map = null;
+  }, [shadowMapSize]);
 
   useEffect(() => {
     rig.attach(scene);
@@ -249,22 +221,14 @@ export function Environment() {
   }, [scene, rig]);
 
   useFrame((state, delta) => {
-    rig.update(
-      delta,
-      camera,
-      sky.current,
-      sun.current,
-      hemi.current,
-      preset,
-      state.clock.elapsedTime,
-    );
+    rig.update(delta, camera, sky.current, sun.current, hemi.current, state.clock.elapsedTime);
   });
 
   return (
     <>
       <mesh
         ref={sky}
-        renderOrder={-10}
+        renderOrder={RENDER_ORDER.sky}
         frustumCulled={false}
         scale={3000}
         material={rig.skyMaterial}
@@ -277,7 +241,7 @@ export function Environment() {
         target={rig.target}
         castShadow
         intensity={2.2}
-        shadow-mapSize={[SHADOW_MAP_SIZE, SHADOW_MAP_SIZE]}
+        shadow-mapSize={[shadowMapSize, shadowMapSize]}
         shadow-camera-left={-SHADOW_EXTENT}
         shadow-camera-right={SHADOW_EXTENT}
         shadow-camera-top={SHADOW_EXTENT}
@@ -285,7 +249,8 @@ export function Environment() {
         shadow-camera-near={1}
         shadow-camera-far={LIGHT_DISTANCE + 160}
         shadow-bias={-0.0005}
-        shadow-normalBias={0.14}
+        shadow-radius={STYLE.shadowRadius}
+        shadow-normalBias={STYLE.shadowNormalBias}
       />
     </>
   );

@@ -9,8 +9,8 @@
  */
 import * as THREE from 'three';
 import { hashString } from './hash';
-import { STYLE_PRESETS } from './style/stylePreset';
-import type { BuildingStyle } from './style/stylePreset';
+import { STYLE } from './style/style';
+import type { BuildingStyle } from './style/style';
 import type { WorldBuilding } from './worldData';
 import { buildingVolumes, ringArea } from './worldData';
 import type { Vec2 } from './WorldQuery';
@@ -75,7 +75,7 @@ function colors(list: readonly string[]): THREE.Color[] {
  */
 export function buildingLook(
   b: Pick<WorldBuilding, 'id' | 'buildingType' | 'height'> & { area?: number },
-  palette: LookPalette = STYLE_PRESETS.a.building,
+  palette: LookPalette = STYLE.building,
 ): { style: number; cls: number; color: THREE.Color } {
   const h = hashString(b.id);
   const r = (h % 997) / 997;
@@ -130,8 +130,6 @@ export function insetRing(ring: readonly Vec2[], d: number, outward: 1 | -1): Ve
 
 export interface BuildingGeometryOptions {
   palette?: LookPalette;
-  /** Add `aSmooth` (welded corner normals) for the inverted-hull outline. */
-  smoothNormals?: boolean;
 }
 
 /**
@@ -278,7 +276,8 @@ export function buildBuildingsGeometry(
   geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   geo.setAttribute('aInfo', new THREE.Float32BufferAttribute(info, 4));
-  if (opts.smoothNormals) geo.setAttribute('aSmooth', smoothNormalAttribute(pos, nor));
+  // Welded corner normals: the ink outline hull pushes vertices out along these.
+  geo.setAttribute('aSmooth', smoothNormalAttribute(pos, nor));
   geo.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1));
   geo.computeBoundingSphere();
   geo.computeBoundingBox();
