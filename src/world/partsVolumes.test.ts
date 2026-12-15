@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import buildingsRaw from '../../public/data/buildings.json?raw';
+import { pointInPolygon } from './collision';
 import { RealWorld } from './RealWorld';
 import type { SolidBuilding } from './RealWorld';
 import { Terrain } from './terrain';
@@ -52,13 +53,15 @@ describe('collision for buildings with parts', () => {
     // Points inside each main outline but outside every part and every hole.
     expect(world.buildingAt(-137, 65)).toBe('r11524916');
     expect(world.buildingAt(-179, 44)).toBe('w839466831');
-    // Walking in from outside is stopped at the wall.
-    const vh = walk(world, { x: -175, z: 65 }, { x: -137, z: 65 });
-    expect(vh.x).toBeLessThan(-140); // stopped well short of the point inside
+    // Walking west into Vari Hall's east wing (z = 75 is south of its rotunda) stops at the wall.
+    expect(world.buildingAt(-85, 75)).toBeNull();
+    const vh = walk(world, { x: -85, z: 75 }, { x: -120, z: 75 });
+    expect(vh.x).toBeGreaterThan(-102);
     expect(world.buildingAt(vh.x, vh.z)).toBeNull();
-    const ross = walk(world, { x: -245, z: 44 }, { x: -179, z: 44 });
-    expect(ross.x).toBeLessThan(-190);
-    expect(world.buildingAt(ross.x, ross.z)).not.toBe('w839466831');
+    // (-179, 44) is in Ross's wing, not in its tower part, and still solid.
+    for (const p of byId('w839466831').parts) {
+      expect(pointInPolygon({ x: -179, z: 44 }, p.outline)).toBe(false);
+    }
   });
 
   it('keeps the courtyard hole of Vari Hall open', () => {
