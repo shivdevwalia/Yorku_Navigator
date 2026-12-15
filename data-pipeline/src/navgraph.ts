@@ -1,7 +1,7 @@
 import { BBOX } from './lib/config.js';
 import { closestOnSegment, pointInRing, project, r2, type XZ } from './lib/geo.js';
 import { assembleMultipolygon, isClosed, wayCoords, type OsmData, type OsmWay } from './lib/osm.js';
-import type { Building, Entrance } from './buildings.js';
+import type { AddEdgeOverride, Building, Entrance } from './buildings.js';
 import type { Terrain } from './terrain.js';
 
 export interface GNode {
@@ -125,13 +125,104 @@ class SegIndex {
   }
 }
 
+interface MutNode {
+  x: number;
+  z: number;
+  osm?: number;
+  b?: string;
+}
+interface MutEdge {
+  a: number;
+  b: number;
+  kind: string;
+  stepFree: boolean;
+  layer: number;
+  poly: XZ[];
+}
+
+/**
+ * Adds the `addEdges` overrides to the graph (before the largest-component filter). Each end point of a link is
+ * joined to the network: an existing node within 1 m is reused, otherwise the nearest edge within `snap` metres is
+ * split at that point, otherwise a free node is created (the caller then checks that the link ended up connected).
+ * Returns one graph node per link (to check connectivity).
+ */
+function applyAddEdges(
+  specs: AddEdgeOverride[],
+  nodes: MutNode[],
+  edges: MutEdge[],
+  addEdge: (a: number, b: number, kind: string, stepFree: boolean, poly: XZ[], layer?: number) => void,
+  stats: Record<string, number | string>,
+): { id: string; node: number }[] {
+  const NODE_REUSE = 1;
+  const out: { id: string; node: number }[] = [];
+  const ids = new Set<string>();
+  const log: string[] = [];
+  const resolve = (x: number, z: number, snap: number, what: string): number => {
+    let best = -1,
+      bd = NODE_REUSE;
+    nodes.forEach((n, i) => {
+      const d = Math.hypot(n.x - x, n.z - z);
+      if (d <= bd) {
+        bd = d;
+        best = i;
+      }
+    });
+    if (best >= 0) {
+      log.push(`${what}: node ${best}`);
+      return best;
+    }
+    const q = new SegIndex(edges).nearest(x, z, snap);
+    if (!q) {
+      nodes.push({ x, z });
+      log.push(`${what}: free node`);
+      return nodes.length - 1;
+    }
+    const e = edges[q.edge];
+    let arc = 0;
+    for (let i = 0; i < q.seg; i++) arc += Math.hypot(e.poly[i + 1][0] - e.poly[i][0], e.poly[i + 1][1] - e.poly[i][1]);
+    arc += Math.hypot(q.x - e.poly[q.seg][0], q.z - e.poly[q.seg][1]);
+    if (arc <= NODE_REUSE) return e.a;
+    if (arc >= polyLen(e.poly) - NODE_REUSE) return e.b;
+    const mid = nodes.length;
+    nodes.push({ x: q.x, z: q.z });
+    const second: MutEdge = { ...e, a: mid, poly: [[q.x, q.z], ...e.poly.slice(q.seg + 1)] };
+    e.poly = [...e.poly.slice(0, q.seg + 1), [q.x, q.z]];
+    e.b = mid;
+    edges.push(second);
+    log.push(`${what}: split ${e.kind} edge`);
+    return mid;
+  };
+  for (const s of specs) {
+    if (ids.has(s.id)) throw new Error(`addEdges: duplicate id "${s.id}"`);
+    ids.add(s.id);
+    if (!s.points || s.points.length < 2) throw new Error(`addEdges "${s.id}": needs at least 2 points`);
+    const kind = s.kind ?? 'path';
+    const pts = s.points.map(([lat, lon]) => {
+      const p = project(lat, lon);
+      return [p.x, p.z] as XZ;
+    });
+    const snap = s.snap ?? 3;
+    const a = resolve(pts[0][0], pts[0][1], snap, `${s.id}.from`);
+    const b = resolve(pts[pts.length - 1][0], pts[pts.length - 1][1], snap, `${s.id}.to`);
+    if (a === b) throw new Error(`addEdges "${s.id}": both ends resolve to the same node`);
+    const poly: XZ[] = [[nodes[a].x, nodes[a].z], ...pts.slice(1, -1), [nodes[b].x, nodes[b].z]];
+    const before = edges.length;
+    addEdge(a, b, kind, s.stepFree ?? kind !== 'steps', poly, s.layer ?? 0);
+    if (edges.length === before) throw new Error(`addEdges "${s.id}": duplicates an existing edge`);
+    out.push({ id: s.id, node: a });
+  }
+  stats.addedEdges = specs.length;
+  stats.addedEdgeEnds = log.join('; ');
+  return out;
+}
+
 const polyLen = (p: XZ[]): number => {
   let l = 0;
   for (let i = 0; i < p.length - 1; i++) l += Math.hypot(p[i + 1][0] - p[i][0], p[i + 1][1] - p[i][1]);
   return l;
 };
 
-export function buildNavGraph(osm: OsmData, buildings: Building[], terrain: Terrain): NavGraphResult {
+export function buildNavGraph(osm: OsmData, buildings: Building[], terrain: Terrain, addEdges: AddEdgeOverride[] = []): NavGraphResult {
   const stats: Record<string, number | string> = {};
   const sw = project(BBOX.south, BBOX.west),
     ne = project(BBOX.north, BBOX.east);
@@ -256,6 +347,9 @@ export function buildNavGraph(osm: OsmData, buildings: Building[], terrain: Terr
   stats.pedestrianAreas = areas.length;
   stats.plazaEdges = plazaEdges;
 
+  // 2c. links missing in OSM (overrides.json `addEdges`)
+  const added = applyAddEdges(addEdges, nodes, edges, addEdge, stats);
+
   // 3. keep the largest connected component
   const parent = nodes.map((_, i) => i);
   const find = (i: number): number => {
@@ -295,6 +389,7 @@ export function buildNavGraph(osm: OsmData, buildings: Building[], terrain: Terr
       return `${n} nodes @ (${Math.round(sx / c)},${Math.round(sz / c)})`;
     })
     .join('; ');
+  for (const a of added) if (find(a.node) !== mainRoot) throw new Error(`addEdges "${a.id}" is not connected to the main walkway network`);
   stats.edgesDroppedDisconnected = edges.filter((e) => find(e.a) !== mainRoot).length;
   edges = edges.filter((e) => find(e.a) === mainRoot);
 

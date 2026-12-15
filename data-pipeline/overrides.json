@@ -1,5 +1,5 @@
 {
-  "_readme": "Manual fixes applied by `npm run build`. Each entry matches a building by OSM name (case-insensitive) or id (e.g. \"w29003851\" / \"r11524916\") and may set: name, code, aliases (merged), height (metres, marks heightSource=override), buildingType, exclude (true drops the building), addEntrances [{lat,lon,type}]. Only add codes you are sure about; unknown codes stay null.",
+  "_readme": "Manual fixes applied by `npm run build`. Each entry matches a building by OSM name (case-insensitive) or id (e.g. \"w29003851\" / \"r11524916\") and may set: name, code, aliases (merged), height (metres, marks heightSource=override), buildingType, exclude (true drops the building), addEntrances [{lat,lon,type,note}] (real entrances missing in OSM; note = evidence). Only add codes you are sure about; unknown codes stay null. Top-level addEdges [{id,kind,stepFree,layer,points:[[lat,lon],...],snap,note}] adds walkway links missing in OSM (end points are joined to the existing network; the build fails if a link ends up disconnected). Only add links that exist on the ground and put the evidence in note.",
   "buildings": [
     {
       "match": {
@@ -287,6 +287,101 @@
         "Subway",
         "TTC Subway"
       ]
+    },
+    {
+      "match": {
+        "id": "w1444061802"
+      },
+      "addEntrances": [
+        {
+          "lat": 43.7727833,
+          "lon": -79.510026,
+          "type": "yes",
+          "note": "Campus Walk footway w868710164 (OSM node n9981919377) ends exactly on the building outline at a recess in the wall: the mapped path leads to a door here (it was the synthetic point too)."
+        },
+        {
+          "lat": 43.7727384,
+          "lon": -79.5101066,
+          "type": "yes",
+          "note": "West portal of Campus Walk (OSM node n1989052256, on the outline): the asphalt Campus Walk (w188285126) ends at the wall and continues inside as covered=yes footways (w1086074385 -> w1086074386 -> w1444061886 bridge), i.e. a public through-passage."
+        }
+      ],
+      "note": "Previously synthetic only. Entrance positions come from OSM walkway geometry, not from surveyed entrance=* nodes."
+    },
+    {
+      "match": {
+        "id": "w29004314"
+      },
+      "addEntrances": [
+        {
+          "lat": 43.7772139,
+          "lon": -79.4989035,
+          "type": "yes",
+          "note": "Footway w879907681 (OSM node n8185069870) starts exactly on the building outline and leads away to the service road: a mapped path to a door. Same point as the old synthetic entrance."
+        }
+      ],
+      "note": "Previously synthetic only. Position from OSM walkway geometry, not from a surveyed entrance=* node."
+    }
+  ],
+  "addEdges": [
+    {
+      "id": "csq-ross-plaza",
+      "kind": "plaza",
+      "stepFree": true,
+      "snap": 3,
+      "points": [
+        [
+          43.772017,
+          -79.5041873
+        ],
+        [
+          43.7719862,
+          -79.5041183
+        ],
+        [
+          43.7718764,
+          -79.5040687
+        ],
+        [
+          43.7718783,
+          -79.5040142
+        ]
+      ],
+      "note": "Footway w880813669 from Central Square's east entrance ends at a barrier=gate node (n8192369612) in an open paved plaza, 6 m short of Ross's west wall, and goes nowhere. The plaza continues south along Ross's wall (OSM has no landuse, building or barrier there; a lawn polygon lies west of the strip) to the Ross SE entrance (n8083487865, footway w185940450). The link follows the open strip along the wall and ends on that footway 1.7 m from the door. Inferred from OSM geometry (no surveyed path): this is the desire line between the two buildings. Cuts Central Square -> Ross from 66 m to about 47 m."
+    },
+    {
+      "id": "ross-east-door-vari-spur",
+      "kind": "path",
+      "stepFree": true,
+      "snap": 3,
+      "points": [
+        [
+          43.7722751,
+          -79.5035805
+        ],
+        [
+          43.7722748,
+          -79.503638
+        ]
+      ],
+      "note": "Ross east entrance (n13802083676, wheelchair=yes) is 4.8 m west of footway w96005526 (the spur that starts at Vari Hall's south door and runs south along Ross's east wall for 87 m) with open ground in between (no building, barrier or landuse), but OSM has no path between them, so the spur was only joined to the network at its far south end. Connects the spur to the door; this also makes the Vari south door -> Ross east door walk 27 m instead of 220 m."
+    },
+    {
+      "id": "ross-east-door-spine",
+      "kind": "path",
+      "stepFree": true,
+      "snap": 3,
+      "points": [
+        [
+          43.7722748,
+          -79.503638
+        ],
+        [
+          43.7722643,
+          -79.5036824
+        ]
+      ],
+      "note": "Keeps the Ross east entrance joined to the long interior footway w185940544 (layer 2) as before (the pipeline's automatic connector used to do this; it now snaps to the spur link instead)."
     }
   ]
 }

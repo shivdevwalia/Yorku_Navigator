@@ -31,10 +31,11 @@ function main(): void {
   const massing = loadMassing();
   log(`massing footprints in bbox: ${massing.length}`);
 
-  const buildings = buildBuildings(osm, massing, loadOverrides(), terrain);
+  const overrides = loadOverrides();
+  const buildings = buildBuildings(osm, massing, overrides, terrain);
   log(`buildings: ${buildings.length}`);
 
-  const graph = buildNavGraph(osm, buildings, terrain);
+  const graph = buildNavGraph(osm, buildings, terrain, overrides.addEdges);
   log(`navgraph: ${graph.nodes.length} nodes, ${graph.edges.length} edges; ${JSON.stringify(graph.stats)}`);
 
   const landuse = buildLanduse(osm);

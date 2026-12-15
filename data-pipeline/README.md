@@ -38,5 +38,5 @@ src/features.ts   landuse, trees, POIs
 src/terrain.ts    heightmap
 src/validate.ts   report, src/preview.ts  2D preview
 src/lib/          projection (CLAUDE.md formula), OSM loader, raster/PNG, http
-overrides.json    manual fixes (codes, nicknames)
+overrides.json    manual fixes (codes, nicknames, heights, extra entrances, missing walkway links `addEdges`)
 ```
