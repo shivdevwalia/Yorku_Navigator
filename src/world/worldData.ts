@@ -52,6 +52,8 @@ export interface WorldBuilding {
   /** Optional sub-volumes (see `BuildingPart`); empty when the building is a single prism. */
   parts: BuildingPart[];
   /** Optional OSM roof tags (see DATA_FORMAT.md): raw `roof:shape`, metres, `#rrggbb`. */
+  /** Positions of entrances tagged wheelchair=yes/designated (the `Entrance` loader drops the tag). */
+  accessibleEntrances?: Vec2[];
   roofShape?: string | null;
   roofHeight?: number;
   roofLevels?: number;
@@ -214,6 +216,7 @@ export function parseWorldBuildings(
       : [];
   const holesById = new Map<string, Vec2[][]>();
   const partsById = new Map<string, BuildingPart[]>();
+  const accessibleById = new Map<string, Vec2[]>();
   const roofById = new Map<
     string,
     Pick<WorldBuilding, 'roofShape' | 'roofHeight' | 'roofLevels' | 'roofColour' | 'buildingColour'>
@@ -224,6 +227,21 @@ export function parseWorldBuildings(
       typeof b.id === 'string' ? b.id : typeof b.id === 'number' ? String(b.id) : undefined;
     if (id !== undefined && b.holes) holesById.set(id, readHoles(b.holes));
     if (id !== undefined && b.parts) partsById.set(id, readParts(b.parts));
+    if (id !== undefined && Array.isArray(b.entrances)) {
+      const acc: Vec2[] = [];
+      for (const e of b.entrances) {
+        if (!isRec(e)) continue;
+        const x = num(e.x);
+        const z = num(e.z);
+        if (
+          x !== undefined &&
+          z !== undefined &&
+          (e.wheelchair === 'yes' || e.wheelchair === 'designated')
+        )
+          acc.push({ x, z });
+      }
+      if (acc.length) accessibleById.set(id, acc);
+    }
     if (id !== undefined) {
       const hex = (v: unknown) =>
         typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : undefined;
@@ -271,6 +289,7 @@ export function parseWorldBuildings(
       area: Math.abs(ringArea(outline)),
       entrances: b.entrances,
       parts: partsById.get(b.id) ?? [],
+      ...(accessibleById.has(b.id) ? { accessibleEntrances: accessibleById.get(b.id) } : {}),
       ...roofById.get(b.id),
     });
   }
