@@ -21,6 +21,9 @@ npm run preview    # serve the production build
 
 Other scripts: `npm run typecheck`, `npm run lint`, `npm test`, `npm run format`.
 
+URL options: `?quality=low|high` (default: Low on machines with ≤ 4 cores or if the first seconds run
+under 40 fps), `?time=HH:MM` (pin the sun), `?debug` or F3 (FPS / draw-call overlay).
+
 ## Coordinate frame
 
 All code and data use one local frame centred on the campus (lat 43.7735, lon −79.5019), in metres:
