@@ -10,6 +10,8 @@ export interface SolidBuilding {
   outline: readonly Vec2[];
   /** Roof height in metres (same frame as terrain heights). */
   top: number;
+  /** False for thin props (lamp posts): they stop the player but never pull the camera in. Default true. */
+  blocksCamera?: boolean;
 }
 
 /** Buildings lower than this (bus shelters, sheds, canopies) do not block the player or camera. */
@@ -20,6 +22,7 @@ export class RealWorld implements WorldQuery {
   private readonly obstacles: Obstacle[] = [];
   private readonly tops: number[] = [];
   private readonly ids: string[] = [];
+  private readonly blocksCamera: boolean[] = [];
   private readonly grid: SpatialGrid;
   private readonly scratch: number[] = [];
 
@@ -34,6 +37,7 @@ export class RealWorld implements WorldQuery {
       this.obstacles.push(makeObstacle(b.outline));
       this.tops.push(b.top);
       this.ids.push(b.id);
+      this.blocksCamera.push(b.blocksCamera !== false);
     }
     this.grid = new SpatialGrid(this.obstacles.length, cellSize);
     this.obstacles.forEach((o, i) => this.grid.insert(i, o.minX, o.minZ, o.maxX, o.maxZ));
@@ -89,6 +93,7 @@ export class RealWorld implements WorldQuery {
     const a = { x: from.x, z: from.z };
     const b = { x: to.x, z: to.z };
     for (const i of ids) {
+      if (!this.blocksCamera[i]) continue;
       const ob = this.obstacles[i]!;
       const top = this.tops[i]!;
       for (const [t0, t1] of segmentInsideIntervals(a, b, ob.points)) {

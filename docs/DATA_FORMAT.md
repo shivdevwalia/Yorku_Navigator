@@ -161,6 +161,33 @@ OSM is sparse; the app scatters extra trees inside `woods` and elsewhere procedu
 `vending`, `information`, `artwork`, `gallery`, `emergency`, `worship`, `sports`, `shop`. `tags` is a
 `;`-joined string of the OSM amenity/shop/cuisine for `food`/`shop`/`sports`. Areas are reported at their centroid.
 
+## `props.json`
+
+Street furniture that is mapped in OpenStreetMap (module `data-pipeline/src/props.ts`). OSM is sparse here, so the
+app adds procedural props on top (see `src/world/props/placement.ts`); this file only holds what is mapped. Positions
+only: the app puts every prop on the terrain.
+
+```jsonc
+{ "version": 1, "frame": {...},
+  "benches":   [ { "x", "z", "axis"? } ],          // amenity=bench (nodes and lines)
+  "lamps":     [ { "x", "z" } ],                   // highway=street_lamp
+  "bikeRacks": [ { "x", "z", "axis"?, "capacity"? } ], // amenity=bicycle_parking
+  "bins":      [ { "x", "z" } ],                   // amenity=waste_basket
+  "busStops":  [ { "id", "x", "z", "name"?, "ref"?, "shelter", "covered", "bench", "bin" } ], // highway=bus_stop
+  "shelters":  [ { "id", "x", "z", "axis", "length", "width" } ], // amenity=shelter + shelter_type=public_transport
+  "subwayEntrances": [ { "id", "x", "z" } ] }      // railway=subway_entrance
+```
+
+- `axis` (optional, radians): direction of the long axis, `atan2(dz, dx)` folded into (−π/2, π/2]. Only present for
+  mapped lines and areas; nodes have no orientation (the app turns them towards the nearest walkway).
+- `busStops`: `shelter` = `shelter=yes`, `covered` = `covered=yes` (already under a modelled roof, e.g. the Pioneer
+  Village terminal), `bench` / `bin` = the matching OSM tags. Ids are OSM node ids (`n123`) and match the
+  `bus_stop` entries of `pois.json`; the positions are the same, `props.json` just adds the shelter/bench/bin flags.
+- `shelters` are the bus shelter *buildings* (they are also in `buildings.json` with `buildingType: "shelter"`);
+  `length`/`width` are measured along and across `axis`. The app does not add a second shelter next to one of these.
+- `subwayEntrances` repeat the `subway_entrance` POIs of `pois.json`.
+- Entries are sorted by position (or id), so re-running the pipeline gives identical output.
+
 ## `terrain.json` + `terrain.bin`
 
 `terrain.bin` is a raw little-endian **Float32** array of `width × height` heights in metres relative to the

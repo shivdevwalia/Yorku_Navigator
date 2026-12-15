@@ -3,17 +3,13 @@ import { useEffect, useMemo, useRef } from 'react';
 import type * as THREE from 'three';
 import { lightingState } from '../lightingState';
 import { useQualityStore } from '../quality';
-import { decimateTerrain } from '../terrainMesh';
 import type { WorldData } from '../worldData';
-import { placeProps, PROP_KINDS } from './placement';
+import { PROP_KINDS } from './placement';
 import type { PropKind } from './placement';
 import { PROP_CAPACITY, PROP_QUALITY, PropField, REFILL_DISTANCE } from './propCulling';
 import { buildPropGeometries } from './propGeometry';
 import { createLampMaterial, createPropMaterial } from './propMaterial';
-import { EMPTY_PROPS } from './propsData';
-
-/** The same coarser grid the terrain mesh uses, so props sit on the visible surface. */
-const MESH_STEP = 2;
+import { getPropSet, propsDisabled } from './propSet';
 
 /**
  * Street furniture on the real campus: benches, lamp posts (with a warm glow and a pool of light
@@ -24,27 +20,8 @@ export function Props({ data }: { data: WorldData }) {
   return propsDisabled() ? null : <PropsLayer data={data} />;
 }
 
-/** `?props=0` hides all props (for before/after measurements). */
-function propsDisabled(): boolean {
-  try {
-    return new URLSearchParams(window.location.search).get('props') === '0';
-  } catch {
-    return false;
-  }
-}
-
 function PropsLayer({ data }: { data: WorldData }) {
-  const set = useMemo(
-    () =>
-      placeProps({
-        props: data.props ?? EMPTY_PROPS,
-        buildings: data.buildings,
-        paths: data.paths,
-        landuse: data.landuse,
-        terrain: decimateTerrain(data.terrain, MESH_STEP),
-      }),
-    [data],
-  );
+  const set = useMemo(() => getPropSet(data), [data]);
   const fields = useMemo(
     () =>
       Object.fromEntries(PROP_KINDS.map((k) => [k, new PropField(set[k])])) as Record<

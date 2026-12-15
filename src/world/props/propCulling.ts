@@ -26,7 +26,7 @@ export const PROP_QUALITY: Record<Quality, Record<PropKind, KindQuality>> = {
   },
   low: {
     bench: { radius: 60, density: 0.6 },
-    lamp: { radius: 95, density: 0.5 },
+    lamp: { radius: 95, density: 1 },
     bikeRack: { radius: 55, density: 0.6 },
     bin: { radius: 45, density: 0.5 },
     shelter: { radius: 110, density: 1 },

@@ -1,4 +1,6 @@
 import { create } from 'zustand';
+import { propColliders } from './props/propColliders';
+import { getPropSet, propsDisabled } from './props/propSet';
 import { RealWorld } from './RealWorld';
 import type { SolidBuilding } from './RealWorld';
 import { findSpawn } from './spawn';
@@ -80,6 +82,7 @@ export const useWorldStore = create<WorldState>((set, get) => ({
       const solids: SolidBuilding[] = data.buildings.flatMap((b) =>
         buildingVolumes(b).map((p) => ({ id: b.id, outline: p.outline, top: b.base + p.height })),
       );
+      if (!propsDisabled()) solids.push(...propColliders(getPropSet(data))); // lamp posts, shelter walls
       const world = new RealWorld(data.terrain, solids);
       // `?from=` (a code, name, nickname or station) starts the player at that place (default: Vari Hall).
       const fromQuery = parseDeepLink(window.location.search).from;
