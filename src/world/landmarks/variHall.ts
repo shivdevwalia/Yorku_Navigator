@@ -46,8 +46,9 @@ export function buildVariHall(b: WorldBuilding, g: LandmarkBuilder): void {
     .sort((p, q) => q.height - p.height)[0];
   if (!part) return;
   const c = fitCircle(part.outline);
-  const r = c.r * 0.97;
-  const top = y0 + part.height;
+  const r = c.rMin * 0.98;
+  // A touch taller than the data so the rotunda reads as the head of the building.
+  const top = y0 + part.height + 1.5;
   const drumTop = top - 3.2;
   g.cylinder(c.x, c.z, r, y0 + H - 2, drumTop, 28, wall, plainMat(LM.concreteDeep));
   // Cornice ring and the glazed clerestory band.
@@ -64,13 +65,13 @@ export function buildVariHall(b: WorldBuilding, g: LandmarkBuilder): void {
     plainMat(LM.concreteDeep),
   );
   // Shallow copper dome and lantern.
-  g.dome(c.x, c.z, r * 0.94, top, 3.2, 28, 3, plainMat(LM.copper), (t) => 1 - t * 0.78);
+  g.dome(c.x, c.z, r * 0.94, top, 4.4, 28, 4, plainMat(LM.copper), (t) => 1 - t * 0.78);
   g.cylinder(
     c.x,
     c.z,
     r * 0.2,
-    top + 2.6,
-    top + 4.6,
+    top + 4,
+    top + 6.4,
     12,
     plainMat(LM.glassPale),
     plainMat(LM.copper),

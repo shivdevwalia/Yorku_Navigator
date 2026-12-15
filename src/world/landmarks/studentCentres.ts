@@ -54,19 +54,19 @@ export function buildSecondStudentCentre(b: WorldBuilding, g: LandmarkBuilder): 
     },
     {
       top: H * 0.5,
-      inset: 3,
+      inset: 1.4,
       wall: wallMat(LM.brick, STYLE_BRICK),
       terrace: roofMat(LM.concrete),
     },
     {
       top: H * 0.78,
-      inset: 6,
+      inset: 2.8,
       wall: wallMat(LM.glass, STYLE_GLASS),
       terrace: roofMat(LM.concrete),
     },
     {
       top: H,
-      inset: 9,
+      inset: 4.2,
       wall: wallMat(LM.yellow, STYLE_GLASS),
       terrace: roofMat(LM.roof),
     },

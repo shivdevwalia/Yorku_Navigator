@@ -92,11 +92,11 @@ export function buildPioneerTerminal(b: WorldBuilding, g: LandmarkBuilder): void
   g.walls(b.outline, y0 - 0.6, wallTop, wallMat(LM.glass, STYLE_GLASS), 1);
   g.cap(b.outline, [], wallTop, plainMat(LM.white), true);
   const ax = principalAxis(b.outline);
-  const ext = lineExtent(b.outline, ax.c, ax.dx, ax.dz, 0, 3);
+  const ext = lineExtent(b.outline, ax.c, ax.dx, ax.dz, 0, 7);
   // Width across the axis at the centre.
   const across = lineExtent(b.outline, ax.c, -ax.dz, ax.dx, 0, 0);
   if (!ext || !across) return;
-  const hw = Math.max(4, ((across[1] - across[0]) / 2) * 0.82);
+  const hw = Math.max(4, ((across[1] - across[0]) / 2) * 0.7);
   vault(
     g,
     ax.c,

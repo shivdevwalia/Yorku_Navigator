@@ -161,11 +161,16 @@ export function scaleRing(ring: readonly Vec2[], c: Vec2, k: number): Vec2[] {
   return ring.map((p) => ({ x: c.x + (p.x - c.x) * k, z: c.z + (p.z - c.z) * k }));
 }
 
-/** Best-fit circle of a roughly round ring: centroid and mean radius. */
-export function fitCircle(ring: readonly Vec2[]): { x: number; z: number; r: number } {
+/** Best-fit circle of a roughly round ring: centroid, mean radius and the smallest radius. */
+export function fitCircle(ring: readonly Vec2[]): {
+  x: number;
+  z: number;
+  r: number;
+  rMin: number;
+} {
   const c = centroidOf(ring);
-  const r = ring.reduce((s, p) => s + Math.hypot(p.x - c.x, p.z - c.z), 0) / ring.length;
-  return { x: c.x, z: c.z, r };
+  const d = ring.map((p) => Math.hypot(p.x - c.x, p.z - c.z));
+  return { x: c.x, z: c.z, r: d.reduce((a, b) => a + b, 0) / d.length, rMin: Math.min(...d) };
 }
 
 /** Ring with the winding of the data's outer rings (positive area). */

@@ -278,7 +278,7 @@ export function steppedTiers(
   let yPrev = y0 - 0.6;
   const usable = tiers.map((t, i) => ({
     t,
-    ring: i === 0 ? ring : insetOrNull(outline, t.inset),
+    ring: i === 0 ? ring : t.inset > 0 ? insetOrNull(outline, t.inset) : ring,
   }));
   const valid = usable.filter((u) => u.ring !== null);
   valid.forEach((u, i) => {
