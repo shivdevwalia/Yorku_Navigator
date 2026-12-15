@@ -4,6 +4,8 @@ import * as THREE from 'three';
 import { createBuildingMaterial } from './buildingMaterial';
 import { buildBuildingsGeometry } from './buildingMesh';
 import { buildLanduseGeometry, buildPathGeometries } from './groundLayers';
+import { Landmarks } from './landmarks/Landmarks';
+import { withoutLandmarks } from './landmarks/registry';
 import { lightingState } from './lightingState';
 import { useQualitySettings } from './quality';
 import { RENDER_ORDER } from './renderOrder';
@@ -36,9 +38,11 @@ export function WorldMeshes({ data }: { data: WorldData }) {
     () => buildPathGeometries(data.paths, meshTerrain, STYLE.ground),
     [data, meshTerrain],
   );
+  // Landmarks are drawn by <Landmarks>; their generic boxes are emptied (indices stay the same).
+  const genericBuildings = useMemo(() => withoutLandmarks(data.buildings), [data]);
   const buildings = useMemo(
-    () => buildBuildingsGeometry(data.buildings, { palette: STYLE.building }),
-    [data],
+    () => buildBuildingsGeometry(genericBuildings, { palette: STYLE.building }),
+    [genericBuildings],
   );
 
   const q = useQualitySettings();
@@ -47,11 +51,11 @@ export function WorldMeshes({ data }: { data: WorldData }) {
     () =>
       q.outlineMinArea > 0
         ? buildBuildingsGeometry(
-            data.buildings.filter((b) => b.area >= q.outlineMinArea),
+            genericBuildings.filter((b) => b.area >= q.outlineMinArea),
             { palette: STYLE.building },
           )
         : buildings,
-    [data, buildings, q.outlineMinArea],
+    [genericBuildings, buildings, q.outlineMinArea],
   );
   useEffect(
     () => () => {
@@ -151,6 +155,7 @@ export function WorldMeshes({ data }: { data: WorldData }) {
         renderOrder={RENDER_ORDER.buildings}
       />
       <mesh geometry={outline} material={buildingMat.outline} renderOrder={RENDER_ORDER.outline} />
+      <Landmarks data={data} material={buildingMat} />
     </>
   );
 }
