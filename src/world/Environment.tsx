@@ -5,12 +5,13 @@ import { skyLighting, solarPosition, sunDirection } from '../core/sun';
 import type { RGB } from '../core/sun';
 import { usePlayerStore } from '../player/playerStore';
 import { lightingState } from './lightingState';
+import { useQualitySettings } from './quality';
+import { RENDER_ORDER } from './renderOrder';
 import { STYLE } from './style/style';
 import { useViewStore } from './viewStore';
 
 /** Half-width (m) of the area around the player covered by the shadow map. */
 export const SHADOW_EXTENT = 70;
-const SHADOW_MAP_SIZE = 2048;
 const LIGHT_DISTANCE = 160;
 
 /** `?time=HH:MM` pins the sun to a local clock time today (handy for screenshots and testing). */
@@ -198,6 +199,18 @@ export function Environment() {
   const hemi = useRef<THREE.HemisphereLight>(null);
   const sky = useRef<THREE.Mesh>(null);
   const [rig] = useState(() => new EnvironmentRig());
+  const { shadowMapSize } = useQualitySettings();
+
+  // Three allocates the shadow map once: when the quality changes its size, drop the old one so it
+  // is recreated at the new size (the `shadow-mapSize` prop below sets the size itself).
+  const shadowSize = useRef(shadowMapSize);
+  useEffect(() => {
+    if (shadowSize.current === shadowMapSize) return;
+    shadowSize.current = shadowMapSize;
+    const shadow = sun.current?.shadow;
+    shadow?.map?.dispose();
+    if (shadow) shadow.map = null;
+  }, [shadowMapSize]);
 
   useEffect(() => {
     rig.attach(scene);
@@ -215,7 +228,7 @@ export function Environment() {
     <>
       <mesh
         ref={sky}
-        renderOrder={-10}
+        renderOrder={RENDER_ORDER.sky}
         frustumCulled={false}
         scale={3000}
         material={rig.skyMaterial}
@@ -228,7 +241,7 @@ export function Environment() {
         target={rig.target}
         castShadow
         intensity={2.2}
-        shadow-mapSize={[SHADOW_MAP_SIZE, SHADOW_MAP_SIZE]}
+        shadow-mapSize={[shadowMapSize, shadowMapSize]}
         shadow-camera-left={-SHADOW_EXTENT}
         shadow-camera-right={SHADOW_EXTENT}
         shadow-camera-top={SHADOW_EXTENT}

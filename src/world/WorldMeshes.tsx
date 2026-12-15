@@ -5,6 +5,8 @@ import { createBuildingMaterial } from './buildingMaterial';
 import { buildBuildingsGeometry } from './buildingMesh';
 import { buildLanduseGeometry, buildPathGeometries } from './groundLayers';
 import { lightingState } from './lightingState';
+import { useQualitySettings } from './quality';
+import { RENDER_ORDER } from './renderOrder';
 import { createGroundMaterial } from './style/groundMaterial';
 import { STYLE } from './style/style';
 import { createSurfaceMaterial, createTreeMaterial } from './style/styleMaterials';
@@ -39,7 +41,29 @@ export function WorldMeshes({ data }: { data: WorldData }) {
     [data],
   );
 
+  const q = useQualitySettings();
+  // Ink outline hull: the full building mesh, or on Low only the larger buildings.
+  const outline = useMemo(
+    () =>
+      q.outlineMinArea > 0
+        ? buildBuildingsGeometry(
+            data.buildings.filter((b) => b.area >= q.outlineMinArea),
+            { palette: STYLE.building },
+          )
+        : buildings,
+    [data, buildings, q.outlineMinArea],
+  );
+  useEffect(
+    () => () => {
+      if (outline !== buildings) outline.dispose();
+    },
+    [outline, buildings],
+  );
+
   const buildingMat = useMemo(() => createBuildingMaterial(), []);
+  useLayoutEffect(() => {
+    buildingMat.setOutlineScale(q.outlineWidthScale);
+  }, [buildingMat, q.outlineWidthScale]);
   const mats = useMemo(() => {
     const far = createSurfaceMaterial();
     far.vertexColors = false;
@@ -86,26 +110,54 @@ export function WorldMeshes({ data }: { data: WorldData }) {
 
   return (
     <>
-      <mesh geometry={terrain} material={mats.terrain} receiveShadow />
+      <mesh
+        geometry={terrain}
+        material={mats.terrain}
+        receiveShadow
+        renderOrder={RENDER_ORDER.terrain}
+      />
       {/* Far ground beyond the data edge, so the world doesn't end in a void. */}
       <mesh
         position={[(b.minX + b.maxX) / 2, outerY, (b.minZ + b.maxZ) / 2]}
         rotation={[-Math.PI / 2, 0, 0]}
         material={mats.far}
+        renderOrder={RENDER_ORDER.far}
       >
         <planeGeometry args={[9000, 9000]} />
       </mesh>
-      <mesh geometry={landuse} material={mats.landuse} receiveShadow />
-      <mesh geometry={paths.surface} material={mats.surface} receiveShadow />
-      <mesh geometry={paths.marks} material={mats.marks} receiveShadow />
-      <mesh geometry={buildings} material={buildingMat.material} castShadow receiveShadow />
-      <mesh geometry={buildings} material={buildingMat.outline} />
+      <mesh
+        geometry={landuse}
+        material={mats.landuse}
+        receiveShadow
+        renderOrder={RENDER_ORDER.landuse}
+      />
+      <mesh
+        geometry={paths.surface}
+        material={mats.surface}
+        receiveShadow
+        renderOrder={RENDER_ORDER.surface}
+      />
+      <mesh
+        geometry={paths.marks}
+        material={mats.marks}
+        receiveShadow
+        renderOrder={RENDER_ORDER.marks}
+      />
+      <mesh
+        geometry={buildings}
+        material={buildingMat.material}
+        castShadow
+        receiveShadow
+        renderOrder={RENDER_ORDER.buildings}
+      />
+      <mesh geometry={outline} material={buildingMat.outline} renderOrder={RENDER_ORDER.outline} />
     </>
   );
 }
 
 /** Instanced trees: one InstancedMesh per variant. */
 export function Trees({ data }: { data: WorldData }) {
+  const { treeShadows } = useQualitySettings();
   const groups = useMemo(() => {
     const instances = placeTrees({
       points: data.trees.points,
@@ -131,7 +183,13 @@ export function Trees({ data }: { data: WorldData }) {
   return (
     <>
       {groups.map((trees, v) => (
-        <TreeVariant key={v} geometry={geometries[v]!} material={material} trees={trees} />
+        <TreeVariant
+          key={v}
+          geometry={geometries[v]!}
+          material={material}
+          trees={trees}
+          castShadow={treeShadows}
+        />
       ))}
     </>
   );
@@ -141,10 +199,12 @@ function TreeVariant({
   geometry,
   material,
   trees,
+  castShadow,
 }: {
   geometry: THREE.BufferGeometry;
   material: THREE.Material;
   trees: ReturnType<typeof placeTrees>;
+  castShadow: boolean;
 }) {
   const ref = useRef<THREE.InstancedMesh>(null);
   useLayoutEffect(() => {
@@ -179,6 +239,11 @@ function TreeVariant({
 
   if (trees.length === 0) return null;
   return (
-    <instancedMesh ref={ref} args={[geometry, material, trees.length]} castShadow receiveShadow />
+    <instancedMesh
+      ref={ref}
+      args={[geometry, material, trees.length]}
+      castShadow={castShadow}
+      receiveShadow
+    />
   );
 }

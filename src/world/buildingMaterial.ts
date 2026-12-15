@@ -6,6 +6,8 @@ export interface BuildingMaterial {
   material: THREE.MeshToonMaterial;
   /** Ink outline hull material (inverted hull; needs the `aSmooth` attribute). */
   outline: THREE.MeshBasicMaterial;
+  /** Multiplies the outline width (quality setting). */
+  setOutlineScale: (k: number) => void;
   setHighlight: (index: number) => void;
   setTime: (t: number) => void;
   /** 0 by day … 1 at night: how many windows glow. */
@@ -177,16 +179,21 @@ if (abs(vBInfo.x - uHighlight) < 0.5) {
   material.customProgramCacheKey = () => 'yorku-building-v3';
 
   const width = b.outline.width;
+  const outlineScale = { value: 1 };
   const outline = new THREE.MeshBasicMaterial({ color: b.outline.color, side: THREE.BackSide });
   outline.onBeforeCompile = (shader) => {
+    shader.uniforms.uScale = outlineScale;
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec3 aSmooth;')
+      .replace(
+        '#include <common>',
+        '#include <common>\nattribute vec3 aSmooth;\nuniform float uScale;',
+      )
       .replace(
         '#include <begin_vertex>',
         `vec3 transformed = vec3(position);
 float dd = length((modelViewMatrix * vec4(position, 1.0)).xyz);
 // Constant-ish screen width: a base width plus a share of the distance.
-transformed += normalize(aSmooth) * (${width.toFixed(3)} + dd * 0.0014);`,
+transformed += normalize(aSmooth) * (${width.toFixed(3)} + dd * 0.0014) * uScale;`,
       );
   };
   outline.customProgramCacheKey = () => `yorku-outline-v1-${width}`;
@@ -195,6 +202,9 @@ transformed += normalize(aSmooth) * (${width.toFixed(3)} + dd * 0.0014);`,
     material,
     outline,
     uniforms,
+    setOutlineScale: (k) => {
+      outlineScale.value = k;
+    },
     setHighlight: (index) => {
       uniforms.uHighlight.value = index;
     },
