@@ -9,6 +9,7 @@
  *              5 roof in its own vertex colour (tiles, OSM roof colour), 6 rooftop box
  */
 import * as THREE from 'three';
+import { closestPointOnSegment, pointInPolygon } from './collision';
 import { hashString } from './hash';
 import {
   emitDome,
@@ -149,6 +150,18 @@ export interface BuildingGeometryOptions {
   palette?: LookPalette;
 }
 
+/** True if every vertex of `ring` lies inside `outline` or within 0.5 m of its boundary. */
+function ringWithin(ring: readonly Vec2[], outline: readonly Vec2[]): boolean {
+  return ring.every((p) => {
+    if (pointInPolygon(p, outline)) return true;
+    for (let i = 0; i < outline.length; i++) {
+      const q = closestPointOnSegment(p, outline[i]!, outline[(i + 1) % outline.length]!);
+      if (Math.hypot(q.x - p.x, q.z - p.z) <= 0.5) return true;
+    }
+    return false;
+  });
+}
+
 /**
  * Geometry for all buildings. Building `i` of the input gets index `i` in the `aInfo` attribute
  * (used by the shader to highlight one building).
@@ -181,8 +194,20 @@ export function buildBuildingsGeometry(
     });
     const pitched = roofSpec.kind !== 'flat';
     const roofColour = roofSpec.colour ? new THREE.Color(roofSpec.colour) : color;
-    for (const part of buildingVolumes(b)) {
-      const bottom = part.minHeight > 0 ? b.base + part.minHeight : b.base - SKIRT;
+    const volumes = buildingVolumes(b);
+    // Parts that stand on the ground (not overhangs): rooftop boxes of the main roof must avoid them.
+    const standing = b.parts.filter((p) => p.minHeight <= 0);
+    for (const part of volumes) {
+      if (part.outline.length < 3) continue;
+      const isMain = part.main === true;
+      // A part inside the main outline repeats its walls up to the main roof: start it there (or
+      // skip it when it does not rise above) to avoid coplanar walls and wasted triangles.
+      let from = part.minHeight > 0 ? b.base + part.minHeight : b.base - SKIRT;
+      if (!isMain && ringWithin(part.outline, b.outline)) {
+        if (part.height <= b.height + 0.05) continue;
+        from = Math.max(from, b.base + b.height);
+      }
+      const bottom = from;
       const wallTop = b.base + part.height - (pitched ? roofSpec.height : 0);
       const roofY = part.height > 4 && !pitched ? wallTop - PARAPET : wallTop;
 
@@ -355,8 +380,10 @@ export function buildBuildingsGeometry(
       }
 
       // Mechanical boxes and penthouses on large flat roofs (deterministic per building).
-      if (b.parts.length === 0 && part.height > 6) {
+      if (isMain && part.height > 6) {
         for (const rb of rooftopBoxes(b.id, part.outline, part.holes, b.area)) {
+          // Not under a tower / rotunda that stands on this roof.
+          if (standing.some((sp) => pointInPolygon({ x: rb.x, z: rb.z }, sp.outline))) continue;
           const c = Math.cos(rb.angle);
           const sn = Math.sin(rb.angle);
           const tint = boxColour(b.id, rb.x);

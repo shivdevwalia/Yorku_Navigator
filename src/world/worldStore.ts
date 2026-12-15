@@ -78,7 +78,13 @@ export const useWorldStore = create<WorldState>((set, get) => ({
     try {
       const data = await loadWorldData((progress, label) => set({ progress, label }));
       const solids: SolidBuilding[] = data.buildings.flatMap((b) =>
-        buildingVolumes(b).map((p) => ({ id: b.id, outline: p.outline, top: b.base + p.height })),
+        buildingVolumes(b).map((p) => ({
+          id: b.id,
+          outline: p.outline,
+          holes: p.holes,
+          top: b.base + p.height,
+          bottom: p.minHeight > 0 ? b.base + p.minHeight : undefined,
+        })),
       );
       const world = new RealWorld(data.terrain, solids);
       // `?from=` (a code, name, nickname or station) starts the player at that place (default: Vari Hall).
