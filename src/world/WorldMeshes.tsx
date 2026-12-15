@@ -2,6 +2,7 @@ import { useFrame } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { createBuildingMaterial } from './buildingMaterial';
+import { Entrances } from './entrances/Entrances';
 import { buildBuildingsGeometry } from './buildingMesh';
 import { buildLanduseGeometry, buildPathGeometries } from './groundLayers';
 import { Landmarks } from './landmarks/Landmarks';
@@ -158,6 +159,7 @@ export function WorldMeshes({ data }: { data: WorldData }) {
       <mesh geometry={outline} material={buildingMat.outline} renderOrder={RENDER_ORDER.outline} />
       <Landmarks data={data} material={buildingMat} />
       <Props data={data} />
+      <Entrances data={data} />
     </>
   );
 }

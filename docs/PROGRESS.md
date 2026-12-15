@@ -48,14 +48,21 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   panel facade), Ross, Student Centres, York Lanes, Aviva, York University + Pioneer Village stations; one merged
   mesh + outline (+3 draw calls, ~+19k tris); footprints tested to stay inside OSM outlines; `withoutLandmarks()`
   empties their generic boxes; night glass glow. Screenshots: docs/screenshots/landmarks-*.jpg.
+  Roofs/entrances/signage (PR #15): OSM roof height/levels/colours in buildings.json; roof shapes inferred from type
+  when untagged (515 gabled, 176 skillion, 94 hipped, 361 flat) in `roofShapes.ts`; 696 rooftop mechanical boxes;
+  303 doors snapped to walls (55 awnings, 10 wheelchair signs) in `src/world/entrances/` (1 instanced draw); 72
+  code+name plaques from one canvas atlas (1 draw; Low only coded or ≥1500 m² buildings). High 22→24 draws,
+  693k→739k tris. Also fixed character facing (Kenney models already face +Z; removed extra 180° turn).
+  Parts fix (PR #17): `buildingVolumes()` = main outline (with holes, `main: true`) + parts; only the main volume
+  gets roof/parapet/rooftop boxes; collision obstacles support courtyard holes (courtyards now walkable for all
+  buildings); overhangs higher than `MIN_SOLID_HEIGHT` don't block walking but do block the camera. Vari Hall/Ross
+  wings now solid; Dahdaleh no longer missing its main body. +5.5k tris, same draw calls.
 - **In flight (Phase 5 wave, launched 2026-12-14, all Sonnet agents in worktrees):**
-  - `feat/p5-roofs-entrances`: OSM roof tags → buildings.json, roof shapes + rooftop detail in `buildingMesh.ts`,
-    doors/awnings/accessible signs + code/name wall signs (instanced) in `src/world/entrances/`.
   - `feat/p5-props`: `public/data/props.json` (benches, lamps, bike racks, bins, bus stops) + procedural placement,
     instanced props in `src/world/props/` with night lamp glow.
   **2026-12-14: all four agents died at once (Claude API rate limit) with nothing pushed.** Relaunched
-  in pairs (max 2 agents at a time): test-stability (#13) and landmarks (#14) merged; roofs/entrances and props
-  now running. Landmarks agent's last pushes silently failed; orchestrator pushed them from its worktree, so
+  in pairs (max 2 agents at a time): test-stability (#13), landmarks (#14), roofs/entrances (#15), parts fix (#17) merged;
+  props (#16, draft) still running. Landmarks agent's last pushes silently failed; orchestrator pushed them from its worktree, so
   briefs now require checking `git status -sb` after each push.
   Shared touch points: one line each in `WorldMeshes.tsx`, `data-pipeline/src/build.ts`, `DATA_FORMAT.md`; merge
   one at a time and have later PRs merge main.
@@ -78,8 +85,9 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | 6 | Data follow-ups: missing links, Vari Hall south door, real entrances | `feat/p1-data-followups` | [#11](https://github.com/shivdevwalia/Yorku_Navigator/pull/11) | merged |
 | 6 | Finalize style C, remove picker/debug hook, outline perf + quality setting | `feat/p2-style-final` | [#12](https://github.com/shivdevwalia/Yorku_Navigator/pull/12) | merged |
 | 7 | Landmark buildings (procedural) | `feat/p5-landmarks` | [#14](https://github.com/shivdevwalia/Yorku_Navigator/pull/14) | merged |
-| 7 | Roofs, entrances/doors, wall signage | `feat/p5-roofs-entrances` | [#15](https://github.com/shivdevwalia/Yorku_Navigator/pull/15) | in progress (relaunched after rate limit) |
-| 7 | Campus props (benches, lamps, racks, shelters) | `feat/p5-props` | — | in progress (relaunched after rate limit) |
+| 7 | Roofs, entrances/doors, wall signage | `feat/p5-roofs-entrances` | [#15](https://github.com/shivdevwalia/Yorku_Navigator/pull/15) | merged |
+| 7 | Fix building parts: main outline + parts for render/collision | `feat/p5-parts-volumes` | [#17](https://github.com/shivdevwalia/Yorku_Navigator/pull/17) | merged |
+| 7 | Campus props (benches, lamps, racks, shelters) | `feat/p5-props` | [#16](https://github.com/shivdevwalia/Yorku_Navigator/pull/16) | in progress (relaunched after rate limit) |
 | 7 | Deterministic test suite under load | `feat/p1-test-stability` | [#13](https://github.com/shivdevwalia/Yorku_Navigator/pull/13) | merged |
 
 ## Known follow-ups
@@ -94,12 +102,9 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   door) not used since the world has no interiors.
 - Timing tests (PR #13): wall-clock budgets are generous by default (500 ms bench, 1000 ms per QA route);
   `VITE_BENCH=1` restores strict budgets (20 ms / 50 ms) and logs timings. Vitest test/hook timeout 30 s.
-- **Bug (from PR #14): buildings with `parts` collide (and, outside landmarks, render) as only their parts, not
-  the main outline** (`buildingVolumes` in buildingMesh.ts / worldData.ts). Vari Hall and Ross wings are probably
-  walk-through. Fix after `feat/p5-roofs-entrances` merges (it owns buildingMesh.ts): main outline + parts.
 - Landmarks: Ross's ramp not modelled; shapes from OSM outlines + general knowledge (no photo reference).
-- PR #15 also changed character facing in `src/player` (outside its brief) — check when reviewing.
-- World known issues: courtyards not walkable (outline-only collision); buildings are boxes + shader.
+- Roofs: ridges run along each footprint's long axis (terrace rows get ridges along the row); no domes in real data.
+- World known issues: generic buildings are extruded outlines + window shader (landmarks are custom).
 - R3F 8 / drei 9 chosen for React 18 compatibility. Consider upgrading to React 19 + R3F 9 later.
 
 ## Remaining work (see IMPLEMENTATION_PLAN.md phases)

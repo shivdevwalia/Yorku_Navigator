@@ -40,7 +40,11 @@ The app never calls an outside map service at runtime; it only loads these files
 | `parts` | Part[] (optional) | `building:part` volumes that rise above `height` (towers, rotundas) or hang above the ground (overhangs). See below. Absent for most buildings. Old readers can ignore it |
 | `levels` | number \| null | OSM `building:levels` |
 | `buildingType` | string | OSM `building=*` value (`university`, `dormitory`, `apartments`, `house`, `train_station`, ...); bus shelters are `shelter` |
-| `roofShape` | string \| null | OSM `roof:shape` if present (rarely) |
+| `roofShape` | string \| null | OSM `roof:shape` if present (rarely: 6 of 1,146 buildings). Raw value (`flat`, `gabled`, `hipped`, `pyramidal`, `skillion`, `round`, ...); the app maps it to a drawn shape and infers one for houses when absent |
+| `roofHeight` | number (optional) | OSM `roof:height` in metres, else `roof:levels × 1.5 m`. How far the roof rises above the walls |
+| `roofLevels` | number (optional) | OSM `roof:levels` |
+| `roofColour` | string (optional) | OSM `roof:colour` as `#rrggbb` (CSS colour names are mapped, unknown names dropped) |
+| `buildingColour` | string (optional) | OSM `building:colour` (or `colour`) as `#rrggbb`. The app only blends it into the wall colour |
 | `baseY` | number | lowest terrain height along the outline (relative to origin); extrude from here |
 | `area` | number | footprint area in m² (rounded) |
 | `centroid` | Point | area centroid |

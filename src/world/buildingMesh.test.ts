@@ -68,7 +68,7 @@ describe('buildBuildingsGeometry', () => {
     expect(geo.getIndex()!.count).toBe(2 * (10 + 16) * 3);
   });
 
-  it('draws the parts instead of the main outline when present', () => {
+  it('draws the main outline plus the parts that rise above it', () => {
     const b = box('w1', 0, 0, 10, 10, 12);
     const part = (x0: number, x1: number, height: number) => ({
       outline: [
@@ -83,11 +83,44 @@ describe('buildBuildingsGeometry', () => {
     });
     b.parts = [part(0, 5, 6), part(5, 10, 20)];
     const geo = buildBuildingsGeometry([b]);
-    expect(geo.getAttribute('position').count).toBe(2 * 20); // 50 m² parts: plain roofs
+    // Main block (52 verts) + the 20 m part (20 verts: plain roof). The 6 m part is inside the main
+    // block and below its roof, so it is not drawn at all.
+    expect(geo.getAttribute('position').count).toBe(52 + 20);
     geo.computeBoundingBox();
     expect(geo.boundingBox!.max.y).toBeCloseTo(2 + 20);
     const info = geo.getAttribute('aInfo');
     for (let i = 0; i < info.count; i++) expect(info.getX(i)).toBe(0);
+  });
+
+  it('starts a part inside the main outline at the main roof; overhangs outside it stay as they are', () => {
+    const b = box('w1', 0, 0, 10, 10, 12);
+    const rect = (x0: number, x1: number, minHeight: number, height: number) => ({
+      outline: [
+        { x: x0, z: 0 },
+        { x: x1, z: 0 },
+        { x: x1, z: 10 },
+        { x: x0, z: 10 },
+      ],
+      holes: [],
+      height,
+      minHeight,
+    });
+    b.parts = [rect(5, 10, 0, 20)];
+    let geo = buildBuildingsGeometry([b]);
+    geo.computeBoundingBox();
+    const ys: number[] = [];
+    const pos = geo.getAttribute('position');
+    const info = geo.getAttribute('aInfo');
+    for (let i = 0; i < pos.count; i++) if (pos.getY(i) > 14.5) ys.push(pos.getY(i));
+    expect(Math.min(...ys)).toBeGreaterThanOrEqual(14 - 1e-6); // nothing of the part below the main roof
+    // An overhang beyond the outline keeps its own underside.
+    b.parts = [rect(10, 20, 4, 9)];
+    geo = buildBuildingsGeometry([b]);
+    const p2 = geo.getAttribute('position');
+    let low = Infinity;
+    for (let i = 0; i < p2.count; i++) if (p2.getX(i) > 12) low = Math.min(low, p2.getY(i));
+    expect(low).toBeCloseTo(2 + 4);
+    expect(info.count).toBeGreaterThan(0);
   });
 
   it('sits on the ground (skirt below base) and reaches the roof height', () => {

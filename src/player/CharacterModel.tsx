@@ -108,6 +108,6 @@ export function CharacterModel({ characterId, anim }: Props) {
     mixer.update(dt);
   });
 
-  // Kenney models face −Z in their local space; our heading convention is 0 = facing +z.
-  return <primitive object={root} scale={CHARACTER_SCALE} rotation={[0, Math.PI, 0]} />;
+  // Kenney models already face +Z in their local space, which is our heading 0: no extra rotation.
+  return <primitive object={root} scale={CHARACTER_SCALE} />;
 }
