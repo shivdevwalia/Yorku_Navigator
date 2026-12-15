@@ -4,7 +4,7 @@
 every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 
 ## Current status
-- **Current phase:** Wave 6 done (style C final, data follow-ups). Phase 5 (landmarks + detail) in flight.
+- **Current phase:** **Phase 5 done** (checkpoint 2026-12-15). Next: Phase 6 (polish + life). Nothing in flight.
 - **Built so far:** app scaffold (Vite + React 18 + TS + R3F 8 + drei 9 + zustand), `src/core/geo.ts`
   projection with tests, CI (typecheck, lint, test, build) on GitHub Actions.
   Core navigation lib in `src/core`: `data.ts` (tolerant loaders for navgraph/buildings JSON),
@@ -57,16 +57,12 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   gets roof/parapet/rooftop boxes; collision obstacles support courtyard holes (courtyards now walkable for all
   buildings); overhangs higher than `MIN_SOLID_HEIGHT` don't block walking but do block the camera. Vari Hall/Ross
   wings now solid; Dahdaleh no longer missing its main body. +5.5k tris, same draw calls.
-- **In flight (Phase 5 wave, launched 2026-12-14, all Sonnet agents in worktrees):**
-  - `feat/p5-props`: `public/data/props.json` (benches, lamps, bike racks, bins, bus stops) + procedural placement,
-    instanced props in `src/world/props/` with night lamp glow.
-  **2026-12-14: all four agents died at once (Claude API rate limit) with nothing pushed.** Relaunched
-  in pairs (max 2 agents at a time): test-stability (#13), landmarks (#14), roofs/entrances (#15), parts fix (#17) merged;
-  props (#16, draft) still running. Landmarks agent's last pushes silently failed; orchestrator pushed them from its worktree, so
-  briefs now require checking `git status -sb` after each push.
-  Shared touch points: one line each in `WorldMeshes.tsx`, `data-pipeline/src/build.ts`, `DATA_FORMAT.md`; merge
-  one at a time and have later PRs merge main.
-- **Next up:** after Phase 5 merges, Phase 6 (polish + life).
+  Props (PR #16) in `src/world/props/` + `public/data/props.json` (31 kB, from `data-pipeline/src/props.ts`): 190
+  benches, 1,051 lamps (~28 m spacing, night glow), 85 bike racks, 89 bins, 10 bus shelters, 48 signs/TTC pylons;
+  OSM + deterministic procedural placement (tested: never in buildings or on walkways). Instanced, +4–5 draw calls,
+  ~+5k tris. Lamps and shelter back walls collide (`blocksCamera` option in RealWorld). `?props=0` hides props.
+- **In flight:** nothing. Session stopped at the Phase 5 checkpoint at the user's request.
+- **Next up:** Phase 6 (polish + life). Run at most 2 agents at a time (API rate limit).
 
 ## Work log
 
@@ -87,7 +83,7 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | 7 | Landmark buildings (procedural) | `feat/p5-landmarks` | [#14](https://github.com/shivdevwalia/Yorku_Navigator/pull/14) | merged |
 | 7 | Roofs, entrances/doors, wall signage | `feat/p5-roofs-entrances` | [#15](https://github.com/shivdevwalia/Yorku_Navigator/pull/15) | merged |
 | 7 | Fix building parts: main outline + parts for render/collision | `feat/p5-parts-volumes` | [#17](https://github.com/shivdevwalia/Yorku_Navigator/pull/17) | merged |
-| 7 | Campus props (benches, lamps, racks, shelters) | `feat/p5-props` | [#16](https://github.com/shivdevwalia/Yorku_Navigator/pull/16) | in progress (relaunched after rate limit) |
+| 7 | Campus props (benches, lamps, racks, shelters) | `feat/p5-props` | [#16](https://github.com/shivdevwalia/Yorku_Navigator/pull/16) | merged |
 | 7 | Deterministic test suite under load | `feat/p1-test-stability` | [#13](https://github.com/shivdevwalia/Yorku_Navigator/pull/13) | merged |
 
 ## Known follow-ups
@@ -103,12 +99,15 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 - Timing tests (PR #13): wall-clock budgets are generous by default (500 ms bench, 1000 ms per QA route);
   `VITE_BENCH=1` restores strict budgets (20 ms / 50 ms) and logs timings. Vitest test/hook timeout 30 s.
 - Landmarks: Ross's ramp not modelled; shapes from OSM outlines + general knowledge (no photo reference).
+- Props: the 15 OSM bus-shelter buildings still render as generic boxes (could be hidden and replaced by the
+  shelter prop); OSM lamps/benches without direction face the nearest walkway, so a few may face a road.
+- Agents' pushes can fail silently: briefs must require `git status -sb` (not "ahead") after each push; check the
+  PR head matches the agent's worktree before merging.
 - Roofs: ridges run along each footprint's long axis (terrace rows get ridges along the row); no domes in real data.
 - World known issues: generic buildings are extruded outlines + window shader (landmarks are custom).
 - R3F 8 / drei 9 chosen for React 18 compatibility. Consider upgrading to React 19 + R3F 9 later.
 
 ## Remaining work (see IMPLEMENTATION_PLAN.md phases)
-- **Phase 5 — Landmarks + detail:** in flight (see above). Done when every major building looks like itself.
 - **Phase 6 — Polish + life:** final lighting/post-fx, seasons (snow), pedestrians on paths, buses on roads,
   birds, footstep/ambient sound, cinematic intro flyover.
 - **Phase 7 — Game features:** bike + fly modes, achievements, orientation quests, collectibles + campus
