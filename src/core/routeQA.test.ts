@@ -17,9 +17,9 @@ import type { LandmarkLookup, RoutePlan } from './route';
 
 /**
  * Planning-time budget per route (best of 3). Wall-clock is flaky under load, so the default is a generous
- * guard against order-of-magnitude regressions; `BENCH=1` restores the strict 50 ms budget.
+ * guard against order-of-magnitude regressions; `VITE_BENCH=1` restores the strict 50 ms budget.
  */
-const PLAN_BUDGET_MS = process.env.BENCH === '1' ? 50 : 1000;
+const PLAN_BUDGET_MS = import.meta.env.VITE_BENCH === '1' ? 50 : 1000;
 
 let graph: NavGraph;
 let buildings: Building[];

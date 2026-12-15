@@ -28,11 +28,11 @@ function gridGraph(size: number): NavGraphData {
 /**
  * Wall-clock assertions are flaky on a busy machine (parallel test workers, dev servers, other agents),
  * so by default they only guard against order-of-magnitude regressions with a generous budget
- * (`BUDGET_MS`). Set `BENCH=1` for the strict budget (`STRICT_MS`) and to log timings, e.g.
- * `BENCH=1 npx vitest run src/core/bench.test.ts` on an otherwise idle machine.
+ * (`BUDGET_MS`). Set `VITE_BENCH=1` for the strict budget (`STRICT_MS`) and to log timings, e.g.
+ * `VITE_BENCH=1 npx vitest run src/core/bench.test.ts` on an otherwise idle machine.
  * Correctness (route found, expected graph size) is always asserted.
  */
-const STRICT = process.env.BENCH === '1';
+const STRICT = import.meta.env.VITE_BENCH === '1';
 const STRICT_MS = 20;
 const BUDGET_MS = 500;
 const budgetMs = STRICT ? STRICT_MS : BUDGET_MS;
