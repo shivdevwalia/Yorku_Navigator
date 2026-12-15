@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import {
-  buildBuildingsGeometry,
-  PART_GABLE,
-  PART_ROOFBOX,
-  PART_ROOF_TILE,
-} from './buildingMesh';
+import { buildBuildingsGeometry, PART_GABLE, PART_ROOFBOX, PART_ROOF_TILE } from './buildingMesh';
 import {
   normaliseRoofShape,
   orientedBox,

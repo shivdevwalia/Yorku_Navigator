@@ -279,7 +279,7 @@ export function buildBuildingsGeometry(
           emitDome(part.outline, obox, roofSpec.height, wallTop, sink);
         } else if (kind !== 'flat') {
           const contour = part.outline.map((p) => new THREE.Vector2(p.x, p.z));
-          let faces: number[][] = [];
+          let faces: number[][];
           try {
             faces = THREE.ShapeUtils.triangulateShape(contour, []);
           } catch {
@@ -404,7 +404,9 @@ export function buildBuildingsGeometry(
   return geo;
 }
 
-const BOX_COLOURS = ['#b9c2d8', '#cfd4e2', '#a4b0cc', '#e2b46a', '#c7ccd9'].map((h) => new THREE.Color(h));
+const BOX_COLOURS = ['#b9c2d8', '#cfd4e2', '#a4b0cc', '#e2b46a', '#c7ccd9'].map(
+  (h) => new THREE.Color(h),
+);
 function boxColour(id: string, salt: number): THREE.Color {
   return BOX_COLOURS[(hashString(id) + Math.floor(Math.abs(salt) * 7)) % BOX_COLOURS.length]!;
 }

@@ -194,7 +194,8 @@ export function resolveRoof(b: RoofSource): RoofSpec {
   h = Math.min(h, b.height - MIN_EAVES, b.height * 0.6);
   if (h < 0.4) return flat;
   const colour =
-    b.roofColour ?? ROOF_TILES[Math.floor(unitHash(b.id, 3) * ROOF_TILES.length) % ROOF_TILES.length]!;
+    b.roofColour ??
+    ROOF_TILES[Math.floor(unitHash(b.id, 3) * ROOF_TILES.length) % ROOF_TILES.length]!;
   return { kind, height: h, colour, inferred };
 }
 
@@ -228,12 +229,14 @@ function shapeDef(kind: RoofKind, box: OrientedBox, H: number): RoofShapeDef {
   const { hl, hw } = box;
   switch (kind) {
     case 'gabled':
-      return { height: (_u, v) => H * Math.max(0, 1 - Math.abs(v) / hw), creases: [{ a: 0, b: 1, c: 0 }] };
+      return {
+        height: (_u, v) => H * Math.max(0, 1 - Math.abs(v) / hw),
+        creases: [{ a: 0, b: 1, c: 0 }],
+      };
     case 'hipped': {
       const c = hl - hw;
       return {
-        height: (u, v) =>
-          H * Math.max(0, Math.min(1 - Math.abs(v) / hw, (hl - Math.abs(u)) / hw)),
+        height: (u, v) => H * Math.max(0, Math.min(1 - Math.abs(v) / hw, (hl - Math.abs(u)) / hw)),
         creases: [
           { a: 0, b: 1, c: 0 },
           { a: 1, b: -1, c },
@@ -260,10 +263,7 @@ function shapeDef(kind: RoofKind, box: OrientedBox, H: number): RoofShapeDef {
 }
 
 /** Splits a convex polygon by the line f = 0 (f given per vertex); returns the two sides. */
-function splitConvex(
-  poly: readonly Vec2[],
-  f: (p: Vec2) => number,
-): { pos: Vec2[]; neg: Vec2[] } {
+function splitConvex(poly: readonly Vec2[], f: (p: Vec2) => number): { pos: Vec2[]; neg: Vec2[] } {
   const pos: Vec2[] = [];
   const neg: Vec2[] = [];
   const n = poly.length;
@@ -393,7 +393,9 @@ export function emitDome(
     const th = (k * (Math.PI / 2)) / (steps + 1);
     const s = Math.cos(th);
     const y = wallTop + roofHeight * Math.sin(th);
-    rings.push(ring.map((p) => [box.cx + (p.x - box.cx) * s, y, box.cz + (p.z - box.cz) * s] as P3));
+    rings.push(
+      ring.map((p) => [box.cx + (p.x - box.cx) * s, y, box.cz + (p.z - box.cz) * s] as P3),
+    );
   }
   const apex: P3 = [box.cx, wallTop + roofHeight, box.cz];
   const n = ring.length;
@@ -502,7 +504,8 @@ export function rooftopBoxes(
         if (pointInRing(px, pz, h) || distToRing(px, pz, h) < EDGE_MARGIN) return false;
       }
     }
-    for (const o of out) if (Math.hypot(o.x - x, o.z - z) < Math.hypot(o.hx, o.hz) + r + 1.2) return false;
+    for (const o of out)
+      if (Math.hypot(o.x - x, o.z - z) < Math.hypot(o.hx, o.hz) + r + 1.2) return false;
     return true;
   };
   const wantBig = area >= 1200;
