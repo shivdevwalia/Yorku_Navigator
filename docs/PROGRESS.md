@@ -53,6 +53,9 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   - `feat/p5-props`: `public/data/props.json` (benches, lamps, bike racks, bins, bus stops) + procedural placement,
     instanced props in `src/world/props/` with night lamp glow.
   - `feat/p1-test-stability`: make `bench.test.ts`/`routeQA.test.ts` deterministic under CPU load.
+  **2026-12-14: all four agents died at once (Claude API rate limit) with nothing pushed.** Relaunched
+  test-stability (recovering edits from worktree `t3-1739f5bc-9abfa91751269609`) and landmarks first; roofs/entrances
+  and props are queued and get relaunched (same briefs) once those finish, to stay under the rate limit.
   Shared touch points: one line each in `WorldMeshes.tsx`, `data-pipeline/src/build.ts`, `DATA_FORMAT.md`; merge
   one at a time and have later PRs merge main.
 - **Next up:** after Phase 5 merges, Phase 6 (polish + life).
@@ -73,10 +76,10 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | 4 | Art style test (3 presets) + dusk/labels/spawn fixes | `feat/p2-style-test` | [#9](https://github.com/shivdevwalia/Yorku_Navigator/pull/9) | merged |
 | 6 | Data follow-ups: missing links, Vari Hall south door, real entrances | `feat/p1-data-followups` | [#11](https://github.com/shivdevwalia/Yorku_Navigator/pull/11) | merged |
 | 6 | Finalize style C, remove picker/debug hook, outline perf + quality setting | `feat/p2-style-final` | [#12](https://github.com/shivdevwalia/Yorku_Navigator/pull/12) | merged |
-| 7 | Landmark buildings (procedural) | `feat/p5-landmarks` | — | in progress |
-| 7 | Roofs, entrances/doors, wall signage | `feat/p5-roofs-entrances` | — | in progress |
-| 7 | Campus props (benches, lamps, racks, shelters) | `feat/p5-props` | — | in progress |
-| 7 | Deterministic test suite under load | `feat/p1-test-stability` | — | in progress |
+| 7 | Landmark buildings (procedural) | `feat/p5-landmarks` | — | in progress (relaunched after rate limit) |
+| 7 | Roofs, entrances/doors, wall signage | `feat/p5-roofs-entrances` | — | queued (agent died: rate limit) |
+| 7 | Campus props (benches, lamps, racks, shelters) | `feat/p5-props` | — | queued (agent died: rate limit) |
+| 7 | Deterministic test suite under load | `feat/p1-test-stability` | — | in progress (relaunched after rate limit) |
 
 ## Known follow-ups
 - Bundle: main chunk 166 kB + lazy 3D chunk ~1 MB.
