@@ -7,12 +7,44 @@
 import type * as THREE from 'three';
 import type { WorldBuilding } from '../worldData';
 import { LandmarkBuilder } from './builder';
+import { AVIVA_CENTRE_ID, buildAvivaCentre } from './avivaCentre';
+import { BERGERON_ID, buildBergeron } from './bergeron';
+import { buildRoss, ROSS_ID } from './ross';
+import { buildScottLibrary, SCOTT_LIBRARY_ID } from './scottLibrary';
+import {
+  buildFirstStudentCentre,
+  buildSecondStudentCentre,
+  FIRST_STUDENT_CENTRE_ID,
+  SECOND_STUDENT_CENTRE_ID,
+} from './studentCentres';
+import {
+  buildPavilion,
+  buildPioneerTerminal,
+  buildYorkStation,
+  PIONEER_PAVILION_IDS,
+  PIONEER_TERMINAL_ID,
+  YORK_ENTRANCE_IDS,
+  YORK_STATION_ID,
+} from './subwayStations';
 import { buildVariHall, VARI_HALL_ID } from './variHall';
+import { buildYorkLanes, YORK_LANES_ID } from './yorkLanes';
 
 export type LandmarkFn = (b: WorldBuilding, g: LandmarkBuilder) => void;
 
 export const LANDMARKS: Readonly<Record<string, LandmarkFn>> = {
   [VARI_HALL_ID]: buildVariHall,
+  [SCOTT_LIBRARY_ID]: buildScottLibrary,
+  [BERGERON_ID]: buildBergeron,
+  [ROSS_ID]: buildRoss,
+  [FIRST_STUDENT_CENTRE_ID]: buildFirstStudentCentre,
+  [SECOND_STUDENT_CENTRE_ID]: buildSecondStudentCentre,
+  [YORK_LANES_ID]: buildYorkLanes,
+  [AVIVA_CENTRE_ID]: buildAvivaCentre,
+  [YORK_STATION_ID]: buildYorkStation,
+  [PIONEER_TERMINAL_ID]: buildPioneerTerminal,
+  ...Object.fromEntries(
+    [...YORK_ENTRANCE_IDS, ...PIONEER_PAVILION_IDS].map((id) => [id, buildPavilion]),
+  ),
 };
 
 export const LANDMARK_IDS: ReadonlySet<string> = new Set(Object.keys(LANDMARKS));

@@ -92,6 +92,9 @@ export const LM = {
   ttcRed: '#ff3b3b',
   yellow: '#ffd04a',
   copper: '#3fd0b0',
+  green: '#5cc96a',
+  seatBlue: '#3a7be0',
+  court: '#3aa0e8',
 } as const;
 
 /** Regular polygon ring (positive area in the data's winding). */

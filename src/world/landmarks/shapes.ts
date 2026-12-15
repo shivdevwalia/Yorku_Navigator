@@ -52,6 +52,15 @@ export function safeInset(ring: readonly Vec2[], d: number): Vec2[] | null {
     if (!Number.isFinite(p.x) || !Number.isFinite(p.z)) return null;
     if (!pointInPolygon(p, ring) && !onRing(p, ring, 0.3)) return null;
   }
+  // Every edge must keep its direction (a flipped edge is a collapsed corner: an inverted wall).
+  for (let i = 0; i < ring.length; i++) {
+    const k = (i + 1) % ring.length;
+    const ox = ring[k]!.x - ring[i]!.x;
+    const oz = ring[k]!.z - ring[i]!.z;
+    const nx = r[k]!.x - r[i]!.x;
+    const nz = r[k]!.z - r[i]!.z;
+    if (ox * nx + oz * nz <= 0) return null;
+  }
   return r;
 }
 
@@ -242,3 +251,51 @@ export function lineExtent(
 }
 
 export { plainMat, roofMat, lipMat };
+
+export interface Tier {
+  /** Top of this tier above the ground base (m). */
+  top: number;
+  /** Inset of the tier outline from the full outline (m). */
+  inset: number;
+  wall: Mat;
+  /** Colour of the terrace (or roof) at the top of the tier. */
+  terrace: Mat;
+}
+
+/**
+ * Stepped mass: each tier is the outline inset by its own amount, with a terrace ledge where it steps
+ * back. Tiers that cannot be inset (thin outlines) are skipped. The last tier gets a parapet roof.
+ */
+export function steppedTiers(
+  g: LandmarkBuilder,
+  outline: readonly Vec2[],
+  holes: readonly (readonly Vec2[])[],
+  y0: number,
+  tiers: readonly Tier[],
+): void {
+  let ring: Vec2[] = [...outline];
+  let ringHoles = holes;
+  let yPrev = y0 - 0.6;
+  const usable = tiers.map((t, i) => ({
+    t,
+    ring: i === 0 ? ring : insetOrNull(outline, t.inset),
+  }));
+  const valid = usable.filter((u) => u.ring !== null);
+  valid.forEach((u, i) => {
+    const t = u.t;
+    ring = u.ring!;
+    const yTop = y0 + t.top;
+    g.walls(ring, yPrev, yTop, t.wall, 1);
+    if (i === 0) for (const h of ringHoles) g.walls(h, yPrev, yTop, t.wall, -1);
+    const next = valid[i + 1]?.ring;
+    if (next) {
+      g.cap(ring, [next], yTop, t.terrace, true);
+      // Terrace ledge parapet: a low lip along the outer edge.
+      g.walls(ring, yTop, yTop + 0.35, lipMat(), 1);
+    } else {
+      parapetRoof(g, ring, i === 0 ? ringHoles : [], yTop, t.terrace, t.wall);
+    }
+    yPrev = yTop;
+    if (i === 0) ringHoles = holes;
+  });
+}
