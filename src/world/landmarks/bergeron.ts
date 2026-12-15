@@ -6,7 +6,7 @@
 import type { WorldBuilding } from '../worldData';
 import type { Vec2 } from '../WorldQuery';
 import { hashString } from '../hash';
-import { LandmarkBuilder, LM, plainMat, wallMat, STYLE_GLASS } from './builder';
+import { LandmarkBuilder, LM, litMat, plainMat, wallMat, STYLE_GLASS } from './builder';
 import type { Mat, V3 } from './builder';
 import { ringBounds } from './shapes';
 
@@ -21,7 +21,7 @@ const PANES = [
   LM.white,
   LM.glassDeep,
   LM.yellow,
-].map((c) => plainMat(c));
+].map((c) => litMat(c));
 
 /** Faceted wall: rows of triangles with every other vertex pushed out by `amp`. */
 export function facetedWalls(

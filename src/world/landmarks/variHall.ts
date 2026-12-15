@@ -9,6 +9,7 @@ import {
   LandmarkBuilder,
   LM,
   fitCircle,
+  litMat,
   plainMat,
   roofMat,
   wallMat,
@@ -53,7 +54,7 @@ export function buildVariHall(b: WorldBuilding, g: LandmarkBuilder): void {
   g.cylinder(c.x, c.z, r, y0 + H - 2, drumTop, 28, wall, plainMat(LM.concreteDeep));
   // Cornice ring and the glazed clerestory band.
   g.cylinder(c.x, c.z, r + 0.0, drumTop, drumTop + 0.5, 28, plainMat(LM.cream), null);
-  g.cylinder(c.x, c.z, r * 0.9, drumTop + 0.5, top - 0.6, 28, plainMat(LM.glassPale), null);
+  g.cylinder(c.x, c.z, r * 0.9, drumTop + 0.5, top - 0.6, 28, litMat(LM.glassPale), null);
   g.cylinder(
     c.x,
     c.z,
@@ -66,14 +67,5 @@ export function buildVariHall(b: WorldBuilding, g: LandmarkBuilder): void {
   );
   // Shallow copper dome and lantern.
   g.dome(c.x, c.z, r * 0.94, top, 4.4, 28, 4, plainMat(LM.copper), (t) => 1 - t * 0.78);
-  g.cylinder(
-    c.x,
-    c.z,
-    r * 0.2,
-    top + 4,
-    top + 6.4,
-    12,
-    plainMat(LM.glassPale),
-    plainMat(LM.copper),
-  );
+  g.cylinder(c.x, c.z, r * 0.2, top + 4, top + 6.4, 12, litMat(LM.glassPale), plainMat(LM.copper));
 }

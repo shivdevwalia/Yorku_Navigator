@@ -10,6 +10,7 @@ import {
   LandmarkBuilder,
   LM,
   centroidOf,
+  litMat,
   plainMat,
   resampleRing,
   scaleRing,
@@ -53,7 +54,7 @@ export function buildYorkStation(b: WorldBuilding, g: LandmarkBuilder): void {
   }
   // Skylight band down the middle.
   const sky = insetOrNull(b.outline, 3.2);
-  if (sky) g.prism(sky, [], top, top + 1.8, plainMat(LM.glassPale), plainMat(LM.white));
+  if (sky) g.prism(sky, [], top, top + 1.8, litMat(LM.glassPale), plainMat(LM.white));
 }
 
 /** Glass kiosk with a pyramid roof and a TTC sign pylon (small entrances / bus loop pavilions). */
@@ -109,7 +110,7 @@ export function buildPioneerTerminal(b: WorldBuilding, g: LandmarkBuilder): void
     wallTop,
     4.4,
     plainMat(LM.white),
-    plainMat(LM.glassPale),
+    litMat(LM.glassPale),
     4.5,
     10,
   );

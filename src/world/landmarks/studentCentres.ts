@@ -6,6 +6,7 @@ import type { WorldBuilding } from '../worldData';
 import {
   LandmarkBuilder,
   LM,
+  litMat,
   plainMat,
   roofMat,
   wallMat,
@@ -37,7 +38,7 @@ export function buildFirstStudentCentre(b: WorldBuilding, g: LandmarkBuilder): v
     6.5,
     top - 0.3,
     3.6,
-    plainMat(LM.glassPale),
+    litMat(LM.glassPale),
     plainMat(LM.white),
     3.5,
   );

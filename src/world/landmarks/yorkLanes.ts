@@ -6,6 +6,7 @@ import type { WorldBuilding } from '../worldData';
 import {
   LandmarkBuilder,
   LM,
+  litMat,
   plainMat,
   roofMat,
   wallMat,
@@ -37,7 +38,7 @@ export function buildYorkLanes(b: WorldBuilding, g: LandmarkBuilder): void {
       4.2,
       top - 0.3,
       3,
-      plainMat(LM.glassPale),
+      litMat(LM.glassPale),
       plainMat(LM.steel),
       4,
     );

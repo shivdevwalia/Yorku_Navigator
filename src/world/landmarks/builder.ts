@@ -29,6 +29,8 @@ export const PART_ROOF = 1;
 export const PART_LIP = 2;
 /** Painted in the vertex colour exactly: no window pattern, no roof tint. */
 export const PART_PLAIN = 4;
+/** Like `PART_PLAIN`, and glows warmly at night (glazed roofs and curtain walls). */
+export const PART_LIT = 5;
 
 /** Surface description: colour plus how the building shader treats it. */
 export interface Mat {
@@ -64,6 +66,10 @@ export function wallMat(
 /** Flat painted surface in exactly this colour (before lighting). */
 export function plainMat(color: string | THREE.Color): Mat {
   return { color: hex(color), style: STYLE_CONCRETE, cls: CLASS_INSTITUTION, part: PART_PLAIN };
+}
+/** Glass that glows at dusk and night (random panels), painted in its vertex colour by day. */
+export function litMat(color: string | THREE.Color): Mat {
+  return { color: hex(color), style: STYLE_CONCRETE, cls: CLASS_INSTITUTION, part: PART_LIT };
 }
 /** A roof surface: the shader tints the colour towards the style's roof colour. */
 export function roofMat(color: string | THREE.Color): Mat {
