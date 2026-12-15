@@ -27,6 +27,8 @@ export interface BuildingPart {
   holes: Vec2[][];
   height: number;
   minHeight: number;
+  /** Set on the building's own outline volume (the first of `buildingVolumes`), not on `parts`. */
+  main?: boolean;
 }
 
 export interface WorldBuilding {
@@ -156,12 +158,17 @@ export function footprintBase(outline: readonly Vec2[], terrain: Terrain): numbe
   return Number.isFinite(lo) ? lo : 0;
 }
 
-/** The volumes to draw / collide for a building: its `parts` if the data has them, else the building. */
+/**
+ * The volumes to draw / collide for a building: the main outline (with courtyard holes) up to
+ * `height`, flagged `main`, then each `parts` entry from its `minHeight` to its own height.
+ */
 export function buildingVolumes(
   b: Pick<WorldBuilding, 'outline' | 'holes' | 'height' | 'parts'>,
 ): BuildingPart[] {
-  if (b.parts.length > 0) return b.parts;
-  return [{ outline: b.outline, holes: b.holes, height: b.height, minHeight: 0 }];
+  return [
+    { outline: b.outline, holes: b.holes, height: b.height, minHeight: 0, main: true },
+    ...b.parts,
+  ];
 }
 
 export function parseTerrain(meta: unknown, bin: ArrayBuffer): Terrain {

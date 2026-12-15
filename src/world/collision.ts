@@ -15,9 +15,11 @@ export interface Obstacle {
   readonly maxZ: number;
   /** +1 if the points have positive shoelace area, -1 otherwise (finds outward edge normals). */
   readonly winding: 1 | -1;
+  /** Courtyards: the obstacle is solid inside `points` but not inside any hole. */
+  readonly holes?: readonly Obstacle[];
 }
 
-export function makeObstacle(points: readonly Vec2[]): Obstacle {
+export function makeObstacle(points: readonly Vec2[], holes?: readonly Obstacle[]): Obstacle {
   if (points.length < 3) throw new Error('An obstacle needs at least 3 points');
   let minX = Infinity;
   let maxX = -Infinity;
@@ -33,7 +35,10 @@ export function makeObstacle(points: readonly Vec2[]): Obstacle {
     maxZ = Math.max(maxZ, p.z);
     area2 += p.x * q.z - q.x * p.z;
   }
-  return { points, minX, maxX, minZ, maxZ, winding: area2 >= 0 ? 1 : -1 };
+  const winding = area2 >= 0 ? 1 : -1;
+  return holes && holes.length > 0
+    ? { points, minX, maxX, minZ, maxZ, winding, holes }
+    : { points, minX, maxX, minZ, maxZ, winding };
 }
 
 /** Axis-aligned rectangle as an obstacle. */
@@ -67,6 +72,13 @@ export function pointInPolygon(p: Vec2, points: readonly Vec2[]): boolean {
   return inside;
 }
 
+/** True if `p` is inside the obstacle's outline and outside all of its holes. */
+export function pointInObstacle(p: Vec2, ob: Obstacle): boolean {
+  if (!pointInPolygon(p, ob.points)) return false;
+  if (ob.holes) for (const h of ob.holes) if (pointInPolygon(p, h.points)) return false;
+  return true;
+}
+
 /**
  * If a circle (centre `p`, radius `r`) overlaps the obstacle, return the nearest non-overlapping
  * centre position; otherwise `null`. A centre that is inside the polygon is pushed out through the
@@ -76,20 +88,26 @@ export function pushOutOfObstacle(p: Vec2, r: number, ob: Obstacle): Vec2 | null
   if (p.x < ob.minX - r || p.x > ob.maxX + r || p.z < ob.minZ - r || p.z > ob.maxZ + r) {
     return null;
   }
-  const pts = ob.points;
   let bestD2 = Infinity;
   let best: Vec2 = p;
   let bestEdge = 0;
-  for (let i = 0; i < pts.length; i++) {
-    const q = closestPointOnSegment(p, pts[i]!, pts[(i + 1) % pts.length]!);
-    const d2 = (q.x - p.x) ** 2 + (q.z - p.z) ** 2;
-    if (d2 < bestD2) {
-      bestD2 = d2;
-      best = q;
-      bestEdge = i;
+  let bestRing: Obstacle = ob;
+  const scan = (ring: Obstacle) => {
+    const pts = ring.points;
+    for (let i = 0; i < pts.length; i++) {
+      const q = closestPointOnSegment(p, pts[i]!, pts[(i + 1) % pts.length]!);
+      const d2 = (q.x - p.x) ** 2 + (q.z - p.z) ** 2;
+      if (d2 < bestD2) {
+        bestD2 = d2;
+        best = q;
+        bestEdge = i;
+        bestRing = ring;
+      }
     }
-  }
-  const inside = pointInPolygon(p, pts);
+  };
+  scan(ob);
+  if (ob.holes) for (const h of ob.holes) scan(h);
+  const inside = pointInObstacle(p, ob);
   if (!inside && bestD2 >= r * r) return null;
 
   if (!inside && bestD2 > EPS) {
@@ -97,15 +115,18 @@ export function pushOutOfObstacle(p: Vec2, r: number, ob: Obstacle): Vec2 | null
     const d = Math.sqrt(bestD2);
     return { x: best.x + ((p.x - best.x) / d) * r, z: best.z + ((p.z - best.z) / d) * r };
   }
-  // Inside (or exactly on the boundary): leave through the nearest edge along its outward normal.
+  // Inside (or exactly on the boundary): leave through the nearest edge, out of the solid. That is
+  // the ring's outward normal for the outline and the opposite way (into the courtyard) for a hole.
+  const pts = bestRing.points;
   const a = pts[bestEdge]!;
   const b = pts[(bestEdge + 1) % pts.length]!;
   const ex = b.x - a.x;
   const ez = b.z - a.z;
   const len = Math.hypot(ex, ez) || 1;
   // For positive shoelace area the outward normal of edge (ex, ez) is (ez, -ex) / len.
-  const nx = (ob.winding * ez) / len;
-  const nz = (-ob.winding * ex) / len;
+  const sgn = bestRing === ob ? ob.winding : -bestRing.winding;
+  const nx = (sgn * ez) / len;
+  const nz = (-sgn * ex) / len;
   return { x: best.x + nx * r, z: best.z + nz * r };
 }
 
@@ -198,6 +219,33 @@ export function segmentInsideIntervals(
       if (last && Math.abs(last[1] - t0) < EPS) last[1] = t1;
       else out.push([t0, t1]);
     }
+  }
+  return out;
+}
+
+/** Remove the intervals `cut` (sorted, disjoint) from `keep` (sorted, disjoint). */
+export function subtractIntervals(
+  keep: readonly [number, number][],
+  cut: readonly [number, number][],
+): [number, number][] {
+  const out: [number, number][] = [];
+  for (const [k0, k1] of keep) {
+    let lo = k0;
+    for (const [c0, c1] of cut) {
+      if (c1 <= lo || c0 >= k1) continue;
+      if (c0 > lo) out.push([lo, c0]);
+      lo = Math.max(lo, c1);
+    }
+    if (lo < k1) out.push([lo, k1]);
+  }
+  return out;
+}
+
+/** Like `segmentInsideIntervals`, but for the solid part of an obstacle (outline minus holes). */
+export function segmentSolidIntervals(a: Vec2, b: Vec2, ob: Obstacle): [number, number][] {
+  let out = segmentInsideIntervals(a, b, ob.points);
+  if (ob.holes) {
+    for (const h of ob.holes) out = subtractIntervals(out, segmentInsideIntervals(a, b, h.points));
   }
   return out;
 }

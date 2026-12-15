@@ -40,10 +40,11 @@ export interface WallHit {
   wallTop: number;
 }
 
-/** Nearest walls (outline and courtyard rings of every drawn volume) to a point, closest first. */
+/** Nearest walls (outline and courtyard rings of the main volume) to a point, closest first. */
 export function nearestWalls(b: WorldBuilding, x: number, z: number): WallHit[] {
   const hits: WallHit[] = [];
-  for (const vol of buildingVolumes(b)) {
+  // Doors go on the building's own walls; parts (towers, rotundas) mostly sit inside or on them.
+  for (const vol of buildingVolumes(b).slice(0, 1)) {
     const rings: [readonly Vec2[], 1 | -1][] = [
       [vol.outline, 1],
       ...vol.holes.map((h): [readonly Vec2[], 1 | -1] => [h, -1]),

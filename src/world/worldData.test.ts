@@ -95,11 +95,16 @@ describe('worldData parsing', () => {
     expect(a.top).toBeCloseTo(15);
     expect(a.area).toBeCloseTo(400);
     expect(buildingVolumes(a)).toHaveLength(1);
+    expect(buildingVolumes(a)[0]!.holes).toHaveLength(1);
     const c = buildings[1]!;
     expect(c.named).toBe(false);
     expect(c.parts).toHaveLength(2);
     expect(c.parts[1]!.minHeight).toBe(3);
-    expect(buildingVolumes(c)).toBe(c.parts);
+    // The main outline (flagged) comes first, then each part.
+    const vols = buildingVolumes(c);
+    expect(vols).toHaveLength(3);
+    expect(vols[0]).toMatchObject({ main: true, height: 20, minHeight: 0, outline: c.outline });
+    expect(vols.slice(1)).toEqual(c.parts);
   });
 
   it('footprintBase is the lowest ground under the footprint', () => {
