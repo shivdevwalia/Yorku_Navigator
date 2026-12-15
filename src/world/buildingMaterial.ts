@@ -108,8 +108,14 @@ float bNoise(vec2 p) {
     diffuseColor.rgb = roof;
   } else if (part > 1.5 && part < 2.5) {
     diffuseColor.rgb = mix(wall, uLip, 0.85); // parapet cap
-  } else if (part > 2.5) {
+  } else if (part > 2.5 && part < 3.5) {
     diffuseColor.rgb = mix(wall, uRoof, uRoofMix * 0.6) * 0.86; // inside of the parapet
+  } else if (part > 3.5 && part < 4.5) {
+    diffuseColor.rgb = wall * (0.97 + 0.05 * bNoise(vBPos.xy * 0.7 + vBPos.zz * 0.7)); // gable wall, no windows
+  } else if (part > 4.5 && part < 5.5) {
+    diffuseColor.rgb = wall * (0.93 + 0.12 * bNoise(vBPos.xz * 0.9)); // roof in its own colour
+  } else if (part > 5.5) {
+    diffuseColor.rgb = wall; // rooftop box
   } else {
     vec3 N = normalize(vBNormal);
     vec2 tangent = vec2(-N.z, N.x);
@@ -176,7 +182,7 @@ if (abs(vBInfo.x - uHighlight) < 0.5) {
 }`,
       );
   };
-  material.customProgramCacheKey = () => 'yorku-building-v3';
+  material.customProgramCacheKey = () => 'yorku-building-v4';
 
   const width = b.outline.width;
   const outlineScale = { value: 1 };
