@@ -39,7 +39,7 @@ totalEmissiveRadiance += vec3(${r}, ${g}, ${b}) * vGlow.x * (1.0 - vGlow.y) * (0
       '#include <opaque_fragment>',
       `#include <opaque_fragment>
 if (vGlow.y > 0.5) {
-  float poolA = vGlow.x * vGlow.x * 0.55 * uNight;
+  float poolA = vGlow.x * (0.4 + 0.6 * vGlow.x) * 0.8 * uNight;
   if (poolA < 0.01) discard;
   gl_FragColor = vec4(${r}, ${g * 0.96}, ${b * 0.8}, poolA);
 }`,

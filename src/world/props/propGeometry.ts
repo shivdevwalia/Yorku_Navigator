@@ -85,14 +85,14 @@ function lamp(): THREE.BufferGeometry {
   const reach = 0.85;
   const parts: Part[] = [
     { geo: cyl(0.17, 0.2, 0.45, 6), color: S.metal, pos: [0, 0.22, 0] }, // base
-    { geo: cyl(0.06, 0.09, H, 6, true), color: S.lampPole, pos: [0, H / 2, 0] }, // pole
+    { geo: cyl(0.08, 0.11, H, 6, true), color: S.lampPole, pos: [0, H / 2, 0] }, // pole
     { geo: box(0.08, 0.08, reach + 0.1), color: S.lampPole, pos: [0, H, reach / 2] }, // arm
-    { geo: box(0.55, 0.12, 0.3), color: S.metal, pos: [0, H + 0.0, reach] }, // lantern hood
-    { geo: box(0.45, 0.1, 0.24), color: S.lantern, pos: [0, H - 0.1, reach], glow: 1 }, // glowing bulb
+    { geo: box(0.72, 0.14, 0.44), color: S.metal, pos: [0, H + 0.0, reach] }, // lantern hood
+    { geo: box(0.62, 0.2, 0.34), color: S.lantern, pos: [0, H - 0.14, reach], glow: 1 }, // glowing bulb
   ];
   // Ground light pool under the lantern: a disc (centre vertex bright, rim 0) shown only at night.
   const seg = 14;
-  const R = 3.4;
+  const R = 4.4;
   const pos: number[] = [];
   const glow: number[] = [];
   for (let i = 0; i < seg; i++) {

@@ -21,6 +21,19 @@ const MESH_STEP = 2;
  * (6 draw calls at most), filled with the instances near the camera only.
  */
 export function Props({ data }: { data: WorldData }) {
+  return propsDisabled() ? null : <PropsLayer data={data} />;
+}
+
+/** `?props=0` hides all props (for before/after measurements). */
+function propsDisabled(): boolean {
+  try {
+    return new URLSearchParams(window.location.search).get('props') === '0';
+  } catch {
+    return false;
+  }
+}
+
+function PropsLayer({ data }: { data: WorldData }) {
   const set = useMemo(
     () =>
       placeProps({
