@@ -8,6 +8,8 @@
  */
 import { parseBuildings } from '../core/data';
 import type { Entrance } from '../core/data';
+import { parseProps } from './props/propsData';
+import type { PropsData } from './props/propsData';
 import { Terrain } from './terrain';
 import type { Vec2 } from './WorldQuery';
 
@@ -84,6 +86,8 @@ export interface WorldData {
   paths: NavPath[];
   /** Navgraph node positions (used to find a spawn point on a walkway). */
   navNodes: Vec2[];
+  /** Mapped street furniture (`props.json`); optional, the world still loads without it. */
+  props?: PropsData;
   /** The raw navgraph JSON, kept so routing can build its graph without fetching it twice. */
   navRaw?: unknown;
   warnings: string[];
@@ -349,6 +353,7 @@ const DATA_FILES = [
   'landuse.json',
   'trees.json',
   'navgraph.json',
+  'props.json',
 ];
 
 async function fetchRetry(url: string, attempts = 3): Promise<Response> {
@@ -382,14 +387,16 @@ export async function loadWorldData(
     return value;
   };
   const json = (r: Response) => r.json() as Promise<unknown>;
-  const [terrainMeta, terrainBin, buildingsRaw, landuseRaw, treesRaw, navRaw] = await Promise.all([
-    get('terrain.json', json),
-    get('terrain.bin', (r) => r.arrayBuffer()),
-    get('buildings.json', json),
-    get('landuse.json', json),
-    get('trees.json', json),
-    get('navgraph.json', json),
-  ]);
+  const [terrainMeta, terrainBin, buildingsRaw, landuseRaw, treesRaw, navRaw, propsRaw] =
+    await Promise.all([
+      get('terrain.json', json),
+      get('terrain.bin', (r) => r.arrayBuffer()),
+      get('buildings.json', json),
+      get('landuse.json', json),
+      get('trees.json', json),
+      get('navgraph.json', json),
+      get('props.json', json).catch(() => null), // optional
+    ]);
   onProgress(done / total, 'Building the campus…');
   const terrain = parseTerrain(terrainMeta, terrainBin);
   const { buildings, warnings } = parseWorldBuildings(buildingsRaw, terrain);
@@ -402,6 +409,7 @@ export async function loadWorldData(
     trees: parseTrees(treesRaw),
     paths: nav.paths,
     navNodes: nav.nodes,
+    props: parseProps(propsRaw),
     navRaw,
     warnings,
   };

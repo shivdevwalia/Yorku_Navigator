@@ -7,6 +7,7 @@ import { buildLanduseGeometry, buildPathGeometries } from './groundLayers';
 import { Landmarks } from './landmarks/Landmarks';
 import { withoutLandmarks } from './landmarks/registry';
 import { lightingState } from './lightingState';
+import { Props } from './props/Props';
 import { useQualitySettings } from './quality';
 import { RENDER_ORDER } from './renderOrder';
 import { createGroundMaterial } from './style/groundMaterial';
@@ -156,6 +157,7 @@ export function WorldMeshes({ data }: { data: WorldData }) {
       />
       <mesh geometry={outline} material={buildingMat.outline} renderOrder={RENDER_ORDER.outline} />
       <Landmarks data={data} material={buildingMat} />
+      <Props data={data} />
     </>
   );
 }
