@@ -54,6 +54,14 @@ export interface Building {
   levels: number | null;
   buildingType: string;
   roofShape: string | null;
+  /** OSM `roof:height` (metres), or `roof:levels` × 1.5 m when only levels are given; omitted when unknown */
+  roofHeight?: number;
+  /** OSM `roof:levels`; omitted when unknown */
+  roofLevels?: number;
+  /** OSM `roof:colour` as `#rrggbb`; omitted when unknown */
+  roofColour?: string;
+  /** OSM `building:colour` (or `colour`) as `#rrggbb`; omitted when unknown */
+  buildingColour?: string;
   baseY: number;
   area: number;
   entrances: Entrance[];
@@ -115,6 +123,9 @@ export function loadOverrides(): Overrides {
 // -------------------------------------------------------------------------------------------
 // Heights
 // -------------------------------------------------------------------------------------------
+/** metres of roof per `roof:levels` when no `roof:height` is given */
+const ROOF_LEVEL_HEIGHT = 1.5;
+
 const DEFAULT_HEIGHT: Record<string, number> = {
   house: 8,
   detached: 8,
@@ -166,6 +177,24 @@ export function parseMeters(v: string | undefined): number | null {
   const n = parseFloat(m[1]);
   if (!(n > 0)) return null;
   return m[2] && (m[2].toLowerCase() === 'ft' || m[2] === "'") ? n * 0.3048 : n;
+}
+
+const NAMED_COLOURS: Record<string, string> = {
+  white: '#ffffff', black: '#222222', grey: '#808080', gray: '#808080', silver: '#c0c0c0', lightgrey: '#d3d3d3', lightgray: '#d3d3d3',
+  darkgrey: '#555555', darkgray: '#555555', red: '#c0392b', brown: '#8b5a2b', beige: '#e8d9b5', tan: '#d2b48c', cream: '#f5efd0',
+  yellow: '#f0d040', orange: '#e8892a', green: '#4a9a4a', darkgreen: '#2f6b3a', teal: '#2a9d9d', blue: '#3a6fc0', lightblue: '#8ec5ee',
+  navy: '#1f2f6a', purple: '#7b4aa0', pink: '#e89ab0', maroon: '#7a2a2a', bronze: '#a0703a', copper: '#b8714a', gold: '#d4af37',
+};
+/** OSM colour value (CSS name from the OSM list, or #rgb / #rrggbb) -> `#rrggbb`; null if not understood. */
+export function parseColour(v: string | undefined): string | null {
+  if (!v) return null;
+  const s = v.trim().toLowerCase().replace(/[\s_-]+/g, '');
+  const hex = s.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/);
+  if (hex) {
+    const h = hex[1]!;
+    return '#' + (h.length === 3 ? h.split('').map((c) => c + c).join('') : h);
+  }
+  return NAMED_COLOURS[s] ?? null;
 }
 
 function parseLevels(v: string | undefined): number | null {
@@ -386,6 +415,10 @@ export function buildBuildings(osm: OsmData, massing: MassingPoly[], overrides: 
     const levels = parseLevels(t['building:levels']);
     let buildingType = t.building === 'yes' && t.amenity === 'shelter' ? 'shelter' : t.building!;
 
+    const roofLevels = parseLevels(t['roof:levels']);
+    const roofHeight = parseMeters(t['roof:height']) ?? (roofLevels ? roofLevels * ROOF_LEVEL_HEIGHT : null);
+    const roofColour = parseColour(t['roof:colour']);
+    const buildingColour = parseColour(t['building:colour'] ?? t.colour);
     const b: Building = {
       id: r.id,
       name,
@@ -397,6 +430,10 @@ export function buildBuildings(osm: OsmData, massing: MassingPoly[], overrides: 
       levels,
       buildingType,
       roofShape: t['roof:shape'] ?? null,
+      ...(roofHeight ? { roofHeight: r2(roofHeight) } : {}),
+      ...(roofLevels ? { roofLevels } : {}),
+      ...(roofColour ? { roofColour } : {}),
+      ...(buildingColour ? { buildingColour } : {}),
       baseY: 0,
       area: Math.round(area),
       entrances: [],
