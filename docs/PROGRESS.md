@@ -134,7 +134,9 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   collision) when props on, 15 mapped shelters get shelter-prop runs facing the road. 3D/phone sheets not seen on a
   real display. 592 tests.
 - **In flight** (2026-12-16):
-  - `feat/p8-e2e` (wave 17, task `…5cef83c9…`): Playwright e2e smoke tests (`npm run e2e`, SwiftShader WebGL) for
+  - `feat/p8-e2e` ([#29](https://github.com/shivdevwalia/Yorku_Navigator/pull/29) draft, wave 17): first agent ended
+    early (stopped while waiting on a background test run); resumed by task `…b05ab9bf…` in the old worktree
+    `t3-8a757d41-6e3999dbf2662da8`. Scaffold + CSP fix (blob:/wasm) pushed. Playwright e2e smoke tests (`npm run e2e`, SwiftShader WebGL) for
     load/no console errors/CSP, search→route, deep links, panels/keys, modes, intro, tutorial, 2D mode, settings
     persistence, phone overlap; CI job; screenshots as first real visual check; fixes small bugs, reports big ones.
   - Second slot intentionally idle until e2e reports; then a bug-fix agent for its "Issues found".
@@ -174,7 +176,7 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | 14 | Accessibility, settings, 2D map, deploy prep | `feat/p8-a11y` | [#26](https://github.com/shivdevwalia/Yorku_Navigator/pull/26) | merged (relaunched once after rate limit) |
 | 15 | Download size, bundle split, data compaction | `feat/p8-perf` | [#27](https://github.com/shivdevwalia/Yorku_Navigator/pull/27) | merged |
 | 16 | UX polish follow-ups (sheets, minimap dots, intro, 2D, shelters) | `feat/p8-polish` | [#28](https://github.com/shivdevwalia/Yorku_Navigator/pull/28) | merged |
-| 17 | Playwright e2e smoke tests + QA sweep + CI job | `feat/p8-e2e` | — | in progress |
+| 17 | Playwright e2e smoke tests + QA sweep + CI job | `feat/p8-e2e` | [#29](https://github.com/shivdevwalia/Yorku_Navigator/pull/29) | in progress (resumed once) |
 | 7 | Deterministic test suite under load | `feat/p1-test-stability` | [#13](https://github.com/shivdevwalia/Yorku_Navigator/pull/13) | merged |
 
 ## Known follow-ups
@@ -199,6 +201,7 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 - Landmarks: Ross's ramp not modelled; shapes from OSM outlines + general knowledge (no photo reference).
 - Props: the 15 OSM bus-shelter buildings still render as generic boxes (could be hidden and replaced by the
   shelter prop); OSM lamps/benches without direction face the nearest walkway, so a few may face a road.
+- Agents must run long tests in the foreground: one agent ended its turn waiting on a background monitor (= finished).
 - Agents' pushes can fail silently: briefs must require `git status -sb` (not "ahead") after each push; check the
   PR head matches the agent's worktree before merging.
 - Roofs: ridges run along each footprint's long axis (terrace rows get ridges along the row); no domes in real data.
