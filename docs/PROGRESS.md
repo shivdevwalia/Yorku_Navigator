@@ -112,17 +112,25 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   (unofficial student project, OSM ODbL, Toronto OGL, AWS Terrain Tiles, Kenney CC0, MIT libs), corner OSM
   attribution inside `HelpUI` (inside the intro-hidden HUD wrapper). Opening help closes classes/quests/progress and
   swallows all keys. Not checked visually (headless preview stuck on loading screen). 558 tests.
+  Accessibility + deploy prep (PR #26): settings panel (`src/ui/settings/`, gear / `,`: quality Auto/High/Low,
+  reduced motion, text size, high contrast, volume, route units, 2D toggle; localStorage). Reduced motion skips intro,
+  fly-to and confetti, makes camera hand-offs instant, stills beacon/collectibles, snow 25%, CSS animations off. WCAG
+  contrast fixes, focus rings, pinch zoom allowed, aria-labels, dialogs role/aria-modal, `aria-live` turn
+  announcements. Plain 2D map `src/map2d/` (`?mode=2d`, settings, auto when no WebGL): search, route line, text turns,
+  pan/zoom, opt-in location, OSM credit; never loads the 3D chunk. `src/audio/season.ts` removed — audio uses world
+  season (winter = Dec–Feb). `vercel.json`, `netlify.toml` (SPA fallback, caching, CSP verified locally),
+  `docs/DEPLOY.md`. Build 4.5 MB raw / ~2.4 MB gzip (budget 15 MB). 576 tests.
 - **In flight** (2026-12-16):
-  - `feat/p8-a11y` (wave 14, task `…7d6dd3ea…`, relaunched after rate limit): settings panel (`,`), reduced motion,
-    WCAG AA contrast + aria + live turn announcements, plain 2D map (`?mode=2d`, auto when no WebGL), season unify
-    (remove `src/audio/season.ts`), deploy prep (`vercel.json`, `netlify.toml`, `docs/DEPLOY.md`). Owns
-    `src/ui/settings/`, `src/map2d/`.
   - `feat/p8-perf` (wave 15, task `…25567763…`): size report (`npm run size`, `docs/PERF.md`), vendor chunk split +
     lazy features, data quantization/compaction, GLB compression + on-demand characters, optional service worker;
     also fixes help modal swallowing keyup (stuck fly keys). Owns `vite.config.ts`, `scripts/`, data format/loaders.
-- **Next up:** after these two, remaining Phase 8 items need the user: real-GPU/phone perf pass (F3, Low vs High),
-  actual deploy + domain, analytics choice, testing with first-year students. Possible agent work meanwhile: KTX2/mesh
-  compression + bundle split, minimap collectible dots, phone-friendly game panels, intro path polish.
+  - `feat/p8-polish` (wave 16, task `…f33c4412…`): phone bottom sheets for game/classes panels, minimap collectible
+    dots, intro path polish (less fog in opener, Vari Hall clearance, maybe Pioneer Village), 2D map click-to-set
+    From/To + suggestions close, hide generic OSM bus-shelter boxes.
+- **Next up:** after perf + polish, agent-doable work is mostly exhausted. Remaining Phase 8 items need the user:
+  real-GPU/phone FPS check (F3, Low vs High), choosing a host and deploying (`docs/DEPLOY.md`), custom domain,
+  analytics choice (e.g. Plausible), testing with first-year students, answers to the open questions below.
+  Optional agent work: contrast of 3D labels, ground-check data issues, React 19 + R3F 9 upgrade.
 
 ## Work log
 
@@ -152,11 +160,13 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | 11 | Bike + fly modes, intro follow-ups | `feat/p7-modes` | [#23](https://github.com/shivdevwalia/Yorku_Navigator/pull/23) | merged (after conflict-fix agent merged main twice) |
 | 12 | Achievements, quests, collectibles, progress | `feat/p7-game` | [#24](https://github.com/shivdevwalia/Yorku_Navigator/pull/24) | merged |
 | 13 | Onboarding tutorial, help sheet, About/attribution | `feat/p8-onboarding` | [#25](https://github.com/shivdevwalia/Yorku_Navigator/pull/25) | merged (after conflict fix) |
-| 14 | Accessibility, settings, 2D map, deploy prep | `feat/p8-a11y` | — | in progress |
+| 14 | Accessibility, settings, 2D map, deploy prep | `feat/p8-a11y` | [#26](https://github.com/shivdevwalia/Yorku_Navigator/pull/26) | merged (relaunched once after rate limit) |
 | 15 | Download size, bundle split, data compaction | `feat/p8-perf` | — | in progress |
+| 16 | UX polish follow-ups (sheets, minimap dots, intro, 2D, shelters) | `feat/p8-polish` | — | in progress |
 | 7 | Deterministic test suite under load | `feat/p1-test-stability` | [#13](https://github.com/shivdevwalia/Yorku_Navigator/pull/13) | merged |
 
 ## Known follow-ups
+- A11y: 3D-scene text (building labels) contrast not measured; reduced-motion 3D paths only checked headless.
 - Game: no minimap dots for collectibles; panels are centred modals (cover search bar on phones while open); no
   screenshots; Marathon/Night Owl/Snow Day/Commuter/Speedrunner only unit-tested. Frost/Bronfman libraries not in data.
 - Intro: opening shot ~half fog/sky; Vari Hall pass close to wing roofs; Pioneer Village station not on the path.
