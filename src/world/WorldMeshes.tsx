@@ -15,8 +15,7 @@ import { useQualitySettings } from './quality';
 import { RENDER_ORDER } from './renderOrder';
 import { createGroundMaterial } from './style/groundMaterial';
 import { STYLE } from './style/style';
-import { createTreeMaterial } from './style/styleMaterials';
-import { seasonState } from './season/seasonState';
+import { createTreeDepthMaterial, createTreeMaterial } from './style/styleMaterials';
 import { buildTerrainGeometry, decimateTerrain } from './terrainMesh';
 import { buildTreeGeometries } from './treeGeometry';
 import { placeTrees, TREE_VARIANTS } from './treePlacement';
@@ -198,8 +197,10 @@ export function Trees({ data }: { data: WorldData }) {
   );
   useDispose(materials.leafy);
   useDispose(materials.evergreen);
-  // Bare winter trees would cast solid canopy shadows (the depth pass ignores the leaf cut-outs).
-  const leafyShadows = treeShadows && seasonState.look.leaves > 0.5;
+  // The shadow pass must cut out the same fallen leaves as the colour pass (bare winter trees cast
+  // a trunk-and-twigs shadow, leafy ones their canopy), so deciduous trees get a matching depth material.
+  const leafyDepth = useMemo(() => createTreeDepthMaterial(), []);
+  useDispose(leafyDepth);
 
   return (
     <>
@@ -209,7 +210,8 @@ export function Trees({ data }: { data: WorldData }) {
           geometry={geometries[v]!}
           material={v === 1 ? materials.evergreen : materials.leafy}
           trees={trees}
-          castShadow={v === 1 ? treeShadows : leafyShadows}
+          depthMaterial={v === 1 ? undefined : leafyDepth}
+          castShadow={treeShadows}
         />
       ))}
     </>
@@ -219,11 +221,13 @@ export function Trees({ data }: { data: WorldData }) {
 function TreeVariant({
   geometry,
   material,
+  depthMaterial,
   trees,
   castShadow,
 }: {
   geometry: THREE.BufferGeometry;
   material: THREE.Material;
+  depthMaterial?: THREE.Material;
   trees: ReturnType<typeof placeTrees>;
   castShadow: boolean;
 }) {
@@ -263,6 +267,7 @@ function TreeVariant({
     <instancedMesh
       ref={ref}
       args={[geometry, material, trees.length]}
+      customDepthMaterial={depthMaterial}
       castShadow={castShadow}
       receiveShadow
     />
