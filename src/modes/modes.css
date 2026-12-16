@@ -1,7 +1,7 @@
 .mode-btns {
   position: fixed;
   left: 50%;
-  bottom: max(12px, env(safe-area-inset-bottom));
+  bottom: var(--hud-bottom);
   transform: translateX(-50%);
   display: flex;
   gap: 8px;
@@ -50,7 +50,7 @@
 .drone-vert {
   position: fixed;
   right: max(20px, env(safe-area-inset-right));
-  bottom: calc(max(12px, env(safe-area-inset-bottom)) + var(--mm-size, 130px) + 110px);
+  bottom: calc(var(--hud-bottom) + var(--mm-size, 130px) + 110px);
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -60,7 +60,7 @@
 .mode-notice {
   position: fixed;
   left: 50%;
-  bottom: calc(max(12px, env(safe-area-inset-bottom)) + 56px);
+  bottom: calc(var(--hud-bottom) + 64px);
   transform: translateX(-50%);
   max-width: min(90vw, 420px);
   padding: 8px 14px;
@@ -85,4 +85,23 @@
   visibility: hidden;
   pointer-events: none;
   transition: none;
+}
+
+/* Tablets and phones: the minimap needs the bottom-right and the centre is too narrow for both,
+   so the mode buttons sit bottom-left (compact, 44 px tall). */
+@media (max-width: 900px) {
+  .mode-btns {
+    left: var(--m-l);
+    transform: none;
+  }
+  .mode-btn {
+    min-height: 44px;
+    padding: 6px 12px;
+  }
+  .mode-notice {
+    left: var(--m-l);
+    transform: none;
+    max-width: calc(100vw - var(--m-l) - var(--m-r) - var(--mm-size, 130px) - 12px);
+    text-align: left;
+  }
 }

@@ -116,6 +116,7 @@ export function TouchControls() {
         onPointerUp={onLookUp}
         onPointerCancel={onLookUp}
       />
+      {!stick && <div className="joy-ghost" aria-hidden="true" />}
       {stick && (
         <>
           <div className="joy-base" style={{ left: stick.bx, top: stick.by }} />

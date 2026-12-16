@@ -7,7 +7,7 @@ export default defineConfig({
   testDir: './e2e',
   timeout: 120_000,
   expect: { timeout: 30_000 },
-  fullyParallel: false,
+  fullyParallel: true, // tests are independent; lets --shard balance by test (workers stays 1 per machine)
   workers: 1,
   retries: process.env.CI ? 2 : 0,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',

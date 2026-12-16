@@ -53,7 +53,9 @@ export function App() {
         </Suspense>
       )}
       <LabelLayer />
-      <div className="overlay">YorkU Navigator — work in progress</div>
+      <div className="overlay">
+        YorkU Navigator<span className="wip"> — work in progress</span>
+      </div>
       {/* The HUD stays hidden during the intro flyover and fades in at the hand-off. */}
       <div className={`hud-fade${introActive ? ' hidden' : ''}`}>
         <CharacterPicker />

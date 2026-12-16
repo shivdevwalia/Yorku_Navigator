@@ -1,8 +1,8 @@
 /* Game layer: buttons under "My classes" (left), panels, toasts. */
 .game-fabs {
   position: fixed;
-  left: max(12px, env(safe-area-inset-left));
-  top: calc(max(12px, env(safe-area-inset-top)) + 98px);
+  left: var(--m-l);
+  top: calc(var(--m-t) + 98px);
   z-index: 25;
   display: flex;
   flex-direction: column;
@@ -37,8 +37,8 @@
 
 .game-chip {
   position: fixed;
-  left: max(12px, env(safe-area-inset-left));
-  top: calc(max(12px, env(safe-area-inset-top)) + 98px + 88px);
+  left: var(--m-l);
+  top: calc(var(--m-t) + 98px + 88px);
   z-index: 24;
   max-width: min(260px, calc(100vw - 100px));
   padding: 6px 10px;
@@ -212,7 +212,7 @@
 .game-toasts {
   position: fixed;
   left: 50%;
-  bottom: calc(max(12px, env(safe-area-inset-bottom)) + 150px);
+  bottom: calc(var(--hud-bottom) + 150px);
   transform: translateX(-50%);
   z-index: 50;
   display: flex;
@@ -293,5 +293,35 @@
   }
   :root[data-contrast='high'] .game-panel::before {
     background: #000;
+  }
+}
+
+@media (max-width: 900px) {
+  .game-fabs {
+    top: var(--row-strip);
+    left: calc(var(--m-l) + 48px);
+    flex-direction: row;
+  }
+  .game-fab {
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+    padding: 0;
+    text-align: center;
+  }
+  .game-fab span {
+    display: none;
+  }
+  /* Active-quest chip: beside the strip (two lines at most). */
+  .game-chip {
+    top: var(--row-strip);
+    left: calc(var(--m-l) + 144px);
+    max-width: calc(100vw - var(--m-l) - var(--m-r) - 144px);
+    max-height: 40px;
+    box-sizing: border-box;
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
   }
 }

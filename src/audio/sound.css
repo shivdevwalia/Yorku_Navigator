@@ -1,7 +1,7 @@
 .sound-ctl {
   position: fixed;
-  top: calc(max(12px, env(safe-area-inset-top)) + 46px);
-  right: max(12px, env(safe-area-inset-right));
+  top: calc(var(--m-t) + 46px);
+  right: var(--m-r);
   z-index: 9;
   display: flex;
   align-items: center;
@@ -45,4 +45,17 @@
   width: 84px;
   opacity: 1;
   margin: 0 8px 0 2px;
+}
+
+/* Tablets and phones: top row, left of settings and help (right to left: character, help, settings, sound). */
+@media (max-width: 900px) {
+  .sound-ctl {
+    top: var(--row-icons);
+    right: calc(var(--m-r) + 138px);
+    padding: 0;
+  }
+  .sound-btn {
+    width: 40px;
+    height: 40px;
+  }
 }

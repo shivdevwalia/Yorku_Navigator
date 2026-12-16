@@ -265,6 +265,7 @@ export function ClassesPanel() {
     <>
       <button
         className="cls-fab"
+        aria-label="My classes (C)"
         onClick={() => useClassesStore.getState().setOpen(!open)}
         aria-expanded={open}
         title="My classes (C)"
