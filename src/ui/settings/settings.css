@@ -182,3 +182,33 @@
   white-space: nowrap;
   border: 0;
 }
+
+/* The search input itself has no outline; ring the whole bar instead. */
+.nav-search:focus-within {
+  outline: 3px solid var(--ui-focus);
+  outline-offset: 2px;
+}
+
+/* High-contrast mode: solid text and borders on the HUD panels and buttons. */
+:root[data-contrast='high'] .nav-card,
+:root[data-contrast='high'] .nav-search,
+:root[data-contrast='high'] .nav-hud,
+:root[data-contrast='high'] .cls-panel,
+:root[data-contrast='high'] .game-panel {
+  border: 2px solid #000;
+}
+:root[data-contrast='high'] .nav-card,
+:root[data-contrast='high'] .nav-search,
+:root[data-contrast='high'] .cls-panel,
+:root[data-contrast='high'] .game-panel {
+  background: #fff;
+  color: #000;
+}
+:root[data-contrast='high'] .nav-btn,
+:root[data-contrast='high'] .game-btn {
+  border: 2px solid #000;
+}
+:root[data-contrast='high'] .nav-hud {
+  background: #000;
+  color: #fff;
+}

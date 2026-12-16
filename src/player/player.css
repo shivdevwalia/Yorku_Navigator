@@ -124,7 +124,7 @@
   bottom: max(12px, env(safe-area-inset-bottom));
   padding: 6px 12px;
   border-radius: 8px;
-  background: rgba(0, 0, 0, 0.45);
+  background: rgba(0, 0, 0, 0.75);
   color: #fff;
   font-size: 12px;
   pointer-events: none;
