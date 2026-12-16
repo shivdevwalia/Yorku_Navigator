@@ -1,5 +1,6 @@
 import { Canvas, useFrame } from '@react-three/fiber';
 import { useRef } from 'react';
+import { IntroCamera } from '../intro/IntroCamera';
 import { CameraRig } from '../player/CameraRig';
 import { PlayerController } from '../player/PlayerController';
 import { FlyCamera } from '../route/FlyCamera';
@@ -51,6 +52,7 @@ export default function GameCanvas({ data, world, spawn }: Props) {
       <CameraRig world={world} />
       <RouteVisuals world={world} />
       <FlyCamera world={world} />
+      <IntroCamera world={world} buildings={data.buildings} />
       <OverviewCamera terrain={data.terrain} />
       <LabelDriver buildings={data.buildings} />
       <DebugDriver />
