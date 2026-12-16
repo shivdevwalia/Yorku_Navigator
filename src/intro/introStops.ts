@@ -15,8 +15,8 @@ export const INTRO_STOPS: readonly StopSpec[] = [
   { id: 'r9095761', alt: 120, standoff: 190 }, // Sobeys Stadium / Aviva Centre
   { id: 'w239605501', alt: 85, standoff: 150 }, // Bergeron Centre
   { id: 'w29003851', alt: 60, standoff: 110 }, // Scott Library
-  { id: 'w839466831', alt: 65, standoff: 100 }, // Ross Building
-  { id: 'r11524916', alt: 48, standoff: 85 }, // Vari Hall (rotunda)
+  { id: 'w839466831', alt: 90, standoff: 110 }, // Ross Building
+  { id: 'r11524916', alt: 80, standoff: 100 }, // Vari Hall (rotunda)
   { id: 'w144346950', alt: 75, standoff: 120 }, // York Lanes
   { id: 'w560848934', alt: 85, standoff: 140 }, // York University subway station
 ];
@@ -83,10 +83,10 @@ export function buildIntroWaypoints(buildings: readonly StopBuilding[], opts: Op
       centre.z += b.centroid.z / found.length;
     }
     const d = norm2(centre.x - first.look.x, centre.z - first.look.z);
-    const ox = first.pos.x - d.x * 240;
-    const oz = first.pos.z - d.z * 240 + 120;
+    const ox = first.pos.x - d.x * 130;
+    const oz = first.pos.z - d.z * 130 + 60;
     wps.unshift({
-      pos: { x: ox, y: clampY(ox, oz, first.pos.y + 150), z: oz },
+      pos: { x: ox, y: clampY(ox, oz, first.pos.y + 240), z: oz },
       look: { x: centre.x, y: opts.ground(centre.x, centre.z), z: centre.z },
     });
   }
