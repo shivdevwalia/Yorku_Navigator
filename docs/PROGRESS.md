@@ -4,7 +4,8 @@
 every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 
 ## Current status
-- **Current phase:** **Phase 6 (polish + life) started** 2026-12-15. Wave 8 in flight (2 Sonnet agents).
+- **Current phase:** **Phase 6 done** 2026-12-15; **Phase 7 (game features) in progress**. User is away: orchestrator
+  keeps merging and launching autonomously (2 agents at a time).
 - **Built so far:** app scaffold (Vite + React 18 + TS + R3F 8 + drei 9 + zustand), `src/core/geo.ts`
   projection with tests, CI (typecheck, lint, test, build) on GitHub Actions.
   Core navigation lib in `src/core`: `data.ts` (tolerant loaders for navgraph/buildings JSON),
@@ -77,15 +78,20 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   frame High / every 2nd frame + tighter area Low. Post-fx (`@react-three/postprocessing` 2.19.1): bloom + vignette,
   High only, dusk→night only (~+1 ms), never loaded on Low. Snowfall/PostFx mount from `Environment.tsx`.
   Screenshots: docs/screenshots/atmos-*.jpg. 443 tests after merging #18–#20.
+  Intro (PR #22) in `src/intro/`: ~12 s drone flyover (Sobeys Stadium → Bergeron → Scott → Ross → Vari Hall → York
+  Lanes → York U station) descending into the follow camera (same maths as its first frame, no pop); title card +
+  Skip; any input skips (0.6 s glide); input locked; `O` ends it. Plays once (localStorage); `?intro=0` skip,
+  `?intro=1` force (overrides deep links); skipped for `?to=`/`?from=` and reduced motion. No new draws.
+  Screenshots: docs/screenshots/intro-*.jpg. 463 tests.
 - **In flight:**
-  - `feat/p6-intro` (wave 9, 2026-12-15): cinematic drone flyover past landmarks into the follow camera, title card
-    + Skip, once per visit (localStorage), `?intro=0|1`, skipped for deep links and reduced motion; owns `src/intro/`
-    + camera files (CameraRig, cameraState, PlayerController input lock, OverviewCamera, LoadingScreen).
   - `feat/p7-classes` (wave 10, 2026-12-15): "My classes" — room parsing (`CLH 110`), schedule + next class
     (`src/core/schedule.ts`, `room.ts`), paste import, panel (`C`), route to next class, room/floor on destination
     card, `?class=`; also researching and adding missing building codes via overrides.
-- **Next up:** when intro merges Phase 6 is done. Then Phase 7: bike + fly modes (needs camera files → after intro),
-  achievements + orientation quests + collectibles/completion %. At most 2 agents at a time.
+  - `feat/p7-modes` (wave 11, 2026-12-15): bike (`B`) + fly/drone (`V`) modes, biking time, footsteps off when not
+    walking; plus intro follow-ups (hide HUD during intro, quality FPS sampling starts after intro). Owns `src/player/`.
+- **Next up:** achievements + orientation quests + collectibles/completion % (also unify audio season helper with
+  `src/world/season`). Then Phase 8 (onboarding, About/attribution, accessibility/2D map, deploy prep — deploy itself
+  waits for the user). At most 2 agents at a time.
 
 ## Work log
 
@@ -110,11 +116,13 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | 8 | Ambient life: pedestrians, buses, birds | `feat/p6-life` | [#19](https://github.com/shivdevwalia/Yorku_Navigator/pull/19) | merged |
 | 8 | Lighting, post-fx, seasons, wind | `feat/p6-atmosphere` | [#18](https://github.com/shivdevwalia/Yorku_Navigator/pull/18) | merged |
 | 9 | Sound: footsteps by surface, ambient audio | `feat/p6-sound` | [#20](https://github.com/shivdevwalia/Yorku_Navigator/pull/20) | merged |
-| 9 | Cinematic intro flyover | `feat/p6-intro` | — | in progress |
+| 9 | Cinematic intro flyover | `feat/p6-intro` | [#22](https://github.com/shivdevwalia/Yorku_Navigator/pull/22) | merged |
 | 10 | My classes: room parsing, schedule, route to next class | `feat/p7-classes` | — | in progress |
+| 11 | Bike + fly modes, intro follow-ups | `feat/p7-modes` | — | in progress |
 | 7 | Deterministic test suite under load | `feat/p1-test-stability` | [#13](https://github.com/shivdevwalia/Yorku_Navigator/pull/13) | merged |
 
 ## Known follow-ups
+- Intro: opening shot ~half fog/sky; Vari Hall pass close to wing roofs; Pioneer Village station not on the path.
 - Atmosphere: post-fx composer has no MSAA (night edges on High slightly jaggier); winter drops deciduous tree
   shadows (shadow pass ignores leaf cut-outs); season tints eyeballed. Audio still uses its own season helper.
 - Sound: volumes/filters untuned by ear; traffic loudness only from residential/service roads (Keele St etc. not in
@@ -141,8 +149,7 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 - R3F 8 / drei 9 chosen for React 18 compatibility. Consider upgrading to React 19 + R3F 9 later.
 
 ## Remaining work (see IMPLEMENTATION_PLAN.md phases)
-- **Phase 6 — Polish + life:** final lighting/post-fx, seasons (snow), pedestrians on paths, buses on roads,
-  birds, footstep/ambient sound, cinematic intro flyover.
+- **Phase 6 — Polish + life:** done (PRs #18–#20, #22).
 - **Phase 7 — Game features:** bike + fly modes, achievements, orientation quests, collectibles + campus
   completion %, "My classes" (route to a room like CLH 110).
 - **Phase 8 — Launch:** perf pass on a real GPU and phones (user measures FPS with F3 then, Low vs High), quality presets, onboarding, About/attribution
