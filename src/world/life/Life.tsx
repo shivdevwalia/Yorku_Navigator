@@ -28,6 +28,12 @@ import {
   pickFlockSites,
   pickSpawns,
 } from './spawn';
+import { usePlayerStore } from '../../player/playerStore';
+import { getPropSet, propsDisabled } from '../props/propSet';
+import { avoidPlayer } from './avoid';
+import type { Avoid } from './avoid';
+import { buildStops } from './stops';
+import type { StopIndex } from './stops';
 import { createVehicle, placeVehicle, stepVehicle } from './vehicles';
 import type { Vehicle } from './vehicles';
 
@@ -56,6 +62,11 @@ function LifeLayer({ data, world }: { data: WorldData; world: RealWorld }) {
     applyDensityWeights(g, hotspots);
     return g;
   }, [data, blocked, hotspots]);
+  // Buses stop at the bus shelters (props) that sit next to a road.
+  const stops = useMemo(
+    () => buildStops(roadGraph, propsDisabled() ? [] : getPropSet(data).shelter),
+    [roadGraph, data],
+  );
   const solid = useMemo(() => createLifeMaterial(false), []);
   const wings = useMemo(() => createLifeMaterial(true), []);
   useEffect(
@@ -71,7 +82,7 @@ function LifeLayer({ data, world }: { data: WorldData; world: RealWorld }) {
   return (
     <>
       <Pedestrians graph={walkGraph} terrain={terrain} material={solid} />
-      <Traffic graph={roadGraph} terrain={terrain} material={solid} />
+      <Traffic graph={roadGraph} terrain={terrain} material={solid} stops={stops} world={world} />
       <Birds world={world} terrain={terrain} material={wings} />
     </>
   );
@@ -93,6 +104,7 @@ const SHIRTS = [
 ] as const;
 
 const tmp: PointDir = { x: 0, z: 0, dx: 0, dz: 1 };
+const avoid: Avoid = { speed: 1, offX: 0, offZ: 0 };
 
 /** Writes a translation + yaw + uniform scale into column-major instance matrix `i`. */
 function writeYawMatrix(
@@ -131,6 +143,11 @@ interface PedSim {
   speed: number[];
   scale: number[];
   heading: number[];
+  /** Eased sideways step away from the player (m). */
+  offX: number[];
+  offZ: number[];
+  lastX: number[];
+  lastZ: number[];
   ready: boolean;
 }
 
@@ -147,10 +164,22 @@ function updatePedestrians(
   const arr = m.instanceMatrix.array as Float32Array;
   const phases = (m.geometry.getAttribute('aTint') as THREE.BufferAttribute).array as Float32Array;
   const t = lifeTime.value;
+  const pl = usePlayerStore.getState().position;
+  const ease = Math.min(1, dt * 6);
   for (let i = 0; i < n; i++) {
     const w = sim.walkers[i]!;
-    advanceWalker(graph, w, sim.speed[i]! * dt, sim.rng);
+    // Step aside / slow down when the player is close (cheap: one distance test per pedestrian).
+    const px0 = sim.lastX[i]!;
+    const pz0 = sim.lastZ[i]!;
+    avoidPlayer(px0, pz0, pl.x, pl.z, avoid);
+    sim.offX[i] = sim.offX[i]! + (avoid.offX - sim.offX[i]!) * ease;
+    sim.offZ[i] = sim.offZ[i]! + (avoid.offZ - sim.offZ[i]!) * ease;
+    advanceWalker(graph, w, sim.speed[i]! * avoid.speed * dt, sim.rng);
     const p = sampleWalker(graph, w, tmp);
+    sim.lastX[i] = p.x;
+    sim.lastZ[i] = p.z;
+    p.x += sim.offX[i]!;
+    p.z += sim.offZ[i]!;
     const target = Math.atan2(p.dx, p.dz);
     const d = Math.atan2(Math.sin(target - sim.heading[i]!), Math.cos(target - sim.heading[i]!));
     sim.heading[i] = sim.ready ? sim.heading[i]! + d * Math.min(1, dt * 8) : target;
@@ -190,6 +219,10 @@ function Pedestrians({
       speed: walkers.map(() => 1.1 + rng() * 0.5),
       scale: walkers.map(() => 0.92 + rng() * 0.16),
       heading: walkers.map(() => 0),
+      offX: walkers.map(() => 0),
+      offZ: walkers.map(() => 0),
+      lastX: walkers.map(() => 1e6),
+      lastZ: walkers.map(() => 1e6),
       ready: false,
     };
   }, [graph, max]);
@@ -285,12 +318,13 @@ function updateFleet(
   dt: number,
   want: number,
   half: number,
+  stops?: StopIndex,
 ): void {
   if (!mesh) return;
   const n = Math.min(fleet.vehicles.length, want);
   for (let i = 0; i < n; i++) {
     const v = fleet.vehicles[i]!;
-    stepVehicle(graph, v, dt, fleet.rng);
+    stepVehicle(graph, v, dt, fleet.rng, stops);
     setVehicleMatrix(mesh, i, v, half, terrain);
   }
   mesh.count = n;
@@ -302,10 +336,14 @@ function Traffic({
   graph,
   terrain,
   material,
+  stops,
+  world,
 }: {
   graph: LifeGraph;
   terrain: Terrain;
   material: THREE.Material;
+  stops: StopIndex;
+  world: RealWorld;
 }) {
   const maxBuses = LIFE_COUNTS.high.buses;
   const maxCars = LIFE_COUNTS.high.cars;
@@ -338,9 +376,21 @@ function Traffic({
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.1);
     const counts = LIFE_COUNTS[useQualityStore.getState().quality];
-    updateFleet(busMesh.current, buses, graph, terrain, dt, counts.buses, 4.5);
+    updateFleet(busMesh.current, buses, graph, terrain, dt, counts.buses, 4.5, stops);
     updateFleet(carMesh.current, cars, graph, terrain, dt, counts.cars, 2);
+    // Buses and cars are solid for the player (small dynamic obstacle list in RealWorld).
+    const dyn = world.dynamic;
+    dyn.clear();
+    for (let i = 0; i < Math.min(buses.vehicles.length, counts.buses); i++) {
+      const v = buses.vehicles[i]!;
+      dyn.addVehicle(v.x, v.z, v.heading, 4.5, 1.3);
+    }
+    for (let i = 0; i < Math.min(cars.vehicles.length, counts.cars); i++) {
+      const v = cars.vehicles[i]!;
+      dyn.addVehicle(v.x, v.z, v.heading, 2, 1);
+    }
   });
+  useEffect(() => () => world.dynamic.clear(), [world]);
 
   if (graph.edges.length === 0) return null;
   return (

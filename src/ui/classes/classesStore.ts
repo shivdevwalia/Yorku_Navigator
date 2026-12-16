@@ -43,7 +43,8 @@ export const useClassesStore = create<ClassesState>((set, get) => {
 
 /** Opening quests / progress closes the classes panel (one panel at a time). */
 useGameStore.subscribe((g) => {
-  if (g.panel !== 'none' && useClassesStore.getState().open) useClassesStore.setState({ open: false });
+  if (g.panel !== 'none' && useClassesStore.getState().open)
+    useClassesStore.setState({ open: false });
 });
 
 /** Parses a class location against the loaded campus (building is null until the world is ready). */

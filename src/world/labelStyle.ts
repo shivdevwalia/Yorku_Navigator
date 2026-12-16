@@ -32,7 +32,11 @@ export function over(fg: string, bg: string, alpha: number): string {
   return (
     '#' +
     f
-      .map((c, i) => Math.round(c * alpha + b[i]! * (1 - alpha)).toString(16).padStart(2, '0'))
+      .map((c, i) =>
+        Math.round(c * alpha + b[i]! * (1 - alpha))
+          .toString(16)
+          .padStart(2, '0'),
+      )
       .join('')
   );
 }

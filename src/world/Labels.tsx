@@ -21,14 +21,16 @@ function labelWidth(text: string, large: boolean): number {
   if (large !== measuredLarge) {
     widths.clear();
     measuredLarge = large;
-    if (measureCtx) measureCtx.font = `700 ${large ? LABEL_FONT_PX_LARGE : LABEL_FONT_PX}px system-ui, sans-serif`;
+    if (measureCtx)
+      measureCtx.font = `700 ${large ? LABEL_FONT_PX_LARGE : LABEL_FONT_PX}px system-ui, sans-serif`;
   }
   let w = widths.get(text);
   if (w === undefined) {
     if (measureCtx === undefined) {
       try {
         measureCtx = document.createElement('canvas').getContext('2d');
-        if (measureCtx) measureCtx.font = `700 ${measuredLarge ? LABEL_FONT_PX_LARGE : LABEL_FONT_PX}px system-ui, sans-serif`;
+        if (measureCtx)
+          measureCtx.font = `700 ${measuredLarge ? LABEL_FONT_PX_LARGE : LABEL_FONT_PX}px system-ui, sans-serif`;
       } catch {
         measureCtx = null;
       }
@@ -78,8 +80,7 @@ export function LabelDriver({ buildings }: { buildings: readonly WorldBuilding[]
       const sy = ((1 - v.y) / 2) * size.height;
       const w = labelWidth(b.name, large);
       // The label is anchored at its bottom centre (translate(-50%, -100%)).
-      if (!tryPlace(rects, { x0: sx - w / 2, x1: sx + w / 2, y0: sy - lh, y1: sy }))
-        continue;
+      if (!tryPlace(rects, { x0: sx - w / 2, x1: sx + w / 2, y0: sy - lh, y1: sy })) continue;
       const el = pool[used++]!;
       if (el.textContent !== b.name) el.textContent = b.name;
       el.style.display = 'block';

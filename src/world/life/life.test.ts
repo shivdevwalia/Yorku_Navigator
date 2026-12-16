@@ -12,6 +12,9 @@ import {
   pickSpawns,
 } from './spawn';
 import { createVehicle, placeVehicle, stepVehicle } from './vehicles';
+import { avoidPlayer, AVOID_RADIUS } from './avoid';
+import type { Avoid } from './avoid';
+import { buildStops, nextStop, STOP_DWELL_MAX, STOP_DWELL_MIN } from './stops';
 
 // A "T": nodes 0 —— 1 —— 2 along x, and 1 → 3 going south (z), plus a road edge 2 → 4.
 const RAW = {
@@ -186,5 +189,79 @@ describe('birds', () => {
     birdPose(f, 0, 100.01, b);
     const yaw = Math.atan2(b.x - a.x, b.z - a.z);
     expect(Math.cos(yaw - a.yaw)).toBeGreaterThan(0.95);
+  });
+});
+
+describe('bus stops', () => {
+  const g = buildLifeGraph(RAW, { kinds: new Set(['road']) });
+  // The only road edge runs (200,0) -> (200,100).
+  const stops = buildStops(g, [
+    { x: 204, z: 50 }, // 4 m from the road, middle
+    { x: 205, z: 53 }, // same cluster: merged
+    { x: 500, z: 500 }, // far: ignored
+  ]);
+
+  it('snaps shelters to the road, merges clusters, ignores far ones', () => {
+    expect(stops.count).toBe(1);
+    const s = [...stops.byEdge.values()][0]![0]!;
+    expect(s.d).toBeCloseTo(50, 0);
+  });
+
+  it('finds the next stop ahead only in the direction of travel', () => {
+    expect(nextStop(stops, g, { edge: 0, fwd: true, s: 30 }, -1)!.ahead).toBeCloseTo(20, 0);
+    expect(nextStop(stops, g, { edge: 0, fwd: true, s: 70 }, -1)).toBeNull();
+    expect(nextStop(stops, g, { edge: 0, fwd: false, s: 30 }, -1)!.ahead).toBeCloseTo(20, 0);
+    expect(nextStop(stops, g, { edge: 0, fwd: true, s: 30 }, 0)).toBeNull();
+  });
+
+  it('a bus stops 5-10 s at the stop, then drives on and does not stop again there', () => {
+    const v = createVehicle({ edge: 0, fwd: true, s: 5 }, 8, 1.7);
+    placeVehicle(g, v);
+    const rng = mulberry32(3);
+    const dt = 0.05;
+    let stoppedFor = 0;
+    let maxStopped = 0;
+    let episodes = 0;
+    let wasStopped = false;
+    for (let i = 0; i < 20 * 60; i++) {
+      stepVehicle(g, v, dt, rng, stops);
+      const stopped = v.speed < 0.01;
+      if (stopped) stoppedFor += dt;
+      else if (wasStopped) {
+        episodes++;
+        maxStopped = Math.max(maxStopped, stoppedFor);
+        stoppedFor = 0;
+      }
+      wasStopped = stopped;
+      expect(Number.isFinite(v.x + v.z)).toBe(true);
+    }
+    expect(episodes).toBe(1);
+    expect(maxStopped).toBeGreaterThanOrEqual(STOP_DWELL_MIN - 0.3);
+    expect(maxStopped).toBeLessThanOrEqual(STOP_DWELL_MAX + 0.6);
+  });
+});
+
+describe('pedestrian avoidance', () => {
+  const out: Avoid = { speed: 1, offX: 0, offZ: 0 };
+  it('ignores a distant player', () => {
+    avoidPlayer(10, 0, 0, 0, out);
+    expect(out).toEqual({ speed: 1, offX: 0, offZ: 0 });
+  });
+  it('slows and steps away from a close player', () => {
+    avoidPlayer(1, 0, 0, 0, out);
+    expect(out.speed).toBeLessThan(0.9);
+    expect(out.speed).toBeGreaterThanOrEqual(0.25);
+    expect(out.offX).toBeGreaterThan(0);
+    expect(out.offZ).toBeCloseTo(0, 9);
+    const near = out.speed;
+    avoidPlayer(0.2, 0, 0, 0, out);
+    expect(out.speed).toBeLessThan(near);
+    avoidPlayer(AVOID_RADIUS, 0, 0, 0, out);
+    expect(out.speed).toBe(1);
+  });
+  it('handles exact overlap', () => {
+    avoidPlayer(0, 0, 0, 0, out);
+    expect(Number.isFinite(out.offX)).toBe(true);
+    expect(out.speed).toBeCloseTo(0.25, 6);
   });
 });

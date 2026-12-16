@@ -1,5 +1,6 @@
 import { makeObstacle, moveCircle, pointInObstacle, segmentSolidIntervals } from './collision';
 import type { Obstacle } from './collision';
+import { DynamicObstacles } from './dynamicObstacles';
 import { SpatialGrid } from './spatialGrid';
 import type { Terrain } from './terrain';
 import type { Vec2, Vec3, WorldQuery } from './WorldQuery';
@@ -35,6 +36,8 @@ export class RealWorld implements WorldQuery {
   private readonly blocksCamera: boolean[] = [];
   private readonly grid: SpatialGrid;
   private readonly scratch: number[] = [];
+  /** Moving obstacles (buses, cars), updated every frame by the ambient-life layer. */
+  readonly dynamic = new DynamicObstacles();
 
   constructor(
     private readonly terrain: Terrain,
@@ -75,6 +78,11 @@ export class RealWorld implements WorldQuery {
   }
 
   resolveCollision(prev: Vec2, next: Vec2, radius: number): Vec2 {
+    const out = this.resolveStatic(prev, next, radius);
+    return this.dynamic.count > 0 ? this.dynamic.pushOut(out, radius) : out;
+  }
+
+  private resolveStatic(prev: Vec2, next: Vec2, radius: number): Vec2 {
     const m = radius + 0.5;
     const ids = this.grid.query(
       Math.min(prev.x, next.x) - m,
