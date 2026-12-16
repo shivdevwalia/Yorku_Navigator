@@ -11,14 +11,25 @@
   top: 0;
   padding: 2px 8px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.88);
+  background: rgba(255, 255, 255, 0.94);
   color: #8a0f26;
+  border: 1px solid rgba(138, 15, 38, 0.35);
   font-size: 12px;
   font-weight: 700;
   white-space: nowrap;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
   will-change: transform, opacity;
   user-select: none;
+}
+/* Settings: high contrast = opaque white pill, black text, black border. Large text scales the label
+   (the placement code measures the same size). */
+:root[data-contrast='high'] .bld-label {
+  background: #fff;
+  color: #000;
+  border: 2px solid #000;
+}
+:root[data-text-size='large'] .bld-label {
+  font-size: 15px;
 }
 
 .loading {
