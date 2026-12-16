@@ -185,8 +185,20 @@ export function parseTerrain(meta: unknown, bin: ArrayBuffer): Terrain {
   if ([x0, z0, spacing, width, height].some((v) => v === undefined)) {
     throw new Error('terrain.json: missing x0/z0/spacing/width/height');
   }
-  // Copy so the Float32Array is aligned regardless of how the buffer was produced.
-  const heights = new Float32Array(bin.slice(0));
+  // `int16-le` (current): heights in units of `scale` metres (0.01 = centimetres, exact for the pipeline's 2-decimal
+  // output). Missing/`float32-le` format: raw Float32 heights (older files).
+  const format = typeof meta.format === 'string' ? meta.format : 'float32-le';
+  let heights: Float32Array;
+  if (format === 'int16-le') {
+    const scale = num(meta.scale) ?? 0.01;
+    if (bin.byteLength % 2 !== 0) throw new Error('terrain.bin: odd byte length for int16');
+    const view = new DataView(bin);
+    heights = new Float32Array(bin.byteLength / 2);
+    for (let i = 0; i < heights.length; i++) heights[i] = view.getInt16(i * 2, true) * scale;
+  } else {
+    // Copy so the Float32Array is aligned regardless of how the buffer was produced.
+    heights = new Float32Array(bin.slice(0));
+  }
   return new Terrain(
     { x0: x0!, z0: z0!, spacing: spacing!, width: width!, height: height! },
     heights,

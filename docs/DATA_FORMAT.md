@@ -18,7 +18,7 @@ The app never calls an outside map service at runtime; it only loads these files
 - **Determinism:** no timestamps in the outputs; re-running the pipeline on the same `raw/` data gives
   identical files.
 - Every JSON file has a top-level `version` (currently `1`) and a `frame` object describing the frame above.
-- Sizes (committed): about 2.1 MB in total (`terrain.bin` 0.87 MB, the rest under 0.5 MB each).
+- Sizes (committed): about 2.1 MB in total (`terrain.bin` 0.44 MB, the rest under 0.5 MB each).
 
 ## `buildings.json`
 
@@ -194,8 +194,9 @@ only: the app puts every prop on the terrain.
 
 ## `terrain.json` + `terrain.bin`
 
-`terrain.bin` is a raw little-endian **Float32** array of `width × height` heights in metres relative to the
-ground at the origin; index `row * width + col`, where `col` runs east and `row` runs **south** (row 0 is the
+`terrain.bin` is a raw little-endian **Int16** array of `width × height` heights in units of `scale` metres
+(`0.01`, i.e. centimetres) relative to the ground at the origin (the loader still accepts the older `float32-le`
+format when `format` is missing; the pipeline's heights are already rounded to 1 cm so nothing is lost); index `row * width + col`, where `col` runs east and `row` runs **south** (row 0 is the
 northernmost). Sample `(col,row)` is at
 
 ```
@@ -206,7 +207,7 @@ x = x0 + col * spacing,   z = z0 + row * spacing
 
 | field | meaning |
 |---|---|
-| `format`, `layout` | `float32-le`, row-major description |
+| `format`, `scale`, `layout` | `int16-le` and `0.01` (metres per unit), row-major description |
 | `origin` | `{lat, lon}` of the frame |
 | `x0`, `z0` | position of sample (0,0) (grid corner, aligned to multiples of `spacing`) |
 | `spacing` | 4 (metres) |

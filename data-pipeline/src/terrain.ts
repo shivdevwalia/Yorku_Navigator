@@ -107,9 +107,13 @@ export function buildTerrain(): Terrain {
 
 export function writeTerrain(t: Terrain): void {
   fs.mkdirSync(PUBLIC_DATA_DIR, { recursive: true });
-  fs.writeFileSync(path.join(PUBLIC_DATA_DIR, 'terrain.bin'), Buffer.from(t.data.buffer, t.data.byteOffset, t.data.byteLength));
+  // Heights are already rounded to centimetres, so int16 centimetres loses nothing and halves the file.
+  const cm = new Int16Array(t.data.length);
+  for (let i = 0; i < cm.length; i++) cm[i] = Math.round(t.data[i] * 100);
+  fs.writeFileSync(path.join(PUBLIC_DATA_DIR, 'terrain.bin'), Buffer.from(cm.buffer, cm.byteOffset, cm.byteLength));
   const meta = {
-    format: 'float32-le',
+    format: 'int16-le',
+    scale: 0.01,
     layout: 'row-major; index = row * width + col; row 0 is the northernmost (min z)',
     origin: { lat: LAT0, lon: LON0 },
     x0: t.x0,
