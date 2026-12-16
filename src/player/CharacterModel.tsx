@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { CHARACTERS, CHARACTER_SCALE, characterUrl } from './characters';
 import { RUN_SPEED, WALK_SPEED, dampFactor } from './movement';
+import { usePlayerStore } from './playerStore';
 
 /** Per-frame animation inputs, written by the controller and read here. */
 export interface AnimInput {
@@ -20,7 +21,10 @@ type ClipName = 'idle' | 'walk' | 'sprint' | 'jump' | 'fall';
 const CLIPS: ClipName[] = ['idle', 'walk', 'sprint', 'jump', 'fall'];
 const BLEND_RATE = 10; // 1/s; ≈ 0.2 s crossfades
 
-for (const c of CHARACTERS) useGLTF.preload(characterUrl(c));
+// Only the chosen character is fetched up front; the others load when picked (the picker warms the HTTP
+// cache when it opens, see `prefetchCharacters`).
+const chosen = CHARACTERS.find((c) => c.id === usePlayerStore.getState().characterId);
+if (chosen) useGLTF.preload(characterUrl(chosen));
 
 interface Props {
   characterId: string;

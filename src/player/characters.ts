@@ -29,3 +29,26 @@ export function isCharacterId(id: unknown): id is string {
 export const CHARACTER_HEIGHT = 1.75;
 export const CHARACTER_MODEL_HEIGHT = 0.67;
 export const CHARACTER_SCALE = CHARACTER_HEIGHT / CHARACTER_MODEL_HEIGHT;
+
+let prefetched = false;
+/** Warms the HTTP cache with the other characters (called when the picker opens), so switching is instant. */
+export function prefetchCharacters(): void {
+  if (prefetched || typeof fetch !== 'function') return;
+  prefetched = true;
+  for (const c of CHARACTERS) void fetch(characterUrl(c)).catch(() => undefined);
+}
+
+/**
+ * Starts downloading the chosen character's GLB right away (a `preload` hint), in parallel with the campus
+ * data and the 3D chunk, instead of after the scene mounts. three's loader reuses the in-flight request.
+ */
+export function preloadChosenCharacter(id: string): void {
+  if (typeof document === 'undefined') return;
+  const info = CHARACTERS.find((c) => c.id === id) ?? CHARACTERS[0]!;
+  const link = document.createElement('link');
+  link.rel = 'preload';
+  link.as = 'fetch';
+  link.crossOrigin = 'anonymous';
+  link.href = characterUrl(info);
+  document.head.appendChild(link);
+}

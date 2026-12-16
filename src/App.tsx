@@ -23,7 +23,10 @@ import { useWorldStore } from './world/worldStore';
 import './player/player.css';
 
 // The 3D scene (three.js, R3F, drei) is a separate chunk: the loading screen shows while it downloads.
-const GameCanvas = lazy(() => import('./world/GameCanvas'));
+const loadGameCanvas = () => import('./world/GameCanvas');
+const GameCanvas = lazy(loadGameCanvas);
+// Start downloading the 3D chunk right away, in parallel with the campus data.
+void loadGameCanvas();
 
 export function App() {
   const isTouch = useIsTouch();
