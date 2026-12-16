@@ -4,7 +4,7 @@
 every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 
 ## Current status
-- **Current phase:** **Phase 6 done** 2026-12-15; **Phase 7 (game features) in progress**. User is away: orchestrator
+- **Current phase:** **Phase 7 done** 2026-12-15 (leaderboards skipped — needs a backend); **Phase 8 in progress**. User is away: orchestrator
   keeps merging and launching autonomously (2 agents at a time). A T3 scheduled task "YorkU Navigator orchestrator
   heartbeat" (`scheduled-task:38aca56b-…`, every 90 min) resumes the orchestrator after token/rate-limit outages;
   delete it with `delete_scheduled_task` when no longer wanted. When the orchestrator's context passes ~400K tokens it
@@ -100,17 +100,23 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   + synthesized chime; quests (`Q`/🧭: Registrar/BCSS, York Lanes coffee, Library, Subway, Curtis LH) routed via
   routeStore, chained; ≤36 red collectible tokens outside entrances (1 instanced draw); progress (`P`/🏆): completion
   %, km walked, achievements grid, reset; localStorage; `?game=0` off. 531 tests.
+  Modes (PR #23) in `src/modes/`: bike (`B`/🚲, 5.5 m/s, 8 with Shift, turning radius, lean; auto-dismount ~1.4 m
+  before navgraph `steps` edges; 2 draws), fly/drone (`V`/🛸, WASD, E/Space up, Q/Ctrl down, drag look, 3–300 m,
+  Esc exits, glides back via shared `src/intro/followPose.ts`; ▲▼ on touch). Biking time on card/HUD
+  (`durationForSpeed` in route.ts; steps at walking pace). Footsteps walk-only. HUD (incl. classes/game buttons) hidden
+  during intro, fades in at hand-off; quality FPS sampling starts after intro. `Q` quests ignored while flying.
+  Bike seat height/lean not checked by eye. 551 tests.
 - **In flight:**
-  - `feat/p7-modes` ([#23](https://github.com/shivdevwalia/Yorku_Navigator/pull/23), wave 11): bike (`B`, 5.5/8 m/s,
-    auto-dismount at navgraph steps) + fly/drone (`V`, 3–300 m, E/Q up/down) in `src/modes/`, biking time
-    (`durationForSpeed`), footsteps walk-only, HUD hidden during intro, quality sampling after intro. Done, but
-    conflicts with main in `src/App.tsx` → conflict-fix agent merging main (now incl. #24) into the branch.
   - `feat/p8-onboarding` (wave 13, 2026-12-15): 3-screen tutorial after intro (`?tutorial=0|1`), help/controls
     sheet (`H`/`?`, replay tutorial/intro), About screen (unofficial disclaimer, OSM ODbL, Toronto OGL, Kenney CC0,
     libs) + permanent corner OSM attribution. Owns `src/ui/onboarding/`, `src/ui/help/`, `src/ui/about/`.
-- **Next up:** Phase 8 — accessibility (reduced motion, readable UI, plain 2D map mode) + deploy prep (Vercel/Netlify
-  config; actual public deploy waits for the user) + unify `src/audio/season.ts` with `src/world/season`. Perf pass on
-  real GPU and user testing wait for the user. At most 2 agents at a time.
+  - `feat/p8-a11y` (wave 14, 2026-12-15): settings panel (`,`: quality, reduced motion, text size, high contrast,
+    volume, units), reduced-motion behaviour, WCAG AA contrast + aria labels + live turn announcements, plain 2D map
+    (`?mode=2d`, auto when no WebGL), season unify (remove `src/audio/season.ts`), deploy prep (`vercel.json`,
+    `netlify.toml`, `docs/DEPLOY.md`, size vs 15 MB). Owns `src/ui/settings/`, `src/map2d/`.
+- **Next up:** after these two, remaining Phase 8 items need the user: real-GPU/phone perf pass (F3, Low vs High),
+  actual deploy + domain, analytics choice, testing with first-year students. Possible agent work meanwhile: KTX2/mesh
+  compression + bundle split, minimap collectible dots, phone-friendly game panels, intro path polish.
 
 ## Work log
 
@@ -137,9 +143,10 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | 9 | Sound: footsteps by surface, ambient audio | `feat/p6-sound` | [#20](https://github.com/shivdevwalia/Yorku_Navigator/pull/20) | merged |
 | 9 | Cinematic intro flyover | `feat/p6-intro` | [#22](https://github.com/shivdevwalia/Yorku_Navigator/pull/22) | merged |
 | 10 | My classes: room parsing, schedule, route to next class | `feat/p7-classes` | [#21](https://github.com/shivdevwalia/Yorku_Navigator/pull/21) | merged |
-| 11 | Bike + fly modes, intro follow-ups | `feat/p7-modes` | [#23](https://github.com/shivdevwalia/Yorku_Navigator/pull/23) | conflict fix in progress |
+| 11 | Bike + fly modes, intro follow-ups | `feat/p7-modes` | [#23](https://github.com/shivdevwalia/Yorku_Navigator/pull/23) | merged (after conflict-fix agent merged main twice) |
 | 12 | Achievements, quests, collectibles, progress | `feat/p7-game` | [#24](https://github.com/shivdevwalia/Yorku_Navigator/pull/24) | merged |
 | 13 | Onboarding tutorial, help sheet, About/attribution | `feat/p8-onboarding` | — | in progress |
+| 14 | Accessibility, settings, 2D map, deploy prep | `feat/p8-a11y` | — | in progress |
 | 7 | Deterministic test suite under load | `feat/p1-test-stability` | [#13](https://github.com/shivdevwalia/Yorku_Navigator/pull/13) | merged |
 
 ## Known follow-ups
@@ -173,8 +180,7 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 
 ## Remaining work (see IMPLEMENTATION_PLAN.md phases)
 - **Phase 6 — Polish + life:** done (PRs #18–#20, #22).
-- **Phase 7 — Game features:** bike + fly modes, achievements, orientation quests, collectibles + campus
-  completion %, "My classes" (route to a room like CLH 110).
+- **Phase 7 — Game features:** done (PRs #21, #23, #24). Leaderboards skipped (needs a backend).
 - **Phase 8 — Launch:** perf pass on a real GPU and phones (user measures FPS with F3 then, Low vs High), quality presets, onboarding, About/attribution
   screen, privacy-friendly analytics, deploy (Vercel/Netlify), test with first-year students.
 
