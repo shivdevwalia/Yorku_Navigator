@@ -17,6 +17,7 @@ import {
 import { usePlayerStore } from './playerStore';
 import { useViewStore } from '../world/viewStore';
 import { flight, teleport } from '../route/runtime';
+import { isIntroActive } from '../intro/introState';
 
 /** How long (ms) a jump press stays queued waiting for the player to be on the ground. */
 const JUMP_BUFFER_MS = 120;
@@ -61,6 +62,18 @@ export function PlayerController({ world, spawn = { x: 0, z: 0 } }: Props) {
       teleport.cameraSnap = true;
     }
     if (flight.active) return; // standing still while the fly-over camera is away
+    if (isIntroActive()) {
+      // Input is locked during the intro: just stand at the spawn point so the camera has a target.
+      group.current?.position.set(s.x, s.y, s.z);
+      if (group.current) group.current.rotation.y = s.heading;
+      usePlayerStore.getState().setKinematics({
+        position: { x: s.x, y: s.y, z: s.z },
+        heading: s.heading,
+        speed: 0,
+        grounded: true,
+      });
+      return;
+    }
     const { speedMultiplier } = usePlayerStore.getState();
 
     // Horizontal velocity: accelerate smoothly towards the camera-relative input direction.

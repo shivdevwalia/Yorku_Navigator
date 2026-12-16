@@ -19,6 +19,7 @@ import { dampFactor } from './movement';
 import { usePlayerStore } from './playerStore';
 import { useViewStore } from '../world/viewStore';
 import { flight, teleport } from '../route/runtime';
+import { isIntroActive } from '../intro/introState';
 
 interface Props {
   world: WorldQuery;
@@ -81,10 +82,10 @@ export function CameraRig({ world }: Props) {
       effective.current.initialised = false; // snap back behind the player when returning
       return;
     }
-    if (flight.active) {
+    if (flight.active || isIntroActive()) {
       consumeLook();
       effective.current.initialised = false;
-      return; // the fly-over camera owns the camera
+      return; // the fly-over / intro camera owns the camera
     }
     if (teleport.cameraSnap) {
       teleport.cameraSnap = false;

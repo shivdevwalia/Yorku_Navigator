@@ -1,4 +1,5 @@
 import { Suspense, lazy, useEffect } from 'react';
+import { IntroOverlay } from './intro/IntroOverlay';
 import { CharacterPicker } from './player/CharacterPicker';
 import { TouchControls } from './player/TouchControls';
 import { useIsTouch } from './player/useIsTouch';
@@ -58,6 +59,7 @@ export function App() {
       </div>
       <Minimap />
       <DebugOverlay />
+      <IntroOverlay />
       <LoadingScreen />
     </>
   );

@@ -1,0 +1,68 @@
+.intro {
+  position: fixed;
+  inset: 0;
+  z-index: 40; /* above the HUD, below the loading screen (50) */
+  pointer-events: none;
+  transition: opacity 0.5s ease;
+}
+.intro.skipping {
+  opacity: 0;
+}
+.intro-bars {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 9vh;
+  background: linear-gradient(rgba(0, 0, 0, 0.45), rgba(0, 0, 0, 0));
+}
+.intro-bars.top {
+  top: 0;
+}
+.intro-bars.bottom {
+  bottom: 0;
+  transform: scaleY(-1);
+}
+.intro-card {
+  position: absolute;
+  left: 50%;
+  top: 18%;
+  translate: -50% 0;
+  text-align: center;
+  color: #fff;
+  opacity: 0;
+  will-change: opacity, transform;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.55);
+  user-select: none;
+}
+.intro-title {
+  font-size: clamp(30px, 6vw, 64px);
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+.intro-sub {
+  margin-top: 6px;
+  font-size: clamp(14px, 2.2vw, 22px);
+  font-weight: 600;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: #ffd5db;
+}
+.intro-skip {
+  position: absolute;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  pointer-events: auto;
+  padding: 9px 18px;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.4);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  backdrop-filter: blur(4px);
+}
+.intro-skip:hover,
+.intro-skip:focus-visible {
+  background: rgba(227, 24, 55, 0.9);
+}
