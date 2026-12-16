@@ -200,3 +200,41 @@
   color: #8a0f26;
   font-size: 15px;
 }
+
+/* Phones: bottom sheet so the search bar stays visible. */
+@media (max-width: 600px) {
+  .cls-panel {
+    left: 0;
+    right: 0;
+    top: auto;
+    bottom: 0;
+    transform: none;
+    width: 100%;
+    max-height: 70dvh;
+    border-radius: 18px 18px 0 0;
+    padding-bottom: calc(14px + env(safe-area-inset-bottom));
+    overscroll-behavior: contain;
+  }
+  .cls-panel::before {
+    content: '';
+    display: block;
+    width: 40px;
+    height: 4px;
+    margin: 0 auto 8px;
+    border-radius: 2px;
+    background: #c4c4ca;
+  }
+  .cls-x {
+    width: 44px;
+    height: 44px;
+  }
+  :root[data-text-size='large'] .cls-panel {
+    max-height: 80dvh;
+  }
+  :root[data-contrast='high'] .cls-panel {
+    border-width: 2px 0 0;
+  }
+  :root[data-contrast='high'] .cls-panel::before {
+    background: #000;
+  }
+}
