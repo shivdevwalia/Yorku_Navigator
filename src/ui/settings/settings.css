@@ -24,8 +24,8 @@
 
 .set-gear {
   position: fixed;
-  top: calc(max(12px, env(safe-area-inset-top)) + 92px);
-  right: max(12px, env(safe-area-inset-right));
+  top: calc(var(--m-t) + 92px);
+  right: var(--m-r);
   z-index: 9;
   width: 38px;
   height: 38px;
@@ -211,4 +211,13 @@
 :root[data-contrast='high'] .nav-hud {
   background: #000;
   color: #fff;
+}
+
+@media (max-width: 900px) {
+  .set-gear {
+    top: var(--row-icons);
+    right: calc(var(--m-r) + 92px);
+    width: 40px;
+    height: 40px;
+  }
 }

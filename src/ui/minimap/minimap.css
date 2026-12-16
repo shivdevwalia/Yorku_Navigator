@@ -11,8 +11,8 @@
 .minimap {
   --mm-btn: 28px;
   position: fixed;
-  right: max(12px, env(safe-area-inset-right));
-  bottom: max(12px, env(safe-area-inset-bottom));
+  right: var(--m-r);
+  bottom: var(--hud-bottom);
   width: var(--mm-size);
   height: var(--mm-size);
   z-index: 8; /* above the touch-control zones (5), below the full-screen map and loading screen */

@@ -30,3 +30,47 @@ body,
   pointer-events: none;
   user-select: none;
 }
+
+/* ---- HUD layout (shared) ----------------------------------------------------------------------
+   Regions: top bar (pill, search, mute / settings / help / character), left column (classes, quests,
+   progress), bottom-centre modes, bottom-right minimap, small attribution strip along the very bottom.
+   Everything at the bottom sits above the attribution strip (--hud-bottom); on tablets/phones (<= 900 px)
+   the top bar becomes two rows (icons + pill, then search) and the left column a horizontal strip.      */
+:root {
+  --m-t: max(12px, env(safe-area-inset-top));
+  --m-l: max(12px, env(safe-area-inset-left));
+  --m-r: max(12px, env(safe-area-inset-right));
+  --m-b: max(12px, env(safe-area-inset-bottom));
+  --attr-h: 20px;
+  --hud-bottom: calc(var(--m-b) + var(--attr-h));
+  /* narrow layouts: row heights */
+  --row-icons: var(--m-t); /* row 1: pill + icon buttons */
+  --row-search: calc(var(--m-t) + 48px); /* row 2: search bar (46 px) */
+  --row-strip: calc(var(--m-t) + 102px); /* row 3: classes / quests / progress strip (40 px) */
+  --row-card: calc(var(--m-t) + 150px); /* destination card and turn HUD */
+}
+@media (max-width: 640px) {
+  :root {
+    --attr-h: 32px;
+  }
+}
+
+.overlay .wip {
+  display: inline;
+}
+@media (max-width: 1200px) {
+  .overlay .wip {
+    display: none;
+  }
+}
+@media (max-width: 900px) {
+  .overlay {
+    top: var(--row-icons);
+    height: 40px;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    padding: 0 12px;
+    font-size: 13px;
+  }
+}

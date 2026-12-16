@@ -1,8 +1,8 @@
 /* "My classes" panel. Reuses .nav-btn from nav.css. */
 .cls-fab {
   position: fixed;
-  left: max(12px, env(safe-area-inset-left));
-  top: calc(max(12px, env(safe-area-inset-top)) + 54px);
+  left: var(--m-l);
+  top: calc(var(--m-t) + 54px);
   z-index: 25;
   height: 36px;
   padding: 0 12px;
@@ -236,5 +236,18 @@
   }
   :root[data-contrast='high'] .cls-panel::before {
     background: #000;
+  }
+}
+
+/* Tablets and phones: classes / quests / progress form a horizontal strip under the search bar. */
+@media (max-width: 900px) {
+  .cls-fab {
+    top: var(--row-strip);
+    width: 40px;
+    height: 40px;
+    padding: 0;
+  }
+  .cls-fab span {
+    display: none;
   }
 }

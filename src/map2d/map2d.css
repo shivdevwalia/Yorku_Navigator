@@ -160,11 +160,11 @@
   top: 12px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 10px;
 }
 .m2-zoom button {
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   border: 1px solid #767676;
   border-radius: 8px;
   background: #fff;

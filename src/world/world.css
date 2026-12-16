@@ -96,7 +96,7 @@
 .attribution {
   position: fixed;
   left: 50%;
-  bottom: 2px;
+  bottom: max(2px, env(safe-area-inset-bottom));
   transform: translateX(-50%);
   z-index: 4;
   font-size: 10px;
@@ -117,14 +117,15 @@
   }
 }
 
-/* Phones: the attribution is wider than the screen, so wrap it beside the minimap (bottom-left). */
+/* Phones: the attribution is wider than the screen, so it wraps to two lines along the very bottom
+   (full width, centred). Everything else at the bottom sits above it (--hud-bottom / --attr-h). */
 @media (max-width: 640px) {
   .attribution {
-    left: max(12px, env(safe-area-inset-left));
+    left: var(--m-l);
+    right: var(--m-r);
     transform: none;
-    max-width: calc(100vw - var(--mm-size, 130px) - 36px);
     line-height: 1.25;
     white-space: normal;
-    text-align: left;
+    text-align: center;
   }
 }

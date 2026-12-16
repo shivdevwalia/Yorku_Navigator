@@ -306,14 +306,46 @@
   }
 }
 
-/* Phones: clear the "work in progress" pill (top-left) and the character picker (top-right). */
-@media (max-width: 760px) {
+/* Wide screens: the left column (classes / quests / progress) and the right icon column stay clear. */
+@media (min-width: 901px) {
+  .nav-search,
+  .nav-card,
+  .nav-hud {
+    width: min(520px, calc(100vw - 280px));
+  }
+}
+
+/* Tablets and phones: row 1 = pill + icon buttons, row 2 = search, row 3 = left strip, then the card / HUD. */
+@media (max-width: 900px) {
+  .nav-search,
+  .nav-card,
+  .nav-hud {
+    width: min(520px, calc(100vw - var(--m-l) - var(--m-r)));
+  }
   .nav-search {
-    top: calc(max(12px, env(safe-area-inset-top)) + 44px);
+    top: var(--row-search);
   }
   .nav-card,
   .nav-hud {
-    top: calc(max(12px, env(safe-area-inset-top)) + 98px);
+    top: var(--row-card);
+  }
+  /* Taller than the room left above the minimap: scroll inside the card instead of running under it. */
+  .nav-card {
+    max-height: calc(100dvh - var(--row-card) - var(--hud-bottom) - 150px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+  }
+}
+
+/* A bottom sheet / panel (classes, quests, progress) replaces the destination card while it is open,
+   so the two never stack. The live turn HUD stays except where the panel is a dialog over the top. */
+body:has(.cls-panel, .game-panel) .nav-card {
+  visibility: hidden;
+}
+@media (min-width: 601px) {
+  body:has(.cls-panel, .game-panel) .nav-hud {
+    visibility: hidden;
   }
 }
 
