@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useGameStore } from '../../game/gameStore';
 import { usePlayerStore } from '../../player/playerStore';
 import { createBuildingIndex, findBuildingAt } from './buildingIndex';
 import type { IndexedBuilding } from './buildingIndex';
@@ -61,6 +62,7 @@ export function BigMap({ statics, data, route, destination, onClose, onSelectBui
     if (!canvas || !ctx) return;
     let raf = 0;
     let last = { x: NaN, z: NaN, h: NaN, v: -2 };
+    let lastCollected: readonly string[] | null = null;
 
     const fit = () => {
       const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -77,7 +79,13 @@ export function BigMap({ statics, data, route, destination, onClose, onSelectBui
     const tick = () => {
       raf = requestAnimationFrame(tick);
       const { position, heading } = usePlayerStore.getState();
+      const game = useGameStore.getState();
+      const collected = game.enabled ? game.save.collected : null;
       const v = statics?.version ?? -1;
+      if (collected !== lastCollected) {
+        lastCollected = collected;
+        dirty.current = true;
+      }
       if (position.x !== last.x || position.z !== last.z || heading !== last.h || v !== last.v) {
         last = { x: position.x, z: position.z, h: heading, v };
         dirty.current = true;
@@ -98,6 +106,7 @@ export function BigMap({ statics, data, route, destination, onClose, onSelectBui
         destination: d,
         player: { x: position.x, z: position.z, heading },
         highlight: sel,
+        dots: collected ? { tokens: game.collectibles, collected } : null,
       });
     };
     raf = requestAnimationFrame(tick);

@@ -16,6 +16,25 @@ import type { StaticMapSet } from './staticMap';
 export const YORK_RED = '#E31837';
 export const YORK_RED_DARK = '#8a0f26';
 
+export interface MapDots {
+  /** Token positions (stable array from the game store). */
+  tokens: readonly { id: string; x: number; z: number }[];
+  /** Ids already collected (stable array from the save; changes identity when updated). */
+  collected: readonly string[];
+}
+
+export const DOT_COLOR = '#ffb300';
+
+let cachedCollected: readonly string[] | null = null;
+let cachedSet: ReadonlySet<string> = new Set();
+function collectedSet(list: readonly string[]): ReadonlySet<string> {
+  if (cachedCollected !== list) {
+    cachedCollected = list;
+    cachedSet = new Set(list);
+  }
+  return cachedSet;
+}
+
 export interface DrawParams {
   ctx: CanvasRenderingContext2D;
   /** CSS pixel size of the canvas. */
@@ -28,6 +47,8 @@ export interface DrawParams {
   route?: readonly Pt[];
   destination?: Vec2;
   player: { x: number; z: number; heading: number };
+  /** Uncollected collectibles drawn as small dots (omit when the game is off). */
+  dots?: MapDots | null;
   /** Polygon rings to tint (e.g. the building selected on the big map). */
   highlight?: { outline: readonly Vec2[]; holes: readonly (readonly Vec2[])[] } | null;
 }
@@ -108,6 +129,31 @@ export function drawMapView(p: DrawParams): void {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const cxs = width / 2;
   const cys = height / 2;
+
+  if (p.dots) {
+    const got = collectedSet(p.dots.collected);
+    const r = p.shape === 'circle' ? 2.6 : 3.4;
+    const lim = p.shape === 'circle' ? width / 2 - r : 0;
+    ctx.fillStyle = DOT_COLOR;
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.2;
+    const c = Math.cos(view.rotation);
+    const sn = Math.sin(view.rotation);
+    for (const t of p.dots.tokens) {
+      if (got.has(t.id)) continue;
+      const dx = t.x - view.cx;
+      const dz = t.z - view.cz;
+      const sx = cxs + (c * dx - sn * dz) / m;
+      const sy = cys + (sn * dx + c * dz) / m;
+      if (p.shape === 'circle') {
+        if (Math.hypot(sx - cxs, sy - cys) > lim) continue;
+      } else if (sx < -r || sy < -r || sx > width + r || sy > height + r) continue;
+      ctx.beginPath();
+      ctx.arc(sx, sy, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+  }
 
   if (p.destination) {
     const s = worldToScreen(view, p.destination.x, p.destination.z, width, height);
