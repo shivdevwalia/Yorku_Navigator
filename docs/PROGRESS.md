@@ -61,15 +61,17 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   benches, 1,051 lamps (~28 m spacing, night glow), 85 bike racks, 89 bins, 10 bus shelters, 48 signs/TTC pylons;
   OSM + deterministic procedural placement (tested: never in buildings or on walkways). Instanced, +4–5 draw calls,
   ~+5k tris. Lamps and shelter back walls collide (`blocksCamera` option in RealWorld). `?props=0` hides props.
-- **In flight (wave 8, launched 2026-12-15, Sonnet medium, worktrees):**
-  - `feat/p6-life`: pedestrians on navgraph walkways, buses/cars on real roads (adds roads data to pipeline if
-    missing), bird flocks; owns `src/world/life/`; `?life=0` off.
-  - `feat/p6-atmosphere`: final Toon lighting across the day cycle, cheap post-fx (High), seasons from real date
-    (`?season=`; winter snow by default in December), tree wind sway; owns Environment/lightingState/style/trees/
-    building+terrain materials, `src/world/atmosphere/`, `src/world/season/`.
-  - Both may add one mount line to `GameCanvas.tsx`/`WorldMeshes.tsx`; expect a trivial conflict on the second merge.
-- **Next up (wave 9):** footstep sound by ground surface + ambient campus audio; cinematic intro flyover. Then Phase 7.
-  Run at most 2 agents at a time (API rate limit).
+  Ambient life (PR #19) in `src/world/life/`: pedestrians on navgraph walkways (110 High / 45 Low, denser near
+  Vari Hall/York Lanes/Central Square, 25% at night), generic red/white buses + cars on the 522 existing `road`
+  navgraph edges (no new road data), gull flocks over open ground (hidden at night). 4 instanced draws (+4), ~+10k
+  tris. `?life=0` off. Gaps: no avoidance between agents, no player–bus collision, life casts no shadows.
+- **In flight:**
+  - `feat/p6-atmosphere` (wave 8, 2026-12-15): final Toon lighting across the day cycle, cheap post-fx (High),
+    seasons from real date (`?season=`; winter snow in December), tree wind sway; owns Environment/lightingState/
+    style/trees/building+terrain materials, `src/world/atmosphere/`, `src/world/season/`.
+  - `feat/p6-sound` (wave 9, 2026-12-15): procedural Web Audio footsteps by surface + ambient soundscape, mute
+    button / `N`, `?sound=0`; owns `src/audio/`.
+- **Next up:** cinematic intro flyover (after atmosphere merges). Then Phase 7. At most 2 agents at a time.
 
 ## Work log
 
@@ -91,8 +93,9 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | 7 | Roofs, entrances/doors, wall signage | `feat/p5-roofs-entrances` | [#15](https://github.com/shivdevwalia/Yorku_Navigator/pull/15) | merged |
 | 7 | Fix building parts: main outline + parts for render/collision | `feat/p5-parts-volumes` | [#17](https://github.com/shivdevwalia/Yorku_Navigator/pull/17) | merged |
 | 7 | Campus props (benches, lamps, racks, shelters) | `feat/p5-props` | [#16](https://github.com/shivdevwalia/Yorku_Navigator/pull/16) | merged |
-| 8 | Ambient life: pedestrians, buses, birds | `feat/p6-life` | — | in progress |
+| 8 | Ambient life: pedestrians, buses, birds | `feat/p6-life` | [#19](https://github.com/shivdevwalia/Yorku_Navigator/pull/19) | merged |
 | 8 | Lighting, post-fx, seasons, wind | `feat/p6-atmosphere` | — | in progress |
+| 9 | Sound: footsteps by surface, ambient audio | `feat/p6-sound` | — | in progress |
 | 7 | Deterministic test suite under load | `feat/p1-test-stability` | [#13](https://github.com/shivdevwalia/Yorku_Navigator/pull/13) | merged |
 
 ## Known follow-ups
