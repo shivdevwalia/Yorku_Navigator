@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { advanceStepClock, landingStrength, stepLoudness, stepRate } from './footsteps';
-import { computeMix, crowdActivity, daylightFromAltitude } from './mix';
+import { computeMix, crowdActivity, daylightFromAltitude, insectSeason } from './mix';
 import type { MixInput } from './mix';
-import { insectSeason, parseSeasonParam, seasonFromMonth } from './season';
 import { SurfaceMap } from './surfaceMap';
 import {
   SURFACES,
@@ -146,15 +145,10 @@ describe('ambient mix', () => {
   });
 });
 
-describe('season helper', () => {
-  it('derives seasons from the month', () => {
-    expect(seasonFromMonth(11)).toBe('winter');
-    expect(seasonFromMonth(0)).toBe('winter');
-    expect(seasonFromMonth(6)).toBe('summer');
-    expect(seasonFromMonth(9)).toBe('autumn');
-    expect(parseSeasonParam('?season=winter')).toBe('winter');
-    expect(parseSeasonParam('?season=bogus')).toBeNull();
+describe('insect season', () => {
+  it('crickets are a warm-weather sound', () => {
     expect(insectSeason('summer', 6)).toBe(1);
     expect(insectSeason('winter', 0)).toBe(0);
+    expect(insectSeason('fall', 8)).toBeGreaterThan(insectSeason('fall', 10));
   });
 });
