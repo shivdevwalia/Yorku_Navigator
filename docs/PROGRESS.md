@@ -139,15 +139,21 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   intro, tutorial, 2D (no 3D chunk), settings persistence, phone overlaps (known failure). Fixes: CSP allows blob: +
   wasm; settings joins one-panel rule; help button no longer covers settings gear; `gameDisabled()` node crash.
   Screenshots `docs/screenshots/e2e-*.png` (first real visual check).
+  Layout (PR #30): ≤900 px top bar is two rows (icons + short pill, then search); classes/quests/progress become a
+  horizontal strip under search on phones; Bike/Fly bottom-left, Jump + minimap bottom-right, attribution along the
+  bottom; opening a sheet hides the destination card (returns on close); faint dashed joystick hint on touch (stick
+  spawns where the thumb lands); desktop hint strip width-capped; 2D zoom 44 px bottom-right, gear moved into header.
+  `e2e/layout.spec.ts` checks no overlap/off-screen/side-scroll at 360×740, 390×844, 768×1024, 1600×900 incl. large
+  text + high contrast. CI e2e sharded: `e2e (shard 1/2)`, `e2e (shard 2/2)` ~5m45s each (no branch protection set).
 - **In flight** (2026-12-16):
-  - `feat/p8-layout` (wave 18, task `…daa96331…`): coherent HUD layout from e2e findings — phone: search bar covers
-    My classes + mute, minimap/attribution cover Fly/Bike, sheets over destination card, button column covers card
-    title, tutorial mentions an unseen joystick; desktop: hint strip/attribution under Bike; intro e2e shot shows
-    only loading screen; cramped 2D zoom buttons. Layout e2e at 4 viewports; maybe shard CI e2e.
+  - `feat/p8-world-followups` (wave 19, task `…1d7ad439…`): 3D label readability (contrast, high-contrast/large-text
+    settings), buses stop at shelters, player collides with buses/cars (dynamic obstacles), pedestrians yield to
+    the player, optional blob shadows.
 - **Next up:** after perf + polish, agent-doable work is mostly exhausted. Remaining Phase 8 items need the user:
   real-GPU/phone FPS check (F3, Low vs High), choosing a host and deploying (`docs/DEPLOY.md`), custom domain,
   analytics choice (e.g. Plausible), testing with first-year students, answers to the open questions below.
-  Optional agent work: contrast of 3D labels, ground-check data issues, React 19 + R3F 9 upgrade.
+  Optional agent work after wave 19: React 19 + R3F 9 upgrade (risky; e2e now guards it). Data ground-checks need
+  the user (or someone on campus).
 
 ## Work log
 
@@ -181,7 +187,8 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | 15 | Download size, bundle split, data compaction | `feat/p8-perf` | [#27](https://github.com/shivdevwalia/Yorku_Navigator/pull/27) | merged |
 | 16 | UX polish follow-ups (sheets, minimap dots, intro, 2D, shelters) | `feat/p8-polish` | [#28](https://github.com/shivdevwalia/Yorku_Navigator/pull/28) | merged |
 | 17 | Playwright e2e smoke tests + QA sweep + CI job | `feat/p8-e2e` | [#29](https://github.com/shivdevwalia/Yorku_Navigator/pull/29) | merged (after resume mixup) |
-| 18 | HUD layout fixes from e2e findings | `feat/p8-layout` | — | in progress |
+| 18 | HUD layout fixes from e2e findings | `feat/p8-layout` | [#30](https://github.com/shivdevwalia/Yorku_Navigator/pull/30) | merged |
+| 19 | 3D label readability + life gaps | `feat/p8-world-followups` | — | in progress |
 | 7 | Deterministic test suite under load | `feat/p1-test-stability` | [#13](https://github.com/shivdevwalia/Yorku_Navigator/pull/13) | merged |
 
 ## Known follow-ups
