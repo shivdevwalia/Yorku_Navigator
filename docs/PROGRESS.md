@@ -83,15 +83,21 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   Skip; any input skips (0.6 s glide); input locked; `O` ends it. Plays once (localStorage); `?intro=0` skip,
   `?intro=1` force (overrides deep links); skipped for `?to=`/`?from=` and reduced motion. No new draws.
   Screenshots: docs/screenshots/intro-*.jpg. 463 tests.
+  My classes (PR #21): `src/core/room.ts` parses `CLH 110`, `CLH110`, `VH A`, `R S137`, `DB 0016` etc. (tested
+  against real buildings.json); `src/core/schedule.ts` next class by Toronto time (week wrap, term dates, 15 min
+  grace), paste import `EECS 2030 LEC Mon/Wed 10:00-11:30 CLH 110`; panel in `src/ui/classes/` (button under
+  search, `C`, Esc); "Route to next class" + per-class Go; room + "Floor ~N" on destination card/arrival;
+  `?class=CLH%20110`. ~32 codes added from York's official list (futurestudents.yorku.ca/firstyear/bldgcodes) via
+  overrides; `public/data/buildings.json` hand-edited (codes/aliases only — pipeline raw data not on this machine;
+  rebuild needs 166 MB download). Panel not visually checked (headless preview timed out). 510 tests.
 - **In flight:**
-  - `feat/p7-classes` (wave 10, 2026-12-15): "My classes" — room parsing (`CLH 110`), schedule + next class
-    (`src/core/schedule.ts`, `room.ts`), paste import, panel (`C`), route to next class, room/floor on destination
-    card, `?class=`; also researching and adding missing building codes via overrides.
   - `feat/p7-modes` (wave 11, 2026-12-15): bike (`B`) + fly/drone (`V`) modes, biking time, footsteps off when not
     walking; plus intro follow-ups (hide HUD during intro, quality FPS sampling starts after intro). Owns `src/player/`.
-- **Next up:** achievements + orientation quests + collectibles/completion % (also unify audio season helper with
-  `src/world/season`). Then Phase 8 (onboarding, About/attribution, accessibility/2D map, deploy prep — deploy itself
-  waits for the user). At most 2 agents at a time.
+  - `feat/p7-game` (wave 12, 2026-12-15): visits, achievements, orientation quests (`Q`), collectibles (1 instanced
+    draw), progress screen (`P`) with completion %, localStorage; `?game=0`. Owns `src/game/`, `src/ui/game/`.
+- **Next up:** Phase 8 (onboarding 3-screen tutorial, About/attribution screen, accessibility: reduced motion +
+  plain 2D map mode, deploy prep — deploy itself waits for the user). Small follow-ups: unify audio season helper with
+  `src/world/season`. At most 2 agents at a time.
 
 ## Work log
 
@@ -117,8 +123,9 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | 8 | Lighting, post-fx, seasons, wind | `feat/p6-atmosphere` | [#18](https://github.com/shivdevwalia/Yorku_Navigator/pull/18) | merged |
 | 9 | Sound: footsteps by surface, ambient audio | `feat/p6-sound` | [#20](https://github.com/shivdevwalia/Yorku_Navigator/pull/20) | merged |
 | 9 | Cinematic intro flyover | `feat/p6-intro` | [#22](https://github.com/shivdevwalia/Yorku_Navigator/pull/22) | merged |
-| 10 | My classes: room parsing, schedule, route to next class | `feat/p7-classes` | — | in progress |
+| 10 | My classes: room parsing, schedule, route to next class | `feat/p7-classes` | [#21](https://github.com/shivdevwalia/Yorku_Navigator/pull/21) | merged |
 | 11 | Bike + fly modes, intro follow-ups | `feat/p7-modes` | — | in progress |
+| 12 | Achievements, quests, collectibles, progress | `feat/p7-game` | — | in progress |
 | 7 | Deterministic test suite under load | `feat/p1-test-stability` | [#13](https://github.com/shivdevwalia/Yorku_Navigator/pull/13) | merged |
 
 ## Known follow-ups
@@ -164,6 +171,7 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   agents keep work cheap meanwhile (Iris Xe budget) and report draw calls/tris.
 
 ## Open questions for the user
-- Confirm building codes: Ross, First/Second Student Centre, Kinsmen, Atkinson, Chemistry, Life Sciences,
-  Steacie, Burton, Goldfarb and the colleges currently have no code.
-
+- Building codes now come from York's official list (PR #21). Still uncertain: `STC` assigned to First Student Centre
+  (York's list doesn't say which; Second Student Centre has no code); `TC` (Tennis Canada) mapped to the Sobeys
+  Stadium outline; Archives of Ontario and tennis courts not matched to an outline.
+- `?intro=1` currently overrides deep links (agent's choice) — OK?
