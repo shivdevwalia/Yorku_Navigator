@@ -21,7 +21,7 @@ function* walk(dir) {
   }
 }
 
-const SKIP = /.(png|jpe?g|webp|woff2?|ogg|mp3)$/;
+const SKIP = /[.](png|jpe?g|webp|woff2?|ogg|mp3)$/;
 const rows = [];
 for (const file of walk(dist)) {
   if (file.endsWith('.map')) continue;

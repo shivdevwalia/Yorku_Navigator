@@ -5,13 +5,13 @@ import { defineConfig } from 'vitest/config';
 // invalidate them in the browser cache. `three` and the R3F stack load with the 3D scene (in parallel
 // with the campus data); `postprocessing` only when bloom is first needed (dusk, High quality).
 const VENDOR_GROUPS = [
-  { name: 'vendor-three', test: /node_modules[\/]three[\/]/, priority: 30 },
+  { name: 'vendor-three', test: /node_modules[/]three[/]/, priority: 30 },
   {
     name: 'vendor-r3f',
-    test: /node_modules[\/](@react-three[\/](fiber|drei)[\/]|three-stdlib|react-reconciler|its-fine|zustand|scheduler|suspend-react|react-use-measure|meshline|maath|camera-controls|stats\.js|stats-gl)[\/]?/,
+    test: /node_modules[/](@react-three[/](fiber|drei)|three-stdlib|react-reconciler|its-fine|zustand|suspend-react|react-use-measure|meshline|maath|camera-controls|stats[.]js|stats-gl)[/]/,
     priority: 20,
   },
-  { name: 'vendor-react', test: /node_modules[\/](react|react-dom|scheduler)[\/]/, priority: 10 },
+  { name: 'vendor-react', test: /node_modules[/](react|react-dom|scheduler)[/]/, priority: 10 },
 ];
 
 export default defineConfig({
