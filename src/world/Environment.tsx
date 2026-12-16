@@ -4,14 +4,17 @@ import * as THREE from 'three';
 import { skyLighting, solarPosition, sunDirection } from '../core/sun';
 import type { RGB } from '../core/sun';
 import { usePlayerStore } from '../player/playerStore';
+import { atmosphere } from './atmosphere/atmosphere';
+import { PostFx } from './atmosphere/PostFx';
+import { windUniforms } from './atmosphere/wind';
 import { lightingState } from './lightingState';
+import { Snowfall } from './season/Snowfall';
+import { seasonState } from './season/seasonState';
 import { useQualitySettings } from './quality';
 import { RENDER_ORDER } from './renderOrder';
 import { STYLE } from './style/style';
 import { useViewStore } from './viewStore';
 
-/** Half-width (m) of the area around the player covered by the shadow map. */
-export const SHADOW_EXTENT = 70;
 const LIGHT_DISTANCE = 160;
 
 /** `?time=HH:MM` pins the sun to a local clock time today (handy for screenshots and testing). */
@@ -109,7 +112,50 @@ class EnvironmentRig {
   });
   readonly pinned = pinnedTime();
   private lastSlot = -1;
+  /** Fog distances for the ground view (from the atmosphere curves). */
+  private groundFogNear = 220;
+  private groundFogFar = 1000;
+  /** Set when the sun/season state changed, so the shadow map must be redrawn. */
+  sunChanged = true;
   private readonly lightDir = new THREE.Vector3(0.4, 0.8, 0.3);
+
+  /** Switches the renderer to manual shadow updates; returns the cleanup. */
+  takeShadowControl(gl: THREE.WebGLRenderer): () => void {
+    const prev = gl.shadowMap.autoUpdate;
+    gl.shadowMap.autoUpdate = false;
+    gl.shadowMap.needsUpdate = true;
+    return () => {
+      gl.shadowMap.autoUpdate = prev;
+    };
+  }
+
+  /** Redraw the shadow map this frame if the schedule says so or the sun changed. */
+  tickShadow(gl: THREE.WebGLRenderer, scheduled: boolean): void {
+    if (this.sunChanged || scheduled) {
+      this.sunChanged = false;
+      gl.shadowMap.needsUpdate = true;
+    }
+  }
+
+  setShadowExtent(sun: THREE.DirectionalLight | null, extent: number): void {
+    const cam = sun?.shadow.camera;
+    if (!cam) return;
+    cam.left = -extent;
+    cam.right = extent;
+    cam.top = extent;
+    cam.bottom = -extent;
+    cam.updateProjectionMatrix();
+    this.sunChanged = true;
+  }
+
+  /** Drop the shadow map so three recreates it at the new size. */
+  resetShadowMap(sun: THREE.DirectionalLight | null): void {
+    const shadow = sun?.shadow;
+    if (!shadow) return;
+    shadow.map?.dispose();
+    shadow.map = null;
+    this.sunChanged = true;
+  }
 
   attach(scene: THREE.Scene): void {
     scene.fog = this.fog;
@@ -139,32 +185,41 @@ class EnvironmentRig {
       this.lastSlot = slot;
       const pos = solarPosition(now);
       const lighting = skyLighting(pos.altitude, STYLE.lighting);
+      const atm = atmosphere(pos.altitude, lighting, seasonState.look);
       lightingState.windowGlow = lighting.windowGlow;
+      lightingState.bloom = atm.bloom;
+      lightingState.vignette = atm.vignette;
+      this.groundFogNear = atm.fogNear;
+      this.groundFogFar = atm.fogFar;
+      this.sunChanged = true;
       const dir = sunDirection(pos);
       // Light direction: the sun by day; by night a moon opposite it. Never below the minimum elevation.
       const az = lighting.day > 0.02 ? pos.azimuth : pos.azimuth + Math.PI;
       const e = lighting.lightElevation;
       this.lightDir.set(Math.sin(az) * Math.cos(e), Math.sin(e), -Math.cos(az) * Math.cos(e));
-      sun.color.copy(rgb(lighting.lightColor));
-      sun.intensity = lighting.lightIntensity;
+      sun.color.copy(rgb(atm.lightColor));
+      sun.intensity = atm.lightIntensity;
       hemi.color.copy(rgb(lighting.hemiSky));
       hemi.groundColor.copy(rgb(lighting.hemiGround));
-      hemi.intensity = lighting.hemiIntensity;
+      hemi.intensity = atm.hemiIntensity;
       const u = this.skyMaterial.uniforms;
       u.uZenith!.value.copy(rgb(lighting.skyZenith));
       u.uHorizon!.value.copy(rgb(lighting.skyHorizon));
-      u.uSunColor!.value.copy(rgb(lighting.lightColor));
+      u.uSunColor!.value.copy(rgb(atm.lightColor));
       u.uDay!.value = lighting.day;
       u.uSunDir!.value.set(dir.x, dir.y, dir.z);
-      this.fog.color.copy(rgb(lighting.fogColor));
+      this.fog.color.copy(rgb(atm.fogColor));
+      // Winter haze: the sky horizon fades towards the same pale colour as the fog.
+      u.uHorizon!.value.copy(rgb(atm.fogColor));
     }
 
     this.skyMaterial.uniforms.uTime!.value = elapsed;
+    windUniforms.uWindTime.value = elapsed;
 
     // Fog: close in on the ground, off in the overview so the whole campus is visible.
     const overview = useViewStore.getState().mode === 'overview';
-    const wantNear = overview ? 4000 : 220;
-    const wantFar = overview ? 9000 : 1000;
+    const wantNear = overview ? 4000 : this.groundFogNear;
+    const wantFar = overview ? 9000 : this.groundFogFar;
     const k = 1 - Math.exp(-delta * 4);
     this.fog.near += (wantNear - this.fog.near) * k;
     this.fog.far += (wantFar - this.fog.far) * k;
@@ -199,7 +254,18 @@ export function Environment() {
   const hemi = useRef<THREE.HemisphereLight>(null);
   const sky = useRef<THREE.Mesh>(null);
   const [rig] = useState(() => new EnvironmentRig());
-  const { shadowMapSize } = useQualitySettings();
+  const { shadowMapSize, shadowExtent, shadowEvery } = useQualitySettings();
+  const gl = useThree((s) => s.gl);
+  const frame = useRef(0);
+
+  // The shadow map is redrawn on a schedule (every frame on High, every 2nd on Low) or when the
+  // sun moves, instead of unconditionally: the shadow pass is the largest single cost.
+  useEffect(() => rig.takeShadowControl(gl), [gl, rig]);
+
+  // A narrower shadow frustum (Low) gives sharper shadows for the same map size.
+  useEffect(() => {
+    rig.setShadowExtent(sun.current, shadowExtent);
+  }, [rig, shadowExtent]);
 
   // Three allocates the shadow map once: when the quality changes its size, drop the old one so it
   // is recreated at the new size (the `shadow-mapSize` prop below sets the size itself).
@@ -207,10 +273,8 @@ export function Environment() {
   useEffect(() => {
     if (shadowSize.current === shadowMapSize) return;
     shadowSize.current = shadowMapSize;
-    const shadow = sun.current?.shadow;
-    shadow?.map?.dispose();
-    if (shadow) shadow.map = null;
-  }, [shadowMapSize]);
+    rig.resetShadowMap(sun.current);
+  }, [rig, shadowMapSize]);
 
   useEffect(() => {
     rig.attach(scene);
@@ -222,6 +286,7 @@ export function Environment() {
 
   useFrame((state, delta) => {
     rig.update(delta, camera, sky.current, sun.current, hemi.current, state.clock.elapsedTime);
+    rig.tickShadow(gl, ++frame.current % shadowEvery === 0);
   });
 
   return (
@@ -242,16 +307,18 @@ export function Environment() {
         castShadow
         intensity={2.2}
         shadow-mapSize={[shadowMapSize, shadowMapSize]}
-        shadow-camera-left={-SHADOW_EXTENT}
-        shadow-camera-right={SHADOW_EXTENT}
-        shadow-camera-top={SHADOW_EXTENT}
-        shadow-camera-bottom={-SHADOW_EXTENT}
+        shadow-camera-left={-shadowExtent}
+        shadow-camera-right={shadowExtent}
+        shadow-camera-top={shadowExtent}
+        shadow-camera-bottom={-shadowExtent}
         shadow-camera-near={1}
         shadow-camera-far={LIGHT_DISTANCE + 160}
         shadow-bias={-0.0005}
         shadow-radius={STYLE.shadowRadius}
         shadow-normalBias={STYLE.shadowNormalBias}
       />
+      <Snowfall />
+      <PostFx />
     </>
   );
 }

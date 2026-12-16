@@ -5,8 +5,18 @@ describe('season', () => {
   it('maps months to meteorological seasons', () => {
     const m = (i: number) => seasonFromDate(new Date(2026, i, 15));
     expect([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(m)).toEqual([
-      'winter', 'winter', 'spring', 'spring', 'spring', 'summer',
-      'summer', 'summer', 'fall', 'fall', 'fall', 'winter',
+      'winter',
+      'winter',
+      'spring',
+      'spring',
+      'spring',
+      'summer',
+      'summer',
+      'summer',
+      'fall',
+      'fall',
+      'fall',
+      'winter',
     ]);
   });
   it('parses overrides', () => {
@@ -23,7 +33,7 @@ describe('season', () => {
   });
   it('only winter has snow, snowfall and bare trees', () => {
     expect(seasonLook('winter').snow).toBe(1);
-    expect(seasonLook('winter').leaves).toBeLessThan(0.2);
+    expect(seasonLook('winter').leaves).toBeLessThan(0.3);
     for (const s of ['spring', 'summer', 'fall'] as const) {
       expect(seasonLook(s).snow).toBe(0);
       expect(seasonLook(s).snowfall).toBe(0);

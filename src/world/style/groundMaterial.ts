@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { seasonUniforms } from '../season/seasonState';
 import { STYLE } from './style';
 import { createSurfaceMaterial } from './styleMaterials';
 
@@ -25,7 +26,7 @@ export function createGroundMaterial(opts: GroundMaterialOptions = {}): THREE.Ma
   };
   const edge = opts.pathEdge === true;
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms);
+    Object.assign(shader.uniforms, uniforms, seasonUniforms);
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
@@ -45,6 +46,8 @@ ${edge ? 'vGEdge = aEdge;' : ''}`,
         `#include <common>
 uniform float uGrassNoise;
 uniform float uPathEdge;
+uniform float uSnow;
+uniform vec3 uGrassTint;
 varying vec3 vGPos;
 ${edge ? 'varying float vGEdge;' : ''}
 float gHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -63,10 +66,22 @@ if (uGrassNoise > 0.0) {
   float n = gNoise(vGPos.xz * 0.28) * 0.5 + gNoise(vGPos.xz * 1.3) * 0.3 + gNoise(vGPos.xz * 6.0) * 0.2;
   diffuseColor.rgb *= 1.0 + (n - 0.5) * 2.0 * uGrassNoise * green * (0.45 + 0.55 * near);
 }
-${edge ? 'diffuseColor.rgb *= 1.0 - uPathEdge * smoothstep(0.6, 1.0, abs(vGEdge));' : ''}`,
+${edge ? 'diffuseColor.rgb *= 1.0 - uPathEdge * smoothstep(0.6, 1.0, abs(vGEdge));' : ''}
+{
+  // Season: tint grass, then cover with snow (roads and dark asphalt stay mostly clear).
+  float g0 = clamp((diffuseColor.g - max(diffuseColor.r, diffuseColor.b)) * 8.0, 0.0, 1.0);
+  diffuseColor.rgb *= mix(vec3(1.0), uGrassTint, g0);
+  if (uSnow > 0.0) {
+    float luma = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+    float dark = 1.0 - smoothstep(0.28, 0.45, luma);
+    float sn = gNoise(vGPos.xz * 0.9) * 0.5 + gNoise(vGPos.xz * 3.7) * 0.5;
+    vec3 snowCol = mix(vec3(0.86, 0.91, 1.0), vec3(0.98, 0.99, 1.0), sn);
+    diffuseColor.rgb = mix(diffuseColor.rgb, snowCol, uSnow * mix(0.94, 0.38, dark));
+  }
+}`,
       );
   };
   material.customProgramCacheKey = () =>
-    `yorku-ground-v2-${edge ? 'e' : 'n'}-${opts.grassNoise ? 'g' : 'n'}`;
+    `yorku-ground-v3-${edge ? 'e' : 'n'}-${opts.grassNoise ? 'g' : 'n'}`;
   return material;
 }

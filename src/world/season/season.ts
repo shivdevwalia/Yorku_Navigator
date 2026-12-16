@@ -36,6 +36,8 @@ export interface SeasonLook {
   leaves: number;
   /** Multiplies the green foliage vertex colours (fall: orange / red). */
   foliage: RGB;
+  /** 1 = recolour foliage by luminance (autumn hues) instead of multiplying. */
+  foliageRecolor: number;
   /** Multiplies green ground (grass) colours. */
   grass: RGB;
   /** Falling snow particles: 0 none … 1 steady light snow. */
@@ -49,8 +51,9 @@ export interface SeasonLook {
 export const SEASON_LOOKS: Record<Season, SeasonLook> = {
   winter: {
     snow: 1,
-    leaves: 0.08,
+    leaves: 0.25,
     foliage: [1.05, 1.05, 1.1],
+    foliageRecolor: 0,
     grass: [1, 1, 1],
     snowfall: 1,
     lightTint: [0.94, 0.98, 1.06],
@@ -60,6 +63,7 @@ export const SEASON_LOOKS: Record<Season, SeasonLook> = {
     snow: 0,
     leaves: 0.95,
     foliage: [1.08, 1.12, 0.95],
+    foliageRecolor: 0,
     grass: [1.04, 1.1, 0.96],
     snowfall: 0,
     lightTint: [1, 1, 1],
@@ -69,6 +73,7 @@ export const SEASON_LOOKS: Record<Season, SeasonLook> = {
     snow: 0,
     leaves: 1,
     foliage: [1, 1, 1],
+    foliageRecolor: 0,
     grass: [1, 1, 1],
     snowfall: 0,
     lightTint: [1.02, 1, 0.96],
@@ -77,7 +82,8 @@ export const SEASON_LOOKS: Record<Season, SeasonLook> = {
   fall: {
     snow: 0,
     leaves: 0.9,
-    foliage: [2.1, 0.95, 0.35],
+    foliage: [2.0, 0.95, 0.3],
+    foliageRecolor: 1,
     grass: [1.12, 0.98, 0.62],
     snowfall: 0,
     lightTint: [1.05, 0.98, 0.9],

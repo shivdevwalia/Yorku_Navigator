@@ -21,6 +21,9 @@ export const seasonState: { season: Season; look: SeasonLook } = (() => {
 /** Uniform objects shared by the ground, building and tree shaders. */
 export const seasonUniforms = {
   uSnow: { value: seasonState.look.snow },
+  uLeaves: { value: seasonState.look.leaves },
+  uFoliage: { value: [...seasonState.look.foliage] as [number, number, number] },
+  uFoliageRecolor: { value: seasonState.look.foliageRecolor },
   uGrassTint: { value: [...seasonState.look.grass] as [number, number, number] },
 };
 
@@ -28,5 +31,8 @@ export function setSeason(season: Season): void {
   seasonState.season = season;
   seasonState.look = seasonLook(season);
   seasonUniforms.uSnow.value = seasonState.look.snow;
+  seasonUniforms.uLeaves.value = seasonState.look.leaves;
+  seasonUniforms.uFoliage.value = [...seasonState.look.foliage] as [number, number, number];
+  seasonUniforms.uFoliageRecolor.value = seasonState.look.foliageRecolor;
   seasonUniforms.uGrassTint.value = [...seasonState.look.grass] as [number, number, number];
 }
