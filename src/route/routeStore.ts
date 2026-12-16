@@ -9,6 +9,8 @@ import { create } from 'zustand';
 import { usePlayerStore } from '../player/playerStore';
 import { highlightBuilding, useWorldStore } from '../world/worldStore';
 import type { WorldBuilding } from '../world/worldData';
+import { parseRoom } from '../core/room';
+import { resolveBuildingCode } from './classResolve';
 import { buildDeepLinkSearch, findBuildingByQuery, parseDeepLink } from './deeplink';
 import {
   buildNavContextFromWorld,
@@ -26,6 +28,8 @@ export interface RouteDestination {
   name: string;
   code: string | null;
   centroid: { x: number; z: number };
+  /** Room inside the building ("110"), set when routing to a class. */
+  room?: string;
 }
 
 export type RouteStatus = 'idle' | 'routing' | 'navigating' | 'arrived' | 'no-route';
@@ -66,7 +70,7 @@ interface RouteState {
   /** Subway stations for the "Start from" menu (loaded once from pois.json). */
   stations: StartPlace[];
 
-  setDestination: (id: string | null) => void;
+  setDestination: (id: string | null, room?: string) => void;
   setStepFree: (stepFree: boolean) => void;
   /** Plan from a place instead of the player (`null` = my position). */
   setStartPlace: (place: StartPlace | null) => void;
@@ -189,7 +193,7 @@ export const useRouteStore = create<RouteState>((set, get) => ({
   startPlace: null,
   stations: [],
 
-  setDestination(id) {
+  setDestination(id, room) {
     flight.active = false;
     if (id === null) {
       set({ ...idle, startPlace: null });
@@ -204,19 +208,20 @@ export const useRouteStore = create<RouteState>((set, get) => ({
     // Starting from the destination itself makes no sense: back to "My position".
     const current = get().startPlace;
     const startPlace = current?.id === b.id ? null : current;
-    set({ ...idle, destination: toDestination(b), status: 'routing', startPlace });
+    const dest = room ? { ...toDestination(b), room } : toDestination(b);
+    set({ ...idle, destination: dest, status: 'routing', startPlace });
     highlightBuilding(b.id);
     const planned = plan(b, stepFree, startPlace);
     routeRuntime.routeVersion++;
     routeRuntime.along = 0;
     set({ ...planned, progress: null });
-    syncUrl(toDestination(b), stepFree, startPlace);
+    syncUrl(dest, stepFree, startPlace);
   },
 
   setStartPlace(place) {
     set({ startPlace: place });
     const d = get().destination;
-    if (d) get().setDestination(d.id);
+    if (d) get().setDestination(d.id, d.room);
   },
 
   setStations: (stations) => set({ stations }),
@@ -225,7 +230,7 @@ export const useRouteStore = create<RouteState>((set, get) => ({
     set({ stepFree });
     const d = get().destination;
     if (d) {
-      get().setDestination(d.id);
+      get().setDestination(d.id, d.room);
     }
   },
 
@@ -350,6 +355,13 @@ export function applyDeepLink(): boolean {
   if (!c) return false;
   deepLinkApplied = true;
   const link = parseDeepLink(window.location.search);
+  if (link.class && !link.to) {
+    const p = parseRoom(link.class, (code) => resolveBuildingCode(c, code));
+    if (!p.building) return false;
+    useRouteStore.setState({ stepFree: link.stepFree });
+    useRouteStore.getState().setDestination(p.building.id, p.room || undefined);
+    return true;
+  }
   if (!link.to) return false;
   const b =
     findBuildingByQuery(c.buildings, link.to) ??

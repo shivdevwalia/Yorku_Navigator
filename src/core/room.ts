@@ -30,7 +30,10 @@ export function floorLabel(room: string): string {
 
 /** Candidate [code, room] splits, best (longest code) first. */
 function candidates(text: string): [string, string][] {
-  const t = text.trim().replace(/[,.]+$/, '').replace(/\s+/g, ' ');
+  const t = text
+    .trim()
+    .replace(/[,.]+$/, '')
+    .replace(/\s+/g, ' ');
   if (!t) return [];
   const out: [string, string][] = [];
   const tokens = t.split(' ');

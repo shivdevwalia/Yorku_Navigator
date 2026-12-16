@@ -197,7 +197,10 @@ export function parseClassLine(line: string): ParsedClass | null {
   }
   if (days.length === 0) return null;
   course = course.trim().replace(/\s+\d\.\d\d$/, '');
-  const location = after.replace(TYPE_RE, '').replace(/^[-–,@\s]+/, '').trim();
+  const location = after
+    .replace(TYPE_RE, '')
+    .replace(/^[-–,@\s]+/, '')
+    .trim();
   return { course, location, days, start, end };
 }
 
@@ -224,7 +227,8 @@ export function sanitizeClasses(raw: unknown): ClassEntry[] {
   for (const r of raw) {
     if (!r || typeof r !== 'object') continue;
     const o = r as Record<string, unknown>;
-    if (typeof o.id !== 'string' || typeof o.start !== 'number' || typeof o.end !== 'number') continue;
+    if (typeof o.id !== 'string' || typeof o.start !== 'number' || typeof o.end !== 'number')
+      continue;
     const days = Array.isArray(o.days)
       ? o.days.filter((d): d is number => Number.isInteger(d) && d >= 0 && d <= 6)
       : [];

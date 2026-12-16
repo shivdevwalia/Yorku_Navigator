@@ -4,6 +4,7 @@ import { TouchControls } from './player/TouchControls';
 import { useIsTouch } from './player/useIsTouch';
 import { useKeyboard } from './player/useKeyboard';
 import { SoundSystem } from './audio/SoundSystem';
+import { ClassesPanel } from './ui/classes/ClassesPanel';
 import { NavigationUI } from './ui/search/NavigationUI';
 import { DebugOverlay } from './world/DebugOverlay';
 import { LabelLayer } from './world/LabelLayer';
@@ -42,6 +43,7 @@ export function App() {
       <div className="overlay">YorkU Navigator — work in progress</div>
       <CharacterPicker />
       <NavigationUI />
+      <ClassesPanel />
       <SoundSystem />
       {isTouch ? (
         <TouchControls />

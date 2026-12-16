@@ -40,7 +40,10 @@ describe('torontoTime', () => {
 });
 
 describe('nextClass', () => {
-  const classes = [mk({}), mk({ id: 'b', course: 'MATH 1025', days: [2, 4], start: 780, end: 870 })];
+  const classes = [
+    mk({}),
+    mk({ id: 'b', course: 'MATH 1025', days: [2, 4], start: 780, end: 870 }),
+  ];
 
   it('picks the next upcoming class today', () => {
     // Mon 09:00 local
@@ -127,7 +130,9 @@ describe('parseClassLine', () => {
     expect(parseClassLine('EECS 2030 10:00-11:30 CLH 110')).toBeNull();
   });
   it('parses blocks and reports failures', () => {
-    const r = parseSchedule('EECS 2030 LEC Mon/Wed 10:00-11:30 CLH 110\n\nnonsense\nMATH 1025 Fri 9:00-10:00 ACW 109');
+    const r = parseSchedule(
+      'EECS 2030 LEC Mon/Wed 10:00-11:30 CLH 110\n\nnonsense\nMATH 1025 Fri 9:00-10:00 ACW 109',
+    );
     expect(r.classes).toHaveLength(2);
     expect(r.failed).toEqual(['nonsense']);
   });
@@ -136,12 +141,17 @@ describe('parseClassLine', () => {
 describe('storage', () => {
   it('round-trips and survives bad data', () => {
     const mem = new Map<string, string>();
-    const s = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v) };
+    const s = {
+      getItem: (k: string) => mem.get(k) ?? null,
+      setItem: (k: string, v: string) => void mem.set(k, v),
+    };
     saveClasses([mk({})], s);
     expect(loadClasses(s)).toEqual([mk({})]);
     mem.set([...mem.keys()][0]!, '{not json');
     expect(loadClasses(s)).toEqual([]);
-    expect(sanitizeClasses([{ id: 1 }, null, { id: 'x', start: 1, end: 2, days: [9] }])).toEqual([]);
+    expect(sanitizeClasses([{ id: 1 }, null, { id: 'x', start: 1, end: 2, days: [9] }])).toEqual(
+      [],
+    );
     const broken = {
       getItem: () => {
         throw new Error('blocked');
