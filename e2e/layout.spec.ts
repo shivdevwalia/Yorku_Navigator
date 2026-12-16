@@ -172,4 +172,13 @@ test.describe('layout: bottom sheet vs destination card (phone)', () => {
       expect(top, `${String(name)} is covered`).toBe(await loc.getAttribute('aria-label'));
     }
   });
+
+  test('route active: turn HUD sits clear of the top rows and corner controls', async ({ page }) => {
+    await page.goto(CARD_URL);
+    await waitReady(page);
+    await page.locator('.nav-card').getByRole('button', { name: 'Go' }).tap();
+    await expect(page.locator('.nav-hud')).toBeVisible();
+    await expectCleanLayout(page, 360, 740, ['search', 'classes', 'hud', 'minimap', 'bike']);
+    await page.screenshot({ path: 'docs/screenshots/layout-360x740-route.png' });
+  });
 });

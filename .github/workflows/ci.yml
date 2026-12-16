@@ -23,6 +23,11 @@ jobs:
     # Browser smoke tests (Playwright, Chromium, software WebGL). Runs next to `check`, not after it.
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    name: e2e (shard ${{ matrix.shard }}/2)
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -44,11 +49,11 @@ jobs:
         run: npx playwright install-deps chromium
       - run: npm run build
       # 3D tests are slow on SwiftShader and can flake: the config retries each failing test twice in CI.
-      - run: npm run e2e:run
+      - run: npm run e2e:run -- --shard=${{ matrix.shard }}/2
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: |
             playwright-report/
             test-results/

@@ -16,7 +16,9 @@
   display: flex;
   align-items: baseline;
   gap: 12px;
-  padding: 8px 14px;
+  padding: 8px 64px 8px 14px; /* room for the settings gear on the right */
+  min-height: 52px;
+  box-sizing: border-box;
   background: #b8102a;
   color: #fff;
 }
@@ -157,7 +159,7 @@
 .m2-zoom {
   position: absolute;
   right: 12px;
-  top: 12px;
+  bottom: 12px; /* bottom-right: the settings gear sits top-right */
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -230,4 +232,12 @@
 .m2-popup .m2-popup-x {
   background: transparent;
   font-weight: 500;
+}
+
+/* The settings gear lives in the red header in 2D mode (no help / sound / character buttons here). */
+:root[data-app-mode='2d'] .set-gear {
+  top: 6px;
+  right: max(8px, env(safe-area-inset-right));
+  width: 40px;
+  height: 40px;
 }
