@@ -9,6 +9,9 @@ import type { Terrain } from '../terrain';
 import { decimateTerrain } from '../terrainMesh';
 import type { WorldData } from '../worldData';
 import { birdPose, makeFlock } from './birds';
+import { BlobShadows } from './BlobShadowMesh';
+import { SHADOW_LIFT, SHADOW_SIZE, ShadowList, shadowSlots } from './blobShadows';
+import type { ShadowSlots } from './blobShadows';
 import type { BirdPose, Flock } from './birds';
 import { LIFE_COUNTS, lifeDisabled, ROAD_KINDS, WALK_KINDS } from './lifeConfig';
 import {
@@ -42,7 +45,8 @@ const MESH_STEP = 2;
 
 /**
  * Ambient life: pedestrians on the walkways, buses and cars on the roads, gulls circling over open
- * ground. Four InstancedMeshes (4 draw calls). `?life=0` removes all of it.
+ * ground. Four InstancedMeshes plus one for the blob shadows under them (5 draw calls). `?life=0`
+ * removes all of it.
  */
 export function Life({ data, world }: { data: WorldData; world: RealWorld }) {
   return lifeDisabled() ? null : <LifeLayer data={data} world={world} />;
@@ -67,6 +71,11 @@ function LifeLayer({ data, world }: { data: WorldData; world: RealWorld }) {
     () => buildStops(roadGraph, propsDisabled() ? [] : getPropSet(data).shelter),
     [roadGraph, data],
   );
+  const slots = useMemo(
+    () => shadowSlots(LIFE_COUNTS.high.pedestrians, LIFE_COUNTS.high.buses, LIFE_COUNTS.high.cars),
+    [],
+  );
+  const shadows = useMemo(() => new ShadowList(slots.total), [slots]);
   const solid = useMemo(() => createLifeMaterial(false), []);
   const wings = useMemo(() => createLifeMaterial(true), []);
   useEffect(
@@ -81,9 +90,18 @@ function LifeLayer({ data, world }: { data: WorldData; world: RealWorld }) {
   });
   return (
     <>
-      <Pedestrians graph={walkGraph} terrain={terrain} material={solid} />
-      <Traffic graph={roadGraph} terrain={terrain} material={solid} stops={stops} world={world} />
+      <Pedestrians graph={walkGraph} terrain={terrain} material={solid} shadows={shadows} />
+      <Traffic
+        graph={roadGraph}
+        terrain={terrain}
+        material={solid}
+        stops={stops}
+        world={world}
+        shadows={shadows}
+        slots={slots}
+      />
       <Birds world={world} terrain={terrain} material={wings} />
+      <BlobShadows list={shadows} />
     </>
   );
 }
@@ -158,9 +176,11 @@ function updatePedestrians(
   terrain: Terrain,
   dt: number,
   want: number,
+  shadows: ShadowList,
 ): void {
   if (!m || sim.walkers.length === 0) return;
   const n = Math.min(sim.walkers.length, want);
+  shadows.hideRange(n, sim.walkers.length);
   const arr = m.instanceMatrix.array as Float32Array;
   const phases = (m.geometry.getAttribute('aTint') as THREE.BufferAttribute).array as Float32Array;
   const t = lifeTime.value;
@@ -184,14 +204,17 @@ function updatePedestrians(
     const d = Math.atan2(Math.sin(target - sim.heading[i]!), Math.cos(target - sim.heading[i]!));
     sim.heading[i] = sim.ready ? sim.heading[i]! + d * Math.min(1, dt * 8) : target;
     const bob = Math.abs(Math.cos(t * 7 + phases[i * 4 + 3]!)) * 0.05;
-    writeYawMatrix(
-      arr,
+    const ground = terrain.heightAt(p.x, p.z);
+    writeYawMatrix(arr, i, p.x, ground + bob, p.z, sim.heading[i]!, sim.scale[i]!);
+    const sz = SHADOW_SIZE.pedestrian;
+    shadows.set(
       i,
       p.x,
-      terrain.heightAt(p.x, p.z) + bob,
+      ground + SHADOW_LIFT,
       p.z,
       sim.heading[i]!,
-      sim.scale[i]!,
+      sz.width * sim.scale[i]!,
+      sz.length * sim.scale[i]!,
     );
   }
   sim.ready = true;
@@ -204,10 +227,12 @@ function Pedestrians({
   graph,
   terrain,
   material,
+  shadows,
 }: {
   graph: LifeGraph;
   terrain: Terrain;
   material: THREE.Material;
+  shadows: ShadowList;
 }) {
   const max = LIFE_COUNTS.high.pedestrians;
   const sim = useMemo<PedSim>(() => {
@@ -242,7 +267,7 @@ function Pedestrians({
   useFrame((_, delta) => {
     const quality = useQualityStore.getState().quality;
     const want = pedestrianCount(LIFE_COUNTS[quality].pedestrians, lightingState.windowGlow);
-    updatePedestrians(mesh.current, sim, graph, terrain, Math.min(delta, 0.1), want);
+    updatePedestrians(mesh.current, sim, graph, terrain, Math.min(delta, 0.1), want, shadows);
   });
 
   if (graph.edges.length === 0) return null;
@@ -292,6 +317,13 @@ function setVehicleMatrix(
   m.setMatrixAt(i, _m);
 }
 
+interface FleetShadow {
+  list: ShadowList;
+  /** First slot of this fleet in the shared shadow list. */
+  base: number;
+  size: { readonly width: number; readonly length: number };
+}
+
 interface Fleet {
   vehicles: Vehicle[];
   rng: () => number;
@@ -318,14 +350,25 @@ function updateFleet(
   dt: number,
   want: number,
   half: number,
+  shadow: FleetShadow,
   stops?: StopIndex,
 ): void {
   if (!mesh) return;
   const n = Math.min(fleet.vehicles.length, want);
+  shadow.list.hideRange(shadow.base + n, shadow.base + fleet.vehicles.length);
   for (let i = 0; i < n; i++) {
     const v = fleet.vehicles[i]!;
     stepVehicle(graph, v, dt, fleet.rng, stops);
     setVehicleMatrix(mesh, i, v, half, terrain);
+    const fx = Math.sin(v.heading) * half;
+    const fz = Math.cos(v.heading) * half;
+    const y =
+      Math.max(
+        terrain.heightAt(v.x, v.z),
+        terrain.heightAt(v.x + fx, v.z + fz),
+        terrain.heightAt(v.x - fx, v.z - fz),
+      ) + SHADOW_LIFT;
+    shadow.list.set(shadow.base + i, v.x, y, v.z, v.heading, shadow.size.width, shadow.size.length);
   }
   mesh.count = n;
   mesh.visible = n > 0;
@@ -338,12 +381,16 @@ function Traffic({
   material,
   stops,
   world,
+  shadows,
+  slots,
 }: {
   graph: LifeGraph;
   terrain: Terrain;
   material: THREE.Material;
   stops: StopIndex;
   world: RealWorld;
+  shadows: ShadowList;
+  slots: ShadowSlots;
 }) {
   const maxBuses = LIFE_COUNTS.high.buses;
   const maxCars = LIFE_COUNTS.high.cars;
@@ -376,8 +423,10 @@ function Traffic({
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.1);
     const counts = LIFE_COUNTS[useQualityStore.getState().quality];
-    updateFleet(busMesh.current, buses, graph, terrain, dt, counts.buses, 4.5, stops);
-    updateFleet(carMesh.current, cars, graph, terrain, dt, counts.cars, 2);
+    const busShadow = { list: shadows, base: slots.busBase, size: SHADOW_SIZE.bus };
+    const carShadow = { list: shadows, base: slots.carBase, size: SHADOW_SIZE.car };
+    updateFleet(busMesh.current, buses, graph, terrain, dt, counts.buses, 4.5, busShadow, stops);
+    updateFleet(carMesh.current, cars, graph, terrain, dt, counts.cars, 2, carShadow);
     // Buses and cars are solid for the player (small dynamic obstacle list in RealWorld).
     const dyn = world.dynamic;
     dyn.clear();
