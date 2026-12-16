@@ -4,10 +4,7 @@
 every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 
 ## Current status
-- **Current phase:** **Phase 7 done** 2026-12-15 (leaderboards skipped — needs a backend); **Phase 8 in progress**. User is away: orchestrator
-  keeps merging and launching autonomously (2 agents at a time). A T3 scheduled task "YorkU Navigator orchestrator
-  heartbeat" (`scheduled-task:38aca56b-…`, every 90 min) resumes the orchestrator after token/rate-limit outages;
-  delete it with `delete_scheduled_task` when no longer wanted.
+- **Current phase:** **Phase 7 done** 2026-12-15 (leaderboards skipped — needs a backend); **Phase 8 in progress**. Remaining Phase 8 items mostly need the user (see "Next up").
 - **Built so far:** app scaffold (Vite + React 18 + TS + R3F 8 + drei 9 + zustand), `src/core/geo.ts`
   projection with tests, CI (typecheck, lint, test, build) on GitHub Actions.
   Core navigation lib in `src/core`: `data.ts` (tolerant loaders for navgraph/buildings JSON),
