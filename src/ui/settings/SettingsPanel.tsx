@@ -43,7 +43,13 @@ function Segmented<T extends string>({ label, value, options, onChange, hint }: 
 }
 
 /** Gear button (and `,` key) + the settings dialog. Rendered in both the 3D and 2D apps. */
-export function SettingsPanel({ appMode, soundAvailable }: { appMode: AppMode; soundAvailable: boolean }) {
+export function SettingsPanel({
+  appMode,
+  soundAvailable,
+}: {
+  appMode: AppMode;
+  soundAvailable: boolean;
+}) {
   const s = useSettingsStore();
   const volume = useSoundStore((v) => v.volume);
   const muted = useSoundStore((v) => v.muted);
@@ -57,7 +63,8 @@ export function SettingsPanel({ appMode, soundAvailable }: { appMode: AppMode; s
         useSettingsStore.getState().setOpen(false);
         return;
       }
-      if (e.key !== ',' || e.ctrlKey || e.metaKey || e.altKey || e.repeat || isTyping(e.target)) return;
+      if (e.key !== ',' || e.ctrlKey || e.metaKey || e.altKey || e.repeat || isTyping(e.target))
+        return;
       const st = useSettingsStore.getState();
       st.setOpen(!st.open);
     };
@@ -122,7 +129,11 @@ export function SettingsPanel({ appMode, soundAvailable }: { appMode: AppMode; s
           >
             <div className="set-head">
               <h2 id="set-title">Settings</h2>
-              <button className="set-close" aria-label="Close settings" onClick={() => s.setOpen(false)}>
+              <button
+                className="set-close"
+                aria-label="Close settings"
+                onClick={() => s.setOpen(false)}
+              >
                 ✕
               </button>
             </div>

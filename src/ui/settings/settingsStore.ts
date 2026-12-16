@@ -1,11 +1,6 @@
 import { create } from 'zustand';
 import { useQualityStore } from '../../world/quality';
-import {
-  loadSettings,
-  resolveReducedMotion,
-  saveSettings,
-  type Settings,
-} from './settings';
+import { loadSettings, resolveReducedMotion, saveSettings, type Settings } from './settings';
 
 function storage(): Storage | null {
   try {
@@ -17,7 +12,9 @@ function storage(): Storage | null {
 
 function systemReduced(): boolean {
   try {
-    return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    return (
+      typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    );
   } catch {
     return false;
   }
