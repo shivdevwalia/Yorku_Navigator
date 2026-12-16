@@ -100,7 +100,7 @@ describe('RealWorld push-out in tight spots', () => {
   it('random sweeps beside a wall never end inside a building', () => {
     const w = new RealWorld(terrain, [building]);
     let seed = 7;
-    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     for (let k = 0; k < 300; k++) {
       w.dynamic.clear();
       w.dynamic.addVehicle(17 + rnd() * 3, 12 + rnd() * 16, rnd() * Math.PI * 2, 4.5, 1.3);
