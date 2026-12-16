@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { propColliders } from './props/propColliders';
 import { getPropSet, propsDisabled } from './props/propSet';
+import { isShelterBox } from './props/shelterBoxes';
 import { RealWorld } from './RealWorld';
 import type { SolidBuilding } from './RealWorld';
 import { findSpawn } from './spawn';
@@ -79,8 +80,9 @@ export const useWorldStore = create<WorldState>((set, get) => ({
     set({ status: 'loading', progress: 0, label: 'Loading campus data…', error: null });
     try {
       const data = await loadWorldData((progress, label) => set({ progress, label }));
+      const noShelterBoxes = !propsDisabled();
       const solids: SolidBuilding[] = data.buildings.flatMap((b) =>
-        buildingVolumes(b).map((p) => ({
+        (noShelterBoxes && isShelterBox(b) ? [] : buildingVolumes(b)).map((p) => ({
           id: b.id,
           outline: p.outline,
           holes: p.holes,

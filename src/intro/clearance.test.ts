@@ -11,12 +11,7 @@ import {
 } from './introClearance';
 import { buildIntroPath } from './introPath';
 import type { Waypoint } from './introPath';
-import {
-  INTRO_STOPS,
-  OPENER_DISTANCE,
-  OPENER_PITCH_DEG,
-  buildIntroWaypoints,
-} from './introStops';
+import { INTRO_STOPS, OPENER_DISTANCE, OPENER_PITCH_DEG, buildIntroWaypoints } from './introStops';
 
 const square = (x: number, z: number, s: number) => [
   { x: x - s, z: z - s },
@@ -43,11 +38,15 @@ describe('ensureRoofClearance', () => {
   const wps = [wp(-300, 90, 0), wp(0, 50, 0), wp(300, 90, 0), wp(320, 20, 0)];
 
   it('detects a pass that is too low, then lifts it clear', () => {
-    expect(worstRoofDeficit(wps, indexRoofs(roofs), MIN_ROOF_CLEARANCE, 0.66).deficit).toBeGreaterThan(5);
+    expect(
+      worstRoofDeficit(wps, indexRoofs(roofs), MIN_ROOF_CLEARANCE, 0.66).deficit,
+    ).toBeGreaterThan(5);
     const fixed = ensureRoofClearance(wps, roofs);
     const path = buildIntroPath(fixed);
     const uMax = path.waypointU[fixed.length - 2]!;
-    expect(worstRoofDeficit(fixed, indexRoofs(roofs), MIN_ROOF_CLEARANCE, uMax).deficit).toBeLessThanOrEqual(0.01);
+    expect(
+      worstRoofDeficit(fixed, indexRoofs(roofs), MIN_ROOF_CLEARANCE, uMax).deficit,
+    ).toBeLessThanOrEqual(0.01);
   });
 
   it('keeps the final pose and never lowers a waypoint', () => {
@@ -69,7 +68,12 @@ describe('real campus intro path', () => {
   const { buildings } = parseWorldBuildings(JSON.parse(buildingsRaw), flat);
   const end: Waypoint = { pos: { x: -120, y: 6, z: 100 }, look: { x: -120, y: 1.5, z: 94 } };
   const roofs = buildings.map((b) => ({ outline: b.outline, top: b.top }));
-  const stops = buildings.map((b) => ({ id: b.id, centroid: b.centroid, base: b.base, top: b.top }));
+  const stops = buildings.map((b) => ({
+    id: b.id,
+    centroid: b.centroid,
+    base: b.base,
+    top: b.top,
+  }));
 
   it('clears every roof, including the Vari Hall wings', () => {
     const wps = buildIntroWaypoints(stops, { ground: () => 0, end, roofs });

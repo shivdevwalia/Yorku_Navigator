@@ -486,7 +486,8 @@ export function Map2DApp() {
                 {geoMsg}
               </p>
               <p className="m2-geo" role="status">
-                {pickMsg || 'Tip: click the map to set the start; right-click or long-press for more.'}
+                {pickMsg ||
+                  'Tip: click the map to set the start; right-click or long-press for more.'}
               </p>
               <PlaceField
                 id="m2-to"

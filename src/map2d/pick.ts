@@ -13,11 +13,7 @@ interface PickDeps {
   /** Building under the point (with tolerance), if any. */
   buildingAt: (x: number, z: number) => { id: string } | null;
   /** Nearest walkway node within `maxDistance`, or null. */
-  nearestNode: (
-    x: number,
-    z: number,
-    maxDistance: number,
-  ) => { x: number; z: number } | null;
+  nearestNode: (x: number, z: number, maxDistance: number) => { x: number; z: number } | null;
 }
 
 /**
