@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import type { WorldQuery } from '../world/WorldQuery';
 import { usePlayerStore } from '../player/playerStore';
+import { reducedMotionNow } from '../ui/settings/settingsStore';
 import { buildRibbon } from './ribbon';
 import { useRouteStore } from './routeStore';
 import { routeRuntime } from './runtime';
@@ -169,8 +170,9 @@ function Destination({ world }: { world: WorldQuery }) {
     }
     const m = marker.current;
     if (m) {
-      m.position.y = 7 + Math.sin(state.clock.elapsedTime * 2.2) * 0.6;
-      m.rotation.y = state.clock.elapsedTime * 1.4;
+      const still = reducedMotionNow();
+      m.position.y = 7 + (still ? 0 : Math.sin(state.clock.elapsedTime * 2.2) * 0.6);
+      m.rotation.y = still ? 0.6 : state.clock.elapsedTime * 1.4;
     }
   });
   if (!end) return null;
@@ -211,7 +213,7 @@ function Confetti() {
   useEffect(() => () => geometry.dispose(), [geometry]);
 
   useEffect(() => {
-    if (status !== 'arrived') return;
+    if (status !== 'arrived' || reducedMotionNow()) return; // no confetti with reduced motion
     const p = usePlayerStore.getState().position;
     const pos = geometry.getAttribute('position') as THREE.BufferAttribute;
     const v = sim.current.vel;

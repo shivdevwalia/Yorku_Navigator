@@ -16,6 +16,7 @@ export function CharacterPicker() {
         type="button"
         className="picker-toggle"
         aria-expanded={open}
+        aria-label={`Character: ${current.name}. Change character`}
         onClick={(e) => {
           prefetchCharacters();
           setOpen((o) => !o);

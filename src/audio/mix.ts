@@ -1,10 +1,10 @@
 /** Ambient mix weights (0..1 per layer) from position and time (pure). */
-import type { SeasonName } from './season';
+import type { Season } from '../world/season/season';
 
 export interface MixInput {
   /** 0 at night … 1 in full daylight. */
   daylight: number;
-  season: SeasonName;
+  season: Season;
   /** 0..1, see `insectSeason`. */
   insects: number;
   /** Local hour 0..24 (fractional). */
@@ -48,7 +48,7 @@ export function trafficActivity(hour: number): number {
 
 export function computeMix(i: MixInput): Mix {
   const winter = i.season === 'winter';
-  const birdSeason = winter ? 0.12 : i.season === 'autumn' ? 0.6 : 1;
+  const birdSeason = winter ? 0.12 : i.season === 'fall' ? 0.6 : 1;
   const crowdNear = 1 - smoothstep(25, 90, i.crowdDist);
   const roadNear = 1 - smoothstep(8, 110, i.roadDist);
   return {
@@ -58,4 +58,12 @@ export function computeMix(i: MixInput): Mix {
     crowd: crowdNear * crowdActivity(i.hour, i.weekday),
     crickets: (1 - smoothstep(0.1, 0.5, i.daylight)) * i.insects,
   };
+}
+
+/** Crickets are a warm-weather night sound (0..1). `month` is 0-based. */
+export function insectSeason(season: Season, month: number): number {
+  if (season === 'summer') return 1;
+  if (season === 'fall') return month === 8 ? 0.6 : month === 9 ? 0.4 : 0; // early fall only
+  if (season === 'spring') return month === 4 ? 0.35 : 0;
+  return 0;
 }

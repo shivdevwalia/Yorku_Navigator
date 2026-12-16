@@ -13,8 +13,9 @@ import { advanceStepClock, landingStrength, stepLoudness } from './footsteps';
 import type { StepClock } from './footsteps';
 import { computeMix, daylightFromAltitude } from './mix';
 import type { Mix } from './mix';
-import { currentSeason, insectSeason } from './season';
-import type { SeasonName } from './season';
+import { insectSeason } from './mix';
+import type { Season } from '../world/season/season';
+import { seasonState } from '../world/season/seasonState';
 import { masterGain, useSoundStore } from './soundStore';
 import { SurfaceMap } from './surfaceMap';
 import { STEP_BURSTS, applyWinter } from './surfaces';
@@ -83,7 +84,7 @@ export class SoundEngine {
   private nextBird = 2;
   private daylight = 1;
   private winter = false;
-  private seasonName: SeasonName = 'summer';
+  private seasonName: Season = 'summer';
   private insects = 0;
   private hour = 12;
   private weekday = true;
@@ -272,7 +273,7 @@ export class SoundEngine {
   private refreshClock(): void {
     const now = gameNow();
     this.daylight = daylightFromAltitude(solarPosition(now).altitude);
-    const season = currentSeason(now);
+    const season = seasonState.season;
     this.winter = season === 'winter';
     this.insects = insectSeason(season, now.getMonth());
     this.hour = now.getHours() + now.getMinutes() / 60;
