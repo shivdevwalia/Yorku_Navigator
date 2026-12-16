@@ -65,13 +65,20 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   Vari Hall/York Lanes/Central Square, 25% at night), generic red/white buses + cars on the 522 existing `road`
   navgraph edges (no new road data), gull flocks over open ground (hidden at night). 4 instanced draws (+4), ~+10k
   tris. `?life=0` off. Gaps: no avoidance between agents, no player–bus collision, life casts no shadows.
+  Sound (PR #20) in `src/audio/`: procedural Web Audio (no files) — footsteps by surface (paved, grass, asphalt,
+  gravel, steps, snow in winter), cadence from speed, landing thud; ambient layers (wind, traffic near roads, day
+  birds, crowd near Vari Hall/Central Square/York Lanes, summer-night crickets) crossfaded by position/time. Starts
+  on first gesture; mute button + volume (top right), `N` mutes, `?sound=0` off; suspended when tab hidden. Own
+  winter helper in `src/audio/season.ts` (Dec–Mar) — swap for `src/world/season` once that merges. 12 kB lazy chunk.
+  Levels are untuned (agent couldn't listen).
 - **In flight:**
   - `feat/p6-atmosphere` (wave 8, 2026-12-15): final Toon lighting across the day cycle, cheap post-fx (High),
     seasons from real date (`?season=`; winter snow in December), tree wind sway; owns Environment/lightingState/
     style/trees/building+terrain materials, `src/world/atmosphere/`, `src/world/season/`.
-  - `feat/p6-sound` (wave 9, 2026-12-15): procedural Web Audio footsteps by surface + ambient soundscape, mute
-    button / `N`, `?sound=0`; owns `src/audio/`.
-- **Next up:** cinematic intro flyover (after atmosphere merges). Then Phase 7. At most 2 agents at a time.
+  - `feat/p6-intro` (wave 9, 2026-12-15): cinematic drone flyover past landmarks into the follow camera, title card
+    + Skip, once per visit (localStorage), `?intro=0|1`, skipped for deep links and reduced motion; owns `src/intro/`
+    + camera files.
+- **Next up:** after both merge, Phase 6 is done → Phase 7 (game features). At most 2 agents at a time.
 
 ## Work log
 
@@ -95,10 +102,14 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | 7 | Campus props (benches, lamps, racks, shelters) | `feat/p5-props` | [#16](https://github.com/shivdevwalia/Yorku_Navigator/pull/16) | merged |
 | 8 | Ambient life: pedestrians, buses, birds | `feat/p6-life` | [#19](https://github.com/shivdevwalia/Yorku_Navigator/pull/19) | merged |
 | 8 | Lighting, post-fx, seasons, wind | `feat/p6-atmosphere` | — | in progress |
-| 9 | Sound: footsteps by surface, ambient audio | `feat/p6-sound` | — | in progress |
+| 9 | Sound: footsteps by surface, ambient audio | `feat/p6-sound` | [#20](https://github.com/shivdevwalia/Yorku_Navigator/pull/20) | merged |
+| 9 | Cinematic intro flyover | `feat/p6-intro` | — | in progress |
 | 7 | Deterministic test suite under load | `feat/p1-test-stability` | [#13](https://github.com/shivdevwalia/Yorku_Navigator/pull/13) | merged |
 
 ## Known follow-ups
+- Sound: volumes/filters untuned by ear; traffic loudness only from residential/service roads (Keele St etc. not in
+  navgraph); unify season helper with `src/world/season`.
+- Life: no agent avoidance, buses don't stop, player can walk through buses, life casts no shadows.
 - Bundle: main chunk 166 kB + lazy 3D chunk ~1 MB.
 - Heights still low confidence for colleges (capped 20 m), Steacie, First Student Centre, Behavioural Sciences (9 m).
 - Synthetic-only entrances: Winters College, Winters Residence, Neuroscience Lab, Sobeys Stadium (no OSM evidence;
