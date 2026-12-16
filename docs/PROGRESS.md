@@ -7,7 +7,9 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 - **Current phase:** **Phase 6 done** 2026-12-15; **Phase 7 (game features) in progress**. User is away: orchestrator
   keeps merging and launching autonomously (2 agents at a time). A T3 scheduled task "YorkU Navigator orchestrator
   heartbeat" (`scheduled-task:38aca56b-…`, every 90 min) resumes the orchestrator after token/rate-limit outages;
-  delete it with `delete_scheduled_task` when no longer wanted.
+  delete it with `delete_scheduled_task` when no longer wanted. When the orchestrator's context passes ~400K tokens it
+  hands off to a new T3 orchestrator thread (user's request): PROGRESS updated first, new thread adopts running
+  agents/PRs and recreates the heartbeat bound to itself; old heartbeat deleted.
 - **Built so far:** app scaffold (Vite + React 18 + TS + R3F 8 + drei 9 + zustand), `src/core/geo.ts`
   projection with tests, CI (typecheck, lint, test, build) on GitHub Actions.
   Core navigation lib in `src/core`: `data.ts` (tolerant loaders for navgraph/buildings JSON),
