@@ -9,6 +9,8 @@ import { Landmarks } from './landmarks/Landmarks';
 import { withoutLandmarks } from './landmarks/registry';
 import { lightingState } from './lightingState';
 import { Props } from './props/Props';
+import { propsDisabled } from './props/propSet';
+import { withoutShelterBoxes } from './props/shelterBoxes';
 import { useQualitySettings } from './quality';
 import { RENDER_ORDER } from './renderOrder';
 import { createGroundMaterial } from './style/groundMaterial';
@@ -42,7 +44,10 @@ export function WorldMeshes({ data }: { data: WorldData }) {
     [data, meshTerrain],
   );
   // Landmarks are drawn by <Landmarks>; their generic boxes are emptied (indices stay the same).
-  const genericBuildings = useMemo(() => withoutLandmarks(data.buildings), [data]);
+  const genericBuildings = useMemo(() => {
+    const g = withoutLandmarks(data.buildings);
+    return propsDisabled() ? g : withoutShelterBoxes(g); // shelter props replace the OSM boxes
+  }, [data]);
   const buildings = useMemo(
     () => buildBuildingsGeometry(genericBuildings, { palette: STYLE.building }),
     [genericBuildings],

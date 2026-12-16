@@ -12,6 +12,7 @@ import { makeObstructions } from '../treePlacement';
 import type { LandusePolygon, NavPath } from '../worldData';
 import type { Vec2 } from '../WorldQuery';
 import type { PropsData } from './propsData';
+import { isShelterBox, shelterRunOffsets } from './shelterBoxes';
 
 export type PropKind = 'bench' | 'lamp' | 'bikeRack' | 'bin' | 'shelter' | 'sign';
 export const PROP_KINDS: readonly PropKind[] = [
@@ -40,6 +41,7 @@ export type PropSet = Record<PropKind, PropInstance[]>;
 
 export interface PlaceBuilding {
   id: string;
+  buildingType?: string;
   outline: Vec2[];
   named: boolean;
   area: number;
@@ -224,7 +226,9 @@ export function emptyPropSet(): PropSet {
 }
 
 export function placeProps(input: PlaceInput): PropSet {
-  const { props, buildings, paths, landuse, terrain } = input;
+  const { props, paths, landuse, terrain } = input;
+  // Mapped bus-shelter boxes are replaced by shelter props, so they must not count as buildings.
+  const buildings = input.buildings.filter((b) => !isShelterBox(b));
   const out = emptyPropSet();
   const groundObst = makeObstructions(buildings, paths);
   const buildingObst = makeObstructions(buildings, []);
@@ -350,6 +354,23 @@ export function placeProps(input: PlaceInput): PropSet {
     if (!notInBuilding(b.x, b.z)) continue;
     binPts.add(b.x, b.z);
     add('bin', b.x, b.z, hash2(Math.round(b.x), Math.round(b.z)) * 6.28, 1, true);
+  }
+
+  // ---- Mapped bus shelters: a run of shelter props where the OSM box was ----------------------
+  for (const s of props.shelters) {
+    const ax = Math.cos(s.axis);
+    const az = Math.sin(s.axis);
+    const yawA = -s.axis; // local +x along the axis
+    const n = roadIndex.nearest(s.x, s.z, 25) ?? anyIndex.nearest(s.x, s.z, 25);
+    // Open side (local +z) towards the road / walkway.
+    const toward = n ? (n.x - s.x) * Math.sin(yawA) + (n.z - s.z) * Math.cos(yawA) : 1;
+    const yaw = toward >= 0 ? yawA : yawA + Math.PI;
+    for (const off of shelterRunOffsets(s.length)) {
+      const px = s.x + ax * off;
+      const pz = s.z + az * off;
+      if (inWater(px, pz)) continue;
+      add('shelter', px, pz, yaw, 1, true);
+    }
   }
 
   // ---- Bus stops, shelters ------------------------------------------------------------------

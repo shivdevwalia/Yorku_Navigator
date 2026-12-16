@@ -120,13 +120,26 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   pan/zoom, opt-in location, OSM credit; never loads the 3D chunk. `src/audio/season.ts` removed — audio uses world
   season (winter = Dec–Feb). `vercel.json`, `netlify.toml` (SPA fallback, caching, CSP verified locally),
   `docs/DEPLOY.md`. Build 4.5 MB raw / ~2.4 MB gzip (budget 15 MB). 576 tests.
+  Perf (PR #27): three.js out of the main bundle (loading-screen JS 206 → ~52 kB gzip); vendor chunks (react /
+  three / R3F+drei), post-fx downloads on first bloom; `src/main.tsx` starts 3D chunk + data + chosen character in
+  parallel; `terrain.bin` delta-coded Int16 cm (254 → 111 kB gzip, lossless; old formats still load;
+  `scripts/terrain-to-int16.mjs`); only the chosen character loads up front. Fast-4G last byte ~3.5 s → ~2.0–2.4 s
+  (headless, single run). `npm run size`, `scripts/load-waterfall.mjs`, `docs/PERF.md`. Help modal no longer swallows
+  keyup (stuck fly keys fixed). Skipped GLB compression + service worker (reasons in PERF.md). 578 tests.
+  UX polish (PR #28): ≤600 px game/classes panels are bottom sheets (70% height, 80% with large text); amber minimap
+  + full-map dots for uncollected collectibles; intro opener 340 m out at 42° look-down, roof clearance pass
+  (`src/intro/introClearance.ts`, ≥32 m over roofs within 18 m; Pioneer Village not added — detour too long); 2D map
+  click/tap sets From (building or nearest node ≤60 m), right-click/long-press popup "Start here / Go here"
+  (**behaviour change: plain click used to set To**), suggestions close on pick; OSM shelter boxes hidden (and out of
+  collision) when props on, 15 mapped shelters get shelter-prop runs facing the road. 3D/phone sheets not seen on a
+  real display. 592 tests.
 - **In flight** (2026-12-16):
-  - `feat/p8-perf` (wave 15, task `…25567763…`): size report (`npm run size`, `docs/PERF.md`), vendor chunk split +
-    lazy features, data quantization/compaction, GLB compression + on-demand characters, optional service worker;
-    also fixes help modal swallowing keyup (stuck fly keys). Owns `vite.config.ts`, `scripts/`, data format/loaders.
-  - `feat/p8-polish` (wave 16, task `…f33c4412…`): phone bottom sheets for game/classes panels, minimap collectible
-    dots, intro path polish (less fog in opener, Vari Hall clearance, maybe Pioneer Village), 2D map click-to-set
-    From/To + suggestions close, hide generic OSM bus-shelter boxes.
+  - `feat/p8-e2e` ([#29](https://github.com/shivdevwalia/Yorku_Navigator/pull/29) draft, wave 17): first agent ended
+    early (stopped while waiting on a background test run); resumed by task `…b05ab9bf…` in the old worktree
+    `t3-8a757d41-6e3999dbf2662da8`. Scaffold + CSP fix (blob:/wasm) pushed. Playwright e2e smoke tests (`npm run e2e`, SwiftShader WebGL) for
+    load/no console errors/CSP, search→route, deep links, panels/keys, modes, intro, tutorial, 2D mode, settings
+    persistence, phone overlap; CI job; screenshots as first real visual check; fixes small bugs, reports big ones.
+  - Second slot intentionally idle until e2e reports; then a bug-fix agent for its "Issues found".
 - **Next up:** after perf + polish, agent-doable work is mostly exhausted. Remaining Phase 8 items need the user:
   real-GPU/phone FPS check (F3, Low vs High), choosing a host and deploying (`docs/DEPLOY.md`), custom domain,
   analytics choice (e.g. Plausible), testing with first-year students, answers to the open questions below.
@@ -161,21 +174,20 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | 12 | Achievements, quests, collectibles, progress | `feat/p7-game` | [#24](https://github.com/shivdevwalia/Yorku_Navigator/pull/24) | merged |
 | 13 | Onboarding tutorial, help sheet, About/attribution | `feat/p8-onboarding` | [#25](https://github.com/shivdevwalia/Yorku_Navigator/pull/25) | merged (after conflict fix) |
 | 14 | Accessibility, settings, 2D map, deploy prep | `feat/p8-a11y` | [#26](https://github.com/shivdevwalia/Yorku_Navigator/pull/26) | merged (relaunched once after rate limit) |
-| 15 | Download size, bundle split, data compaction | `feat/p8-perf` | — | in progress |
-| 16 | UX polish follow-ups (sheets, minimap dots, intro, 2D, shelters) | `feat/p8-polish` | — | in progress |
+| 15 | Download size, bundle split, data compaction | `feat/p8-perf` | [#27](https://github.com/shivdevwalia/Yorku_Navigator/pull/27) | merged |
+| 16 | UX polish follow-ups (sheets, minimap dots, intro, 2D, shelters) | `feat/p8-polish` | [#28](https://github.com/shivdevwalia/Yorku_Navigator/pull/28) | merged |
+| 17 | Playwright e2e smoke tests + QA sweep + CI job | `feat/p8-e2e` | [#29](https://github.com/shivdevwalia/Yorku_Navigator/pull/29) | in progress (resumed once) |
 | 7 | Deterministic test suite under load | `feat/p1-test-stability` | [#13](https://github.com/shivdevwalia/Yorku_Navigator/pull/13) | merged |
 
 ## Known follow-ups
 - A11y: 3D-scene text (building labels) contrast not measured; reduced-motion 3D paths only checked headless.
-- Game: no minimap dots for collectibles; panels are centred modals (cover search bar on phones while open); no
-  screenshots; Marathon/Night Owl/Snow Day/Commuter/Speedrunner only unit-tested. Frost/Bronfman libraries not in data.
-- Intro: opening shot ~half fog/sky; Vari Hall pass close to wing roofs; Pioneer Village station not on the path.
+- Game: no screenshots; Marathon/Night Owl/Snow Day/Commuter/Speedrunner only unit-tested. Frost/Bronfman libraries not in data.
+- Intro: Pioneer Village station not on the flight path (would double its length).
 - Atmosphere: post-fx composer has no MSAA (night edges on High slightly jaggier); winter drops deciduous tree
   shadows (shadow pass ignores leaf cut-outs); season tints eyeballed. Audio still uses its own season helper.
 - Sound: volumes/filters untuned by ear; traffic loudness only from residential/service roads (Keele St etc. not in
   navgraph); unify season helper with `src/world/season`.
 - Life: no agent avoidance, buses don't stop, player can walk through buses, life casts no shadows.
-- Bundle: main chunk 166 kB + lazy 3D chunk ~1 MB.
 - Heights still low confidence for colleges (capped 20 m), Steacie, First Student Centre, Behavioural Sciences (9 m).
 - Synthetic-only entrances: Winters College, Winters Residence, Neuroscience Lab, Sobeys Stadium (no OSM evidence;
   need a ground check).
@@ -189,6 +201,7 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 - Landmarks: Ross's ramp not modelled; shapes from OSM outlines + general knowledge (no photo reference).
 - Props: the 15 OSM bus-shelter buildings still render as generic boxes (could be hidden and replaced by the
   shelter prop); OSM lamps/benches without direction face the nearest walkway, so a few may face a road.
+- Agents must run long tests in the foreground: one agent ended its turn waiting on a background monitor (= finished).
 - Agents' pushes can fail silently: briefs must require `git status -sb` (not "ahead") after each push; check the
   PR head matches the agent's worktree before merging.
 - Roofs: ridges run along each footprint's long axis (terrace rows get ridges along the row); no domes in real data.

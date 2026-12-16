@@ -25,6 +25,8 @@ import {
   wheelZoom,
 } from './view2d';
 import { panBy } from '../ui/minimap/mapMath';
+import { LONG_PRESS_MS, TAP_SLOP_PX, resolveMapPick } from './pick';
+import type { MapPick } from './pick';
 import './map2d.css';
 
 interface Loaded {
@@ -98,7 +100,10 @@ function PlaceField({ id, label, search, value, onPick, onText }: PlaceFieldProp
         onFocus={() => setFocused(true)}
         onBlur={() => window.setTimeout(() => setFocused(false), 150)}
         onKeyDown={(e) => {
-          if (e.key === 'Enter' && results[0]) onPick(results[0].item.data as Building);
+          if (e.key === 'Enter' && results[0]) {
+            setFocused(false);
+            onPick(results[0].item.data as Building);
+          }
         }}
       />
       {results.length > 0 && (
@@ -108,7 +113,10 @@ function PlaceField({ id, label, search, value, onPick, onText }: PlaceFieldProp
               <button
                 type="button"
                 onMouseDown={(e) => e.preventDefault()}
-                onClick={() => onPick(r.item.data as Building)}
+                onClick={() => {
+                  setFocused(false);
+                  onPick(r.item.data as Building);
+                }}
               >
                 {r.item.name}
                 {r.item.code ? <span className="m2-code"> {r.item.code}</span> : null}
@@ -119,6 +127,20 @@ function PlaceField({ id, label, search, value, onPick, onText }: PlaceFieldProp
       )}
     </div>
   );
+}
+
+function nearestBuilding(list: readonly Building[], x: number, z: number): Building | null {
+  let best: Building | null = null;
+  let bd = Infinity;
+  for (const b of list) {
+    if (!hasLandmarkName(b)) continue;
+    const d = Math.hypot(b.centroid.x - x, b.centroid.z - z);
+    if (d < bd) {
+      bd = d;
+      best = b;
+    }
+  }
+  return best;
 }
 
 type Place =
@@ -135,6 +157,14 @@ export function Map2DApp() {
   const [me, setMe] = useState<{ x: number; z: number } | null>(null);
   const [geoMsg, setGeoMsg] = useState('');
   const [view, setView] = useState<MapView | null>(null);
+  const [popup, setPopup] = useState<{
+    sx: number;
+    sy: number;
+    pick: MapPick;
+    name: string;
+  } | null>(null);
+  const [pickMsg, setPickMsg] = useState('');
+  const pressTimer = useRef(0);
   const highContrast = useSettingsStore((s) => s.highContrast);
   const units = useSettingsStore((s) => s.units);
 
@@ -265,6 +295,18 @@ export function Map2DApp() {
     canvasRef.current?.setPointerCapture(e.pointerId);
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
+    setPopup(null);
+    window.clearTimeout(pressTimer.current);
+    if (e.pointerType !== 'mouse' && pointers.current.size === 1) {
+      const sx = e.clientX;
+      const sy = e.clientY;
+      pressTimer.current = window.setTimeout(() => {
+        const d = drag.current;
+        if (!d || d.moved) return;
+        d.moved = true; // swallow the tap that follows the long-press
+        openPopup(sx, sy);
+      }, LONG_PRESS_MS);
+    }
     if (pointers.current.size === 2) {
       const [a, b] = [...pointers.current.values()];
       pinch.current = Math.hypot(a!.x - b!.x, a!.y - b!.y);
@@ -297,8 +339,9 @@ export function Map2DApp() {
     if (!d || d.id !== e.pointerId) return;
     const dx = e.clientX - d.x;
     const dy = e.clientY - d.y;
-    if (!d.moved && Math.hypot(dx, dy) < 4) return;
+    if (!d.moved && Math.hypot(dx, dy) < TAP_SLOP_PX) return;
     d.moved = true;
+    window.clearTimeout(pressTimer.current);
     d.x = e.clientX;
     d.y = e.clientY;
     setView(panBy(view, dx, dy));
@@ -306,24 +349,75 @@ export function Map2DApp() {
   const onPointerUp = (e: React.PointerEvent) => {
     pointers.current.delete(e.pointerId);
     pinch.current = null;
+    window.clearTimeout(pressTimer.current);
     const d = drag.current;
-    if (d && d.id === e.pointerId && !d.moved && view && data) {
-      const r = canvasRef.current!.getBoundingClientRect();
-      const w = screenToWorld(
-        view,
-        e.clientX - r.left,
-        e.clientY - r.top,
-        size.current.w,
-        size.current.h,
-      );
-      const hit = findBuildingAt(data.index, w.x, w.z, 4);
-      const b = hit ? data.buildings.find((x) => x.id === hit.id) : undefined;
-      if (b) {
-        setTo(b);
-        setToText(b.name);
+    if (d && d.id === e.pointerId && !d.moved && view && data && e.type === 'pointerup') {
+      // Plain tap / left click: set "From".
+      if (e.button === 0) {
+        const r = canvasRef.current!.getBoundingClientRect();
+        const pick = pickAt(e.clientX - r.left, e.clientY - r.top);
+        if (pick.kind === 'none') {
+          setPickMsg('Too far from a walkway. Tap closer to a path or building.');
+        } else applyPick(pick, 'from');
       }
     }
     drag.current = null;
+  };
+
+  /** Resolves a canvas-relative point to a building / walkway point. */
+  const pickAt = (cx: number, cy: number): MapPick => {
+    if (!view || !data) return { kind: 'none' };
+    const w = screenToWorld(view, cx, cy, size.current.w, size.current.h);
+    return resolveMapPick(w.x, w.z, {
+      buildingAt: (x, z) => findBuildingAt(data.index, x, z, 4),
+      nearestNode: (x, z, max) => data.graph.nearestNode(x, z, { maxDistance: max }),
+    });
+  };
+
+  const applyPick = (pick: MapPick, role: 'from' | 'to') => {
+    if (!data || pick.kind === 'none') return;
+    setPopup(null);
+    if (pick.kind === 'building') {
+      const b = data.buildings.find((x) => x.id === pick.id);
+      if (!b) return;
+      if (role === 'from') {
+        setFrom({ kind: 'building', building: b });
+        setFromText(b.name);
+        setPickMsg(`Start set to ${b.name}.`);
+      } else {
+        setTo(b);
+        setToText(b.name);
+        setPickMsg(`Destination set to ${b.name}.`);
+      }
+    } else if (role === 'from') {
+      setFrom({ kind: 'point', x: pick.x, z: pick.z, name: pick.name });
+      setFromText(pick.name);
+      setPickMsg('Start set to the dropped pin.');
+    } else {
+      // A destination must be a building; use the one nearest the pin.
+      const b = nearestBuilding(data.buildings, pick.x, pick.z);
+      if (!b) return;
+      setTo(b);
+      setToText(b.name);
+      setPickMsg(`Destination set to ${b.name} (nearest building).`);
+    }
+  };
+
+  const openPopup = (clientX: number, clientY: number) => {
+    const r = canvasRef.current?.getBoundingClientRect();
+    if (!r) return;
+    const sx = clientX - r.left;
+    const sy = clientY - r.top;
+    const pick = pickAt(sx, sy);
+    if (pick.kind === 'none') {
+      setPickMsg('Too far from a walkway. Tap closer to a path or building.');
+      return;
+    }
+    const name =
+      pick.kind === 'building'
+        ? (data?.buildings.find((x) => x.id === pick.id)?.name ?? 'Building')
+        : 'Dropped pin';
+    setPopup({ sx, sy, pick, name });
   };
 
   const locate = () => {
@@ -391,6 +485,10 @@ export function Map2DApp() {
               <p className="m2-geo" role="status">
                 {geoMsg}
               </p>
+              <p className="m2-geo" role="status">
+                {pickMsg ||
+                  'Tip: click the map to set the start; right-click or long-press for more.'}
+              </p>
               <PlaceField
                 id="m2-to"
                 label="To"
@@ -452,8 +550,34 @@ export function Map2DApp() {
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
             onPointerCancel={onPointerUp}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              openPopup(e.clientX, e.clientY);
+            }}
             style={{ width: '100%', height: '100%' }}
           />
+          {popup && (
+            <div
+              className="m2-popup"
+              role="dialog"
+              aria-label={`Use ${popup.name}`}
+              style={{
+                left: `max(8px, min(${popup.sx - 8}px, calc(100% - 190px)))`,
+                top: `max(8px, min(${popup.sy - 8}px, calc(100% - 170px)))`,
+              }}
+            >
+              <strong>{popup.name}</strong>
+              <button type="button" onClick={() => applyPick(popup.pick, 'from')}>
+                Start here
+              </button>
+              <button type="button" onClick={() => applyPick(popup.pick, 'to')}>
+                Go here
+              </button>
+              <button type="button" className="m2-popup-x" onClick={() => setPopup(null)}>
+                Cancel
+              </button>
+            </div>
+          )}
           <div className="m2-zoom" role="group" aria-label="Map zoom">
             <button
               type="button"

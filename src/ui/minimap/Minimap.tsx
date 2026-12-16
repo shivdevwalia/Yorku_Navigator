@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useGameStore } from '../../game/gameStore';
 import { usePlayerStore } from '../../player/playerStore';
 import { BigMap } from './BigMap';
 import { drawMapView } from './drawView';
@@ -75,6 +76,8 @@ export function Minimap(props: MinimapProps) {
       if (now - lastFrame < FRAME_MS - 1 || cssW === 0) return;
       const { route: r, destination: d, zoomIdx: z, mode: m } = live.current;
       const { position, heading } = usePlayerStore.getState();
+      const game = useGameStore.getState();
+      const collected = game.enabled ? game.save.collected : null;
       const next: DrawState = {
         x: position.x,
         z: position.z,
@@ -88,6 +91,7 @@ export function Minimap(props: MinimapProps) {
         destX: d?.x ?? null,
         destZ: d?.z ?? null,
         version: statics?.version ?? -1,
+        dotsKey: collected,
       };
       if (!needsRedraw(prev, next)) return;
       lastFrame = now;
@@ -104,6 +108,7 @@ export function Minimap(props: MinimapProps) {
         route: r,
         destination: d,
         player: { x: position.x, z: position.z, heading },
+        dots: collected ? { tokens: game.collectibles, collected } : null,
       });
       if (compassRef.current) {
         compassRef.current.style.transform = `rotate(${northScreenAngle(rotation)}rad)`;

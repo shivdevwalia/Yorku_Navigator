@@ -278,6 +278,8 @@ export interface DrawState {
   destZ: number | null;
   /** Bumps whenever the static map or anything else drawn changes (e.g. a new pre-render). */
   version: number;
+  /** Identity of the collected-token list (repaint when it changes). Optional. */
+  dotsKey?: unknown;
 }
 
 /** Minimum movement before the map is redrawn, in CSS pixels. */
@@ -300,7 +302,8 @@ export function needsRedraw(prev: DrawState | null, next: DrawState): boolean {
     prev.route !== next.route ||
     prev.destX !== next.destX ||
     prev.destZ !== next.destZ ||
-    prev.version !== next.version
+    prev.version !== next.version ||
+    prev.dotsKey !== next.dotsKey
   ) {
     return true;
   }
