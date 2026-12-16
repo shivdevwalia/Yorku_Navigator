@@ -1,0 +1,48 @@
+.sound-ctl {
+  position: fixed;
+  top: calc(max(12px, env(safe-area-inset-top)) + 46px);
+  right: max(12px, env(safe-area-inset-right));
+  z-index: 9;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+}
+
+.sound-btn {
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.sound-btn:hover,
+.sound-btn:focus-visible {
+  background: rgba(0, 0, 0, 0.08);
+}
+
+/* The slider shows on hover/focus (and always on touch-less wide screens would be noisy). */
+.sound-vol {
+  width: 0;
+  opacity: 0;
+  margin: 0;
+  transition:
+    width 0.15s,
+    opacity 0.15s,
+    margin 0.15s;
+  accent-color: #e31837;
+}
+
+.sound-ctl:hover .sound-vol,
+.sound-ctl:focus-within .sound-vol {
+  width: 84px;
+  opacity: 1;
+  margin: 0 8px 0 2px;
+}
