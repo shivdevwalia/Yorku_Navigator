@@ -13,7 +13,18 @@ export const KEYBOARD_CONTROLS: ControlGroup[] = [
       ['Space', 'Jump'],
       ['Drag · wheel', 'Look around · zoom'],
       ['B', 'Bike on / off'],
-      ['V', 'Fly (drone); E / Q up / down'],
+      ['V', 'Fly (drone) on / off'],
+    ],
+  },
+  {
+    title: 'Fly mode (V)',
+    rows: [
+      ['W A S D', 'Fly'],
+      ['E / Space', 'Up'],
+      ['Q / Ctrl', 'Down'],
+      ['Drag', 'Look'],
+      ['Shift', 'Faster'],
+      ['Esc', 'Land'],
     ],
   },
   {
@@ -46,6 +57,8 @@ export const TOUCH_CONTROLS: ControlGroup[] = [
       ['Drag screen', 'Look around'],
       ['Jump button', 'Jump'],
       ['Pinch', 'Zoom'],
+      ['🚲 Bike / 🛸 Fly', 'Bottom-centre buttons switch mode'],
+      ['▲ ▼', 'Fly up / down (while flying)'],
     ],
   },
   {

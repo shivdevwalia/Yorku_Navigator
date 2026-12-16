@@ -103,3 +103,39 @@ export const useQualityStore = create<QualityState>((set) => ({
 export function useQualitySettings(): QualitySettings {
   return QUALITY_SETTINGS[useQualityStore((s) => s.quality)];
 }
+
+/** Warm-up (shader compiles, uploads) then sampling window, in seconds of *gameplay* (intro excluded). */
+export const SAMPLE_WARMUP_S = 2;
+export const SAMPLE_WINDOW_S = 3;
+
+export interface QualitySampler {
+  t: number;
+  frames: number[];
+  done: boolean;
+}
+
+export function createSampler(): QualitySampler {
+  return { t: 0, frames: [], done: false };
+}
+
+/**
+ * Advance the auto-detect sampler by one frame. While `paused` (the intro flyover, which has its own
+ * load and a cinematic camera) the clock is held at zero, so warm-up and sampling start only after
+ * the intro ends or is skipped. Returns true when the sampled frames say to downgrade.
+ */
+export function stepSampler(s: QualitySampler, delta: number, paused: boolean): boolean {
+  if (s.done) return false;
+  if (paused) {
+    s.t = 0;
+    s.frames.length = 0;
+    return false;
+  }
+  s.t += delta;
+  if (s.t < SAMPLE_WARMUP_S) return false;
+  s.frames.push(delta);
+  if (s.t >= SAMPLE_WARMUP_S + SAMPLE_WINDOW_S) {
+    s.done = true;
+    return shouldDowngrade(s.frames);
+  }
+  return false;
+}

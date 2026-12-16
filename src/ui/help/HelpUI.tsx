@@ -17,7 +17,7 @@ function isTyping(e: KeyboardEvent): boolean {
 
 /**
  * Help button (`?` / `H`), first-visit tutorial, help sheet, About screen, and the permanent
- * attribution line (replaces the old static one in App).
+ * attribution line (replaces the old static one in App). Rendered inside App's intro-hidden HUD wrapper.
  */
 export function HelpUI() {
   const panel = useHelpStore((s) => s.panel);
@@ -57,32 +57,24 @@ export function HelpUI() {
 
   return (
     <>
-      {!introActive && (
-        <button
-          type="button"
-          className="hlp-fab"
-          onClick={() => useHelpStore.getState().open('help')}
-          aria-label="Help and controls"
-          title="Help and controls (?)"
-        >
-          ?
+      <button
+        type="button"
+        className="hlp-fab"
+        onClick={() => useHelpStore.getState().open('help')}
+        aria-label="Help and controls"
+        title="Help and controls (?)"
+      >
+        ?
+      </button>
+      <div className="attribution hlp-attr">
+        <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">
+          © OpenStreetMap contributors
+        </a>{' '}
+        · Contains information licensed under the Open Government Licence – Toronto ·{' '}
+        <button type="button" onClick={() => useHelpStore.getState().open('about')}>
+          About
         </button>
-      )}
-      {!introActive && (
-        <div className="attribution hlp-attr">
-          <a
-            href="https://www.openstreetmap.org/copyright"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            © OpenStreetMap contributors
-          </a>{' '}
-          · Contains information licensed under the Open Government Licence – Toronto ·{' '}
-          <button type="button" onClick={() => useHelpStore.getState().open('about')}>
-            About
-          </button>
-        </div>
-      )}
+      </div>
       {panel === 'tutorial' && <TutorialModal />}
       {panel === 'help' && <HelpSheet />}
       {panel === 'about' && <AboutPanel />}

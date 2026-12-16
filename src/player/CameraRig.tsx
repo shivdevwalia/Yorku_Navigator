@@ -15,11 +15,13 @@ import {
 } from './cameraMath';
 import { cameraState } from './cameraState';
 import { LOOK_SENSITIVITY, consumeLook, input } from './input';
-import { dampFactor } from './movement';
+import { dampFactor, wrapAngle } from './movement';
 import { usePlayerStore } from './playerStore';
 import { useViewStore } from '../world/viewStore';
 import { flight, teleport } from '../route/runtime';
 import { isIntroActive } from '../intro/introState';
+import { drone } from '../modes/droneRuntime';
+import { useModeStore } from '../modes/modeStore';
 
 interface Props {
   world: WorldQuery;
@@ -38,6 +40,7 @@ export function CameraRig({ world }: Props) {
     distance: cameraState.distance,
   });
   const effective = useRef({ distance: cameraState.distance, initialised: false });
+  const lastLookAt = useRef(0);
 
   // Mouse drag to orbit and wheel to zoom on the canvas (touch is handled by TouchControls).
   useEffect(() => {
@@ -82,7 +85,7 @@ export function CameraRig({ world }: Props) {
       effective.current.initialised = false; // snap back behind the player when returning
       return;
     }
-    if (flight.active || isIntroActive()) {
+    if (flight.active || isIntroActive() || drone.active) {
       consumeLook();
       effective.current.initialised = false;
       return; // the fly-over / intro camera owns the camera
@@ -97,6 +100,13 @@ export function CameraRig({ world }: Props) {
 
     // Apply look/zoom input to the target orbit.
     const look = consumeLook();
+    const nowMs = performance.now();
+    if (look.yaw !== 0 || look.pitch !== 0) lastLookAt.current = nowMs;
+    // Biking: swing the camera round behind the bike unless the player is looking around.
+    const { heading, speed } = usePlayerStore.getState();
+    if (useModeStore.getState().mode === 'bike' && speed > 1 && nowMs - lastLookAt.current > 1200) {
+      t.yaw += wrapAngle(heading + Math.PI - t.yaw) * dampFactor(2.2, dt);
+    }
     t.yaw += look.yaw;
     t.pitch = clamp(t.pitch + look.pitch, CAMERA_MIN_PITCH, CAMERA_MAX_PITCH);
     t.distance = clamp(t.distance * Math.exp(look.zoom), CAMERA_MIN_DISTANCE, CAMERA_MAX_DISTANCE);
