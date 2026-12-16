@@ -4,7 +4,7 @@
 every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 
 ## Current status
-- **Current phase:** **Phase 5 done** (checkpoint 2026-12-15). Next: Phase 6 (polish + life). Nothing in flight.
+- **Current phase:** **Phase 6 (polish + life) started** 2026-12-15. Wave 8 in flight (2 Sonnet agents).
 - **Built so far:** app scaffold (Vite + React 18 + TS + R3F 8 + drei 9 + zustand), `src/core/geo.ts`
   projection with tests, CI (typecheck, lint, test, build) on GitHub Actions.
   Core navigation lib in `src/core`: `data.ts` (tolerant loaders for navgraph/buildings JSON),
@@ -61,8 +61,15 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   benches, 1,051 lamps (~28 m spacing, night glow), 85 bike racks, 89 bins, 10 bus shelters, 48 signs/TTC pylons;
   OSM + deterministic procedural placement (tested: never in buildings or on walkways). Instanced, +4–5 draw calls,
   ~+5k tris. Lamps and shelter back walls collide (`blocksCamera` option in RealWorld). `?props=0` hides props.
-- **In flight:** nothing. Session stopped at the Phase 5 checkpoint at the user's request.
-- **Next up:** Phase 6 (polish + life). Run at most 2 agents at a time (API rate limit).
+- **In flight (wave 8, launched 2026-12-15, Sonnet medium, worktrees):**
+  - `feat/p6-life`: pedestrians on navgraph walkways, buses/cars on real roads (adds roads data to pipeline if
+    missing), bird flocks; owns `src/world/life/`; `?life=0` off.
+  - `feat/p6-atmosphere`: final Toon lighting across the day cycle, cheap post-fx (High), seasons from real date
+    (`?season=`; winter snow by default in December), tree wind sway; owns Environment/lightingState/style/trees/
+    building+terrain materials, `src/world/atmosphere/`, `src/world/season/`.
+  - Both may add one mount line to `GameCanvas.tsx`/`WorldMeshes.tsx`; expect a trivial conflict on the second merge.
+- **Next up (wave 9):** footstep sound by ground surface + ambient campus audio; cinematic intro flyover. Then Phase 7.
+  Run at most 2 agents at a time (API rate limit).
 
 ## Work log
 
@@ -84,6 +91,8 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | 7 | Roofs, entrances/doors, wall signage | `feat/p5-roofs-entrances` | [#15](https://github.com/shivdevwalia/Yorku_Navigator/pull/15) | merged |
 | 7 | Fix building parts: main outline + parts for render/collision | `feat/p5-parts-volumes` | [#17](https://github.com/shivdevwalia/Yorku_Navigator/pull/17) | merged |
 | 7 | Campus props (benches, lamps, racks, shelters) | `feat/p5-props` | [#16](https://github.com/shivdevwalia/Yorku_Navigator/pull/16) | merged |
+| 8 | Ambient life: pedestrians, buses, birds | `feat/p6-life` | — | in progress |
+| 8 | Lighting, post-fx, seasons, wind | `feat/p6-atmosphere` | — | in progress |
 | 7 | Deterministic test suite under load | `feat/p1-test-stability` | [#13](https://github.com/shivdevwalia/Yorku_Navigator/pull/13) | merged |
 
 ## Known follow-ups
