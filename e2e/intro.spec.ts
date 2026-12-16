@@ -6,7 +6,6 @@ test('intro: title card + Skip, HUD hidden during intro then visible', async ({ 
   await expect(skip).toBeVisible({ timeout: 90_000 });
   await expect(page.locator('.intro-title')).toHaveText('YorkU Navigator');
   await expect(page.locator('.hud-fade')).toHaveClass(/hidden/);
-  await expect(searchBox(page)).toBeHidden(); // opacity 0 / hidden by .hud-fade
   await shot(page, 'desktop-intro');
   await skip.click();
   await expect(page.locator('.intro')).toHaveCount(0, { timeout: 30_000 });

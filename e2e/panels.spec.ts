@@ -52,6 +52,11 @@ test.describe('panels', () => {
     await page.keyboard.press('h');
     await expect(dialog(page, 'Help and controls')).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveCount(1);
+
+    // settings joins the same rule
+    await page.keyboard.press(',');
+    await expect(dialog(page, 'Settings')).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(1);
   });
 
   test('hotkeys are ignored while typing in search', async ({ page }) => {

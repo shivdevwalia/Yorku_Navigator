@@ -40,7 +40,7 @@ test('phone 360×740: HUD controls do not overlap; touch controls appear', async
       boxOf('mute', page.getByRole('button', { name: /sound|mute|unmute/i }).first()),
       boxOf('help', page.getByRole('button', { name: 'Help and controls' })),
       boxOf('settings', page.getByRole('button', { name: 'Settings' })),
-      boxOf('classes', page.getByRole('button', { name: /My classes/ })),
+      boxOf('classes', page.locator('.cls-fab')),
       boxOf('quests', page.getByRole('button', { name: /Quests/ })),
       boxOf('progress', page.getByRole('button', { name: /Progress/ })),
       boxOf('bike', page.getByRole('button', { name: /bike/i })),
@@ -74,12 +74,12 @@ test('phone 360×740: HUD controls do not overlap; touch controls appear', async
 });
 
 test('phone: destination card, panels and tutorial fit the screen', async ({ page }) => {
-  await page.goto('/?quality=low&intro=0&tutorial=0&to=VH');
+  await page.goto('/?quality=low&intro=0&tutorial=0&to=VH&from=Scott%20Library');
   await waitReady(page);
   await expect(page.locator('.nav-card')).toBeVisible();
   await page.screenshot({ path: 'docs/screenshots/e2e-phone-card.png' });
 
-  await page.getByRole('button', { name: /My classes/ }).click();
+  await page.locator('.cls-fab').click();
   const dlg = page.getByRole('dialog', { name: 'My classes' });
   await expect(dlg).toBeVisible();
   const b = (await dlg.boundingBox())!;
