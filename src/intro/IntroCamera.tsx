@@ -1,3 +1,4 @@
+import { reducedMotionNow } from '../ui/settings/settingsStore';
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useRef } from 'react';
 import type { PerspectiveCamera } from 'three';
@@ -114,7 +115,7 @@ export function IntroCamera({ world, buildings }: Props) {
     } else {
       if (!skipFrom.current) skipFrom.current = last.current ?? p.sample(0);
       skipT.current += dt;
-      if (skipT.current >= SKIP_DURATION) {
+      if (skipT.current >= SKIP_DURATION || reducedMotionNow()) {
         finish(true);
         return;
       }

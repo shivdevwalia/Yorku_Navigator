@@ -92,6 +92,7 @@ export function ModeControls() {
           type="button"
           className="mode-btn"
           aria-pressed={mode === 'bike'}
+          aria-label={mode === 'bike' ? 'Get off the bike (B)' : 'Ride a bike (B)'}
           title="Bike (B)"
           onClick={toggle('toggleBike')}
         >
@@ -102,6 +103,7 @@ export function ModeControls() {
           type="button"
           className="mode-btn"
           aria-pressed={mode === 'fly'}
+          aria-label={mode === 'fly' ? 'Land the drone (V)' : 'Fly a drone (V)'}
           title="Fly (V)"
           onClick={toggle('toggleFly')}
         >

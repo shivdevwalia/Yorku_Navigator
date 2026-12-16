@@ -272,7 +272,7 @@ export function ClassesPanel() {
         📚 <span>My classes</span>
       </button>
       {open && (
-        <section className="cls-panel" aria-label="My classes">
+        <section className="cls-panel" role="dialog" aria-modal="true" aria-label="My classes">
           <header className="cls-head">
             <h2>My classes</h2>
             <button

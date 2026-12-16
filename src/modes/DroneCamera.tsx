@@ -7,6 +7,7 @@ import { blendPose } from '../intro/introPath';
 import type { Waypoint } from '../intro/introPath';
 import { nearForAltitude, smoothstep } from '../intro/introTimeline';
 import { consumeLook, input } from '../player/input';
+import { reducedMotionNow } from '../ui/settings/settingsStore';
 import { PLAYER_FAR, PLAYER_NEAR } from '../world/OverviewCamera';
 import { useViewStore } from '../world/viewStore';
 import type { WorldQuery } from '../world/WorldQuery';
@@ -116,7 +117,7 @@ export function DroneCamera({ world }: { world: WorldQuery }) {
 
     if (ph === 'exit') {
       t.current += dt;
-      if (t.current >= EXIT_SECONDS) {
+      if (t.current >= EXIT_SECONDS || reducedMotionNow()) {
         finishExit();
         return;
       }
@@ -156,8 +157,12 @@ export function DroneCamera({ world }: { world: WorldQuery }) {
     const pose = poseOf(s.current);
     if (ph === 'enter') {
       t.current += dt;
-      if (t.current >= ENTER_SECONDS) phase.current = 'free';
-      setCam(blendPose(from.current!, pose, smoothstep(t.current / ENTER_SECONDS)));
+      if (t.current >= ENTER_SECONDS || reducedMotionNow()) phase.current = 'free';
+      setCam(
+        reducedMotionNow()
+          ? pose
+          : blendPose(from.current!, pose, smoothstep(t.current / ENTER_SECONDS)),
+      );
     } else {
       setCam(pose);
     }

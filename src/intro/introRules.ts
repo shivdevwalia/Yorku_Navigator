@@ -1,4 +1,5 @@
 import { parseDeepLink } from '../route/deeplink';
+import { reducedMotionNow } from '../ui/settings/settingsStore';
 
 export const INTRO_SEEN_KEY = 'yorku-navigator:intro-seen';
 
@@ -62,15 +63,9 @@ export function markIntroSeen(storage: StorageLike | null = defaultStorage()): v
   }
 }
 
+/** Reduced motion in effect: the settings choice, else the OS `prefers-reduced-motion`. */
 export function prefersReducedMotion(): boolean {
-  try {
-    return (
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    );
-  } catch {
-    return false;
-  }
+  return reducedMotionNow();
 }
 
 /** Decision for the current page (reads URL, localStorage and the media query). */

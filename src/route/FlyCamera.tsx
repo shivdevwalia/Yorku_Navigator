@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { CAMERA_PIVOT_HEIGHT, orbitOffset } from '../player/cameraMath';
 import { cameraState } from '../player/cameraState';
 import { usePlayerStore } from '../player/playerStore';
+import { reducedMotionNow } from '../ui/settings/settingsStore';
 import { useViewStore } from '../world/viewStore';
 import type { WorldQuery } from '../world/WorldQuery';
 import { indexPolyline, pointAtDistance } from './polyline';
@@ -43,6 +44,10 @@ export function FlyCamera({ world }: { world: WorldQuery }) {
       const route = useRouteStore.getState().route;
       if (!route) {
         useRouteStore.getState().stopFlight();
+        return;
+      }
+      if (reducedMotionNow()) {
+        useRouteStore.getState().stopFlight(); // no flyover: the route is on the map and ground
         return;
       }
       const idx = indexPolyline(route.polyline);
@@ -91,7 +96,7 @@ export function FlyCamera({ world }: { world: WorldQuery }) {
       look.set(p.x, p.y + CAMERA_PIVOT_HEIGHT, p.z);
     }
 
-    const k = 1 - Math.exp(-dt * (st.phase === 'fly' ? 2.2 : 2.6));
+    const k = reducedMotionNow() ? 1 : 1 - Math.exp(-dt * (st.phase === 'fly' ? 2.2 : 2.6));
     cam.position.lerp(pos, k);
     st.look.lerp(look, 1 - Math.exp(-dt * 3));
     cam.lookAt(st.look);

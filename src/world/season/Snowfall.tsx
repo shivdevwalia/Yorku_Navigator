@@ -1,6 +1,7 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useState } from 'react';
 import * as THREE from 'three';
+import { useReducedMotion } from '../../ui/settings/settingsStore';
 import { useQualitySettings } from '../quality';
 import { useViewStore } from '../viewStore';
 import { seasonState } from './seasonState';
@@ -68,7 +69,8 @@ export function Snowfall() {
   const { snowParticles } = useQualitySettings();
   const size = useThree((s) => s.size);
   const active = seasonState.look.snowfall > 0;
-  const count = Math.round(snowParticles * seasonState.look.snowfall);
+  const reduced = useReducedMotion();
+  const count = Math.round(snowParticles * seasonState.look.snowfall * (reduced ? 0.25 : 1));
 
   const geometry = useMemo(() => {
     const g = new THREE.BufferGeometry();

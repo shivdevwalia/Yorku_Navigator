@@ -1,7 +1,8 @@
 import { useModeStore } from '../../modes/modeStore';
 import { travelDuration, travelVerb } from '../../modes/travelTime';
 import { useRouteStore } from '../../route/routeStore';
-import { formatDistance, formatDuration } from '../../route/tracking';
+import { routeSummary } from '../settings/settings';
+import { useSettingsStore } from '../settings/settingsStore';
 import { floorLabel } from '../../core/room';
 import { StartPicker } from './StartPicker';
 
@@ -9,6 +10,7 @@ import { StartPicker } from './StartPicker';
 export function DestinationCard() {
   const destination = useRouteStore((s) => s.destination);
   const route = useRouteStore((s) => s.route);
+  const units = useSettingsStore((s) => s.units);
   const status = useRouteStore((s) => s.status);
   const message = useRouteStore((s) => s.message);
   const started = useRouteStore((s) => s.started);
@@ -41,8 +43,8 @@ export function DestinationCard() {
       {noRoute && <p className="nav-card-warn">{message ?? 'No route found.'}</p>}
       {route && !noRoute && (
         <p className="nav-card-sub">
-          <strong>{formatDistance(route.length)}</strong> ·{' '}
-          <strong>{formatDuration(travelDuration(route, mode))}</strong> {travelVerb(mode)}
+          <strong>{routeSummary(route.length, travelDuration(route, mode), units)}</strong>{' '}
+          {travelVerb(mode)}
           {approximate && ' · approximate entrance'}
         </p>
       )}

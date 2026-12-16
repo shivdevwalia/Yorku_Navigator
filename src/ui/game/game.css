@@ -191,7 +191,7 @@
   padding: 8px;
   border-radius: 12px;
   background: #f0f0f2;
-  color: #888;
+  color: #5c5e66;
   font-size: 12px;
   display: flex;
   flex-direction: column;
@@ -240,7 +240,7 @@
   font-size: 24px;
 }
 .game-toast-text {
-  color: #ccc;
+  color: #e4e4e8;
   font-size: 12px;
 }
 @keyframes game-toast-in {
