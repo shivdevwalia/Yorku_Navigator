@@ -3,13 +3,27 @@
  * use polygons, otherwise grass. Also gives the distance to the nearest road. Built once from the
  * world data; queries allocate nothing.
  */
-import { PATH_STYLE, pathHalfWidth } from '../world/groundLayers';
 import { SpatialGrid } from '../world/spatialGrid';
 import type { LandusePolygon, NavPath } from '../world/worldData';
 import { SURFACES, surfaceForLanduse, surfaceForPathKind } from './surfaces';
 import type { Surface } from './surfaces';
 
-const DEFAULT_LIFT = 0.135;
+/**
+ * Ribbon half width (m) and draw priority per path kind, mirroring `PATH_STYLE` in
+ * `world/groundLayers.ts`. Copied rather than imported so the audio chunk doesn't pull in three.js.
+ */
+const PATH_WIDTH_LIFT: Record<string, readonly [number, number]> = {
+  road: [7, 0.1],
+  service: [5, 0.11],
+  cycleway: [2.4, 0.12],
+  path: [2.2, 0.125],
+  sidewalk: [2, 0.13],
+  footway: [2.5, 0.135],
+  connector: [2, 0.14],
+  steps: [2.5, 0.15],
+  crossing: [4, 0.155],
+};
+const DEFAULT_WIDTH_LIFT: readonly [number, number] = [2.5, 0.135];
 const ROAD_KINDS = new Set(['road', 'service']);
 
 export interface SurfaceSource {
@@ -75,8 +89,8 @@ export class SurfaceMap {
     let n = 0;
     for (const p of src.paths) {
       if (p.layer < 0) continue; // tunnels
-      const hw = pathHalfWidth(p.kind);
-      const lift = PATH_STYLE[p.kind]?.lift ?? DEFAULT_LIFT;
+      const [width, lift] = PATH_WIDTH_LIFT[p.kind] ?? DEFAULT_WIDTH_LIFT;
+      const hw = width / 2;
       const surf = SURFACES.indexOf(surfaceForPathKind(p.kind));
       const road = ROAD_KINDS.has(p.kind) ? 1 : 0;
       for (let i = 0; i + 3 < p.pts.length; i += 2) {
