@@ -71,14 +71,21 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   on first gesture; mute button + volume (top right), `N` mutes, `?sound=0` off; suspended when tab hidden. Own
   winter helper in `src/audio/season.ts` (Dec–Mar) — swap for `src/world/season` once that merges. 12 kB lazy chunk.
   Levels are untuned (agent couldn't listen).
+  Atmosphere (PR #18): season from real date (`?season=winter|spring|summer|fall`) in `src/world/season/` — winter
+  snow on ground/roofs, bare deciduous + snowy conifers, falling snow (1 draw); fall foliage; tints in `SEASON_LOOKS`
+  (`season.ts`). Tree wind sway in vertex shader. Golden-hour sun, seasonal fog/sky tint, night fog. Shadows every
+  frame High / every 2nd frame + tighter area Low. Post-fx (`@react-three/postprocessing` 2.19.1): bloom + vignette,
+  High only, dusk→night only (~+1 ms), never loaded on Low. Snowfall/PostFx mount from `Environment.tsx`.
+  Screenshots: docs/screenshots/atmos-*.jpg. 443 tests after merging #18–#20.
 - **In flight:**
-  - `feat/p6-atmosphere` (wave 8, 2026-12-15): final Toon lighting across the day cycle, cheap post-fx (High),
-    seasons from real date (`?season=`; winter snow in December), tree wind sway; owns Environment/lightingState/
-    style/trees/building+terrain materials, `src/world/atmosphere/`, `src/world/season/`.
   - `feat/p6-intro` (wave 9, 2026-12-15): cinematic drone flyover past landmarks into the follow camera, title card
     + Skip, once per visit (localStorage), `?intro=0|1`, skipped for deep links and reduced motion; owns `src/intro/`
-    + camera files.
-- **Next up:** after both merge, Phase 6 is done → Phase 7 (game features). At most 2 agents at a time.
+    + camera files (CameraRig, cameraState, PlayerController input lock, OverviewCamera, LoadingScreen).
+  - `feat/p7-classes` (wave 10, 2026-12-15): "My classes" — room parsing (`CLH 110`), schedule + next class
+    (`src/core/schedule.ts`, `room.ts`), paste import, panel (`C`), route to next class, room/floor on destination
+    card, `?class=`; also researching and adding missing building codes via overrides.
+- **Next up:** when intro merges Phase 6 is done. Then Phase 7: bike + fly modes (needs camera files → after intro),
+  achievements + orientation quests + collectibles/completion %. At most 2 agents at a time.
 
 ## Work log
 
@@ -101,12 +108,15 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | 7 | Fix building parts: main outline + parts for render/collision | `feat/p5-parts-volumes` | [#17](https://github.com/shivdevwalia/Yorku_Navigator/pull/17) | merged |
 | 7 | Campus props (benches, lamps, racks, shelters) | `feat/p5-props` | [#16](https://github.com/shivdevwalia/Yorku_Navigator/pull/16) | merged |
 | 8 | Ambient life: pedestrians, buses, birds | `feat/p6-life` | [#19](https://github.com/shivdevwalia/Yorku_Navigator/pull/19) | merged |
-| 8 | Lighting, post-fx, seasons, wind | `feat/p6-atmosphere` | — | in progress |
+| 8 | Lighting, post-fx, seasons, wind | `feat/p6-atmosphere` | [#18](https://github.com/shivdevwalia/Yorku_Navigator/pull/18) | merged |
 | 9 | Sound: footsteps by surface, ambient audio | `feat/p6-sound` | [#20](https://github.com/shivdevwalia/Yorku_Navigator/pull/20) | merged |
 | 9 | Cinematic intro flyover | `feat/p6-intro` | — | in progress |
+| 10 | My classes: room parsing, schedule, route to next class | `feat/p7-classes` | — | in progress |
 | 7 | Deterministic test suite under load | `feat/p1-test-stability` | [#13](https://github.com/shivdevwalia/Yorku_Navigator/pull/13) | merged |
 
 ## Known follow-ups
+- Atmosphere: post-fx composer has no MSAA (night edges on High slightly jaggier); winter drops deciduous tree
+  shadows (shadow pass ignores leaf cut-outs); season tints eyeballed. Audio still uses its own season helper.
 - Sound: volumes/filters untuned by ear; traffic loudness only from residential/service roads (Keele St etc. not in
   navgraph); unify season helper with `src/world/season`.
 - Life: no agent avoidance, buses don't stop, player can walk through buses, life casts no shadows.
