@@ -252,3 +252,9 @@ on the ground and record the evidence in `note`.
 - Building heights: City of Toronto Open Data, 3D Massing, Open Government Licence – Toronto.
 - Elevation: AWS Terrain Tiles (public dataset; underlying sources include USGS 3DEP, SRTM, and others, see
   <https://github.com/tilezen/joerd/blob/master/docs/attribution.md>).
+
+## Ambient life (no extra data file)
+Pedestrians, buses and cars (`src/world/life/`) reuse `navgraph.json`: pedestrians walk edges of kind
+`footway`, `sidewalk`, `path`, `plaza`, `cycleway`, `crossing`, `connector`, `steps`; vehicles drive `road`
+edges (full `pts` polylines, right-hand lane). Edges with `layer != 0` and edges whose polyline enters a solid
+building are dropped at load time. No separate `roads.json` is needed.
