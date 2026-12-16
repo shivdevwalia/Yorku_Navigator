@@ -4,7 +4,8 @@ import { useGameStore } from '../../game/gameStore';
 import { completion } from '../../game/progress';
 import { QUESTS, questById } from '../../game/quests';
 import { useIntroStore } from '../../intro/introState';
-import { GameDriver, routeTo } from './GameDriver';
+import { GameDriver } from './GameDriver';
+import { routeTo } from './routeTo';
 import './game.css';
 
 function isTyping(e: KeyboardEvent): boolean {

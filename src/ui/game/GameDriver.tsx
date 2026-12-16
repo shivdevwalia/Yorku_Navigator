@@ -7,6 +7,7 @@ import { VisitTracker } from '../../game/visits';
 import { isIntroActive } from '../../intro/introState';
 import { usePlayerStore } from '../../player/playerStore';
 import { useRouteStore } from '../../route/routeStore';
+import { routeTo } from './routeTo';
 import { seasonState } from '../../world/season/seasonState';
 import { useWorldStore } from '../../world/worldStore';
 import { gameNow } from '../../audio/clock';
@@ -14,11 +15,6 @@ import { gameNow } from '../../audio/clock';
 const TICK_MS = 100;
 /** Moves faster than this between ticks are teleports / flights, not walking. */
 const MAX_STEP = 12;
-
-/** Routes to a building (used by quests). */
-export function routeTo(id: string): void {
-  useRouteStore.getState().setDestination(id);
-}
 
 /**
  * Headless game loop (10 Hz): visits, collectibles, distance walked, speedrun detection. Reads the
