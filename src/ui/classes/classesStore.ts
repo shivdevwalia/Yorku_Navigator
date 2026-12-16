@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { useGameStore } from '../../game/gameStore';
 import { loadClasses, saveClasses } from '../../core/schedule';
 import type { ClassEntry, ParsedClass } from '../../core/schedule';
 import { parseRoom } from '../../core/room';
@@ -28,13 +29,21 @@ export const useClassesStore = create<ClassesState>((set, get) => {
   return {
     classes: loadClasses(),
     open: false,
-    setOpen: (open) => set({ open }),
+    setOpen: (open) => {
+      if (open) useGameStore.getState().setPanel('none'); // one panel at a time
+      set({ open });
+    },
     add: (c) => commit([...get().classes, { ...c, id: newId() }]),
     update: (c) => commit(get().classes.map((x) => (x.id === c.id ? c : x))),
     remove: (id) => commit(get().classes.filter((x) => x.id !== id)),
     addParsed: (parsed) =>
       commit([...get().classes, ...parsed.map((p) => ({ ...p, id: newId() }))]),
   };
+});
+
+/** Opening quests / progress closes the classes panel (one panel at a time). */
+useGameStore.subscribe((g) => {
+  if (g.panel !== 'none' && useClassesStore.getState().open) useClassesStore.setState({ open: false });
 });
 
 /** Parses a class location against the loaded campus (building is null until the world is ready). */
