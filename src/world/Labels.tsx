@@ -6,26 +6,38 @@ import type { LabelRect } from './labelPlacement';
 import { pool } from './labelPool';
 import type { WorldBuilding } from './worldData';
 import { useViewStore } from './viewStore';
+import { useSettingsStore } from '../ui/settings/settingsStore';
+import { LABEL_FONT_PX, LABEL_FONT_PX_LARGE } from './labelStyle';
 
 const FADE_START = 110;
 const FADE_END = 230;
 const LABEL_HEIGHT = 22;
 const LABEL_PAD_X = 16;
 
+let measuredLarge = false;
 let measureCtx: CanvasRenderingContext2D | null | undefined;
 const widths = new Map<string, number>();
-function labelWidth(text: string): number {
+function labelWidth(text: string, large: boolean): number {
+  if (large !== measuredLarge) {
+    widths.clear();
+    measuredLarge = large;
+    if (measureCtx)
+      measureCtx.font = `700 ${large ? LABEL_FONT_PX_LARGE : LABEL_FONT_PX}px system-ui, sans-serif`;
+  }
   let w = widths.get(text);
   if (w === undefined) {
     if (measureCtx === undefined) {
       try {
         measureCtx = document.createElement('canvas').getContext('2d');
-        if (measureCtx) measureCtx.font = '700 12px system-ui, sans-serif';
+        if (measureCtx)
+          measureCtx.font = `700 ${measuredLarge ? LABEL_FONT_PX_LARGE : LABEL_FONT_PX}px system-ui, sans-serif`;
       } catch {
         measureCtx = null;
       }
     }
-    w = (measureCtx ? measureCtx.measureText(text).width : text.length * 7) + LABEL_PAD_X;
+    w =
+      (measureCtx ? measureCtx.measureText(text).width : text.length * (large ? 9 : 7)) +
+      LABEL_PAD_X;
     widths.set(text, w);
   }
   return w;
@@ -47,6 +59,8 @@ export function LabelDriver({ buildings }: { buildings: readonly WorldBuilding[]
   const placed = useRef<LabelRect[]>([]);
 
   useFrame(() => {
+    const large = useSettingsStore.getState().textSize === 'large';
+    const lh = large ? LABEL_HEIGHT + 5 : LABEL_HEIGHT;
     const overview = useViewStore.getState().mode === 'overview';
     const cp = camera.position;
     const rects = placed.current;
@@ -64,10 +78,9 @@ export function LabelDriver({ buildings }: { buildings: readonly WorldBuilding[]
       }
       const sx = ((v.x + 1) / 2) * size.width;
       const sy = ((1 - v.y) / 2) * size.height;
-      const w = labelWidth(b.name);
+      const w = labelWidth(b.name, large);
       // The label is anchored at its bottom centre (translate(-50%, -100%)).
-      if (!tryPlace(rects, { x0: sx - w / 2, x1: sx + w / 2, y0: sy - LABEL_HEIGHT, y1: sy }))
-        continue;
+      if (!tryPlace(rects, { x0: sx - w / 2, x1: sx + w / 2, y0: sy - lh, y1: sy })) continue;
       const el = pool[used++]!;
       if (el.textContent !== b.name) el.textContent = b.name;
       el.style.display = 'block';
