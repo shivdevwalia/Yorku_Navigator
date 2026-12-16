@@ -397,3 +397,9 @@
   color: #666;
   font-size: 13px;
 }
+.nav-arrived-room {
+  margin-top: 4px;
+  font-size: 15px;
+  font-weight: 700;
+  text-align: center;
+}

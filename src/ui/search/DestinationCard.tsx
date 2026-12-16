@@ -1,5 +1,6 @@
 import { useRouteStore } from '../../route/routeStore';
 import { formatDistance, formatDuration } from '../../route/tracking';
+import { floorLabel } from '../../core/room';
 import { StartPicker } from './StartPicker';
 
 /** Preview card for the chosen destination: distance, time, and the Go / Fly / Teleport actions. */
@@ -25,6 +26,13 @@ export function DestinationCard() {
         <h2>{destination.name}</h2>
         {destination.code && <span className="nav-chip">{destination.code}</span>}
       </header>
+
+      {destination.room && (
+        <p className="nav-card-room">
+          Room {destination.room}
+          {floorLabel(destination.room) && ` · ${floorLabel(destination.room)}`}
+        </p>
+      )}
 
       {status === 'routing' && <p className="nav-card-sub">Planning your route…</p>}
       {noRoute && <p className="nav-card-warn">{message ?? 'No route found.'}</p>}
