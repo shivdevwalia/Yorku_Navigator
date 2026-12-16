@@ -8,10 +8,14 @@ const VENDOR_GROUPS = [
   { name: 'vendor-three', test: /node_modules[/]three[/]/, priority: 30 },
   {
     name: 'vendor-r3f',
-    test: /node_modules[/](@react-three[/](fiber|drei)|three-stdlib|react-reconciler|its-fine|zustand|suspend-react|react-use-measure|meshline|maath|camera-controls|stats[.]js|stats-gl)[/]/,
+    test: /node_modules[/](@react-three[/](fiber|drei)|three-stdlib|react-reconciler|its-fine|suspend-react|react-use-measure|meshline|maath|camera-controls|stats[.]js|stats-gl)[/]/,
     priority: 20,
   },
-  { name: 'vendor-react', test: /node_modules[/](react|react-dom|scheduler)[/]/, priority: 10 },
+  {
+    name: 'vendor-react',
+    test: /node_modules[/](react|react-dom|scheduler|zustand)[/]/,
+    priority: 50,
+  },
 ];
 
 export default defineConfig({
