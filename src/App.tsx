@@ -8,6 +8,7 @@ import { useIsTouch } from './player/useIsTouch';
 import { useKeyboard } from './player/useKeyboard';
 import { SoundSystem } from './audio/SoundSystem';
 import { ClassesPanel } from './ui/classes/ClassesPanel';
+import { GameUI } from './ui/game/GameUI';
 import { NavigationUI } from './ui/search/NavigationUI';
 import { DebugOverlay } from './world/DebugOverlay';
 import { LabelLayer } from './world/LabelLayer';
@@ -52,6 +53,7 @@ export function App() {
         <CharacterPicker />
         <NavigationUI />
         <ClassesPanel />
+        <GameUI />
         <SoundSystem />
         <ModeControls />
         {isTouch ? (

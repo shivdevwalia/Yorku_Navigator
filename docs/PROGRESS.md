@@ -5,7 +5,9 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 
 ## Current status
 - **Current phase:** **Phase 6 done** 2026-12-15; **Phase 7 (game features) in progress**. User is away: orchestrator
-  keeps merging and launching autonomously (2 agents at a time).
+  keeps merging and launching autonomously (2 agents at a time). A T3 scheduled task "YorkU Navigator orchestrator
+  heartbeat" (`scheduled-task:38aca56b-…`, every 90 min) resumes the orchestrator after token/rate-limit outages;
+  delete it with `delete_scheduled_task` when no longer wanted.
 - **Built so far:** app scaffold (Vite + React 18 + TS + R3F 8 + drei 9 + zustand), `src/core/geo.ts`
   projection with tests, CI (typecheck, lint, test, build) on GitHub Actions.
   Core navigation lib in `src/core`: `data.ts` (tolerant loaders for navgraph/buildings JSON),
@@ -90,16 +92,23 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   `?class=CLH%20110`. ~32 codes added from York's official list (futurestudents.yorku.ca/firstyear/bldgcodes) via
   overrides; `public/data/buildings.json` hand-edited (codes/aliases only — pipeline raw data not on this machine;
   rebuild needs 166 MB download). Panel not visually checked (headless preview timed out). 510 tests.
+  Game layer (PR #24) in `src/game/` + `src/ui/game/`: visits (~1 s within 6 m of an entrance or in courtyard; named
+  enterable non-station buildings count), achievements in one data file (First Day, Explorer, Trailblazer,
+  Cartographer, Night Owl, Marathon, Commuter, Snow Day, Speedrunner, Bookworm = Scott+Steacie, Collector) with toast
+  + synthesized chime; quests (`Q`/🧭: Registrar/BCSS, York Lanes coffee, Library, Subway, Curtis LH) routed via
+  routeStore, chained; ≤36 red collectible tokens outside entrances (1 instanced draw); progress (`P`/🏆): completion
+  %, km walked, achievements grid, reset; localStorage; `?game=0` off. 531 tests.
 - **In flight:**
   - `feat/p7-modes` ([#23](https://github.com/shivdevwalia/Yorku_Navigator/pull/23), wave 11): bike (`B`, 5.5/8 m/s,
     auto-dismount at navgraph steps) + fly/drone (`V`, 3–300 m, E/Q up/down) in `src/modes/`, biking time
     (`durationForSpeed`), footsteps walk-only, HUD hidden during intro, quality sampling after intro. Done, but
-    conflicts with main in `src/App.tsx` after #21 → a conflict-fix agent is merging main into the branch.
-  - `feat/p7-game` (wave 12, 2026-12-15): visits, achievements, orientation quests (`Q`), collectibles (1 instanced
-    draw), progress screen (`P`) with completion %, localStorage; `?game=0`. Owns `src/game/`, `src/ui/game/`.
-- **Next up:** Phase 8 (onboarding 3-screen tutorial, About/attribution screen, accessibility: reduced motion +
-  plain 2D map mode, deploy prep — deploy itself waits for the user). Small follow-ups: unify audio season helper with
-  `src/world/season`. At most 2 agents at a time.
+    conflicts with main in `src/App.tsx` → conflict-fix agent merging main (now incl. #24) into the branch.
+  - `feat/p8-onboarding` (wave 13, 2026-12-15): 3-screen tutorial after intro (`?tutorial=0|1`), help/controls
+    sheet (`H`/`?`, replay tutorial/intro), About screen (unofficial disclaimer, OSM ODbL, Toronto OGL, Kenney CC0,
+    libs) + permanent corner OSM attribution. Owns `src/ui/onboarding/`, `src/ui/help/`, `src/ui/about/`.
+- **Next up:** Phase 8 — accessibility (reduced motion, readable UI, plain 2D map mode) + deploy prep (Vercel/Netlify
+  config; actual public deploy waits for the user) + unify `src/audio/season.ts` with `src/world/season`. Perf pass on
+  real GPU and user testing wait for the user. At most 2 agents at a time.
 
 ## Work log
 
@@ -127,10 +136,13 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | 9 | Cinematic intro flyover | `feat/p6-intro` | [#22](https://github.com/shivdevwalia/Yorku_Navigator/pull/22) | merged |
 | 10 | My classes: room parsing, schedule, route to next class | `feat/p7-classes` | [#21](https://github.com/shivdevwalia/Yorku_Navigator/pull/21) | merged |
 | 11 | Bike + fly modes, intro follow-ups | `feat/p7-modes` | [#23](https://github.com/shivdevwalia/Yorku_Navigator/pull/23) | conflict fix in progress |
-| 12 | Achievements, quests, collectibles, progress | `feat/p7-game` | — | in progress |
+| 12 | Achievements, quests, collectibles, progress | `feat/p7-game` | [#24](https://github.com/shivdevwalia/Yorku_Navigator/pull/24) | merged |
+| 13 | Onboarding tutorial, help sheet, About/attribution | `feat/p8-onboarding` | — | in progress |
 | 7 | Deterministic test suite under load | `feat/p1-test-stability` | [#13](https://github.com/shivdevwalia/Yorku_Navigator/pull/13) | merged |
 
 ## Known follow-ups
+- Game: no minimap dots for collectibles; panels are centred modals (cover search bar on phones while open); no
+  screenshots; Marathon/Night Owl/Snow Day/Commuter/Speedrunner only unit-tested. Frost/Bronfman libraries not in data.
 - Intro: opening shot ~half fog/sky; Vari Hall pass close to wing roofs; Pioneer Village station not on the path.
 - Atmosphere: post-fx composer has no MSAA (night edges on High slightly jaggier); winter drops deciduous tree
   shadows (shadow pass ignores leaf cut-outs); season tints eyeballed. Audio still uses its own season helper.
