@@ -146,7 +146,7 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   `e2e/layout.spec.ts` checks no overlap/off-screen/side-scroll at 360×740, 390×844, 768×1024, 1600×900 incl. large
   text + high contrast. CI e2e sharded: `e2e (shard 1/2)`, `e2e (shard 2/2)` ~5m45s each (no branch protection set).
 - **In flight** (2026-12-16):
-  - `feat/p8-world-followups` (wave 19, task `…1d7ad439…`): 3D label readability (contrast, high-contrast/large-text
+  - `feat/p8-world-followups` (wave 19; first attempt died on rate limit with no work, relaunched as task `…e119dcd2…`): 3D label readability (contrast, high-contrast/large-text
     settings), buses stop at shelters, player collides with buses/cars (dynamic obstacles), pedestrians yield to
     the player, optional blob shadows.
 - **Next up:** after perf + polish, agent-doable work is mostly exhausted. Remaining Phase 8 items need the user:
