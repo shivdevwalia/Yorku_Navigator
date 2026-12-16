@@ -1,11 +1,11 @@
-import { readFileSync } from 'node:fs';
+import buildingsRaw from '../../public/data/buildings.json?raw';
 import { describe, expect, it } from 'vitest';
 import { parseRoom } from '../core/room';
 import { SearchIndex, buildingToSearchItem } from '../core/search';
 import { resolveBuildingCode } from './classResolve';
 import type { NavContext } from './navContext';
 
-const raw = JSON.parse(readFileSync('public/data/buildings.json', 'utf8')) as {
+const raw = JSON.parse(buildingsRaw) as {
   buildings: { id: string; name: string | null; code: string | null; aliases?: string[] }[];
 };
 const named = raw.buildings.filter((b) => b.name);
