@@ -31,7 +31,8 @@
           "height": 34
         }
       ],
-      "note": "Podium ~3 storeys x 4 m = 12 m (estimate). Tower part (OSM way w839466832, 3583 m2): 8 floors above ground per SkyscraperPage and UrbanDB (OSM says 9 levels, probably counting the basement) x ~4.2 m = 34 m. Massing gives a 42 m block maximum shared with Scott, Curtis and Central Square, so it is ignored."
+      "note": "Podium ~3 storeys x 4 m = 12 m (estimate). Tower part (OSM way w839466832, 3583 m2): 8 floors above ground per SkyscraperPage and UrbanDB (OSM says 9 levels, probably counting the basement) x ~4.2 m = 34 m. Massing gives a 42 m block maximum shared with Scott, Curtis and Central Square, so it is ignored.",
+      "code": "R"
     },
     {
       "match": {
@@ -50,7 +51,8 @@
       "aliases": [
         "Steacie",
         "Steacie Library"
-      ]
+      ],
+      "code": "STL"
     },
     {
       "match": {
@@ -109,7 +111,8 @@
       "aliases": [
         "Student Centre",
         "YUSC"
-      ]
+      ],
+      "code": "STC"
     },
     {
       "match": {
@@ -126,7 +129,8 @@
       },
       "aliases": [
         "Kinsmen Building"
-      ]
+      ],
+      "code": "K"
     },
     {
       "match": {
@@ -207,10 +211,11 @@
       "match": {
         "name": "Health, Nursing and Environmental Studies"
       },
-      "code": "HNES",
+      "code": "HNE",
       "aliases": [
         "HNES Building",
-        "Health Nursing and Environmental Studies"
+        "Health Nursing and Environmental Studies",
+        "HNES"
       ]
     },
     {
@@ -239,7 +244,8 @@
       },
       "aliases": [
         "Burton"
-      ]
+      ],
+      "code": "BU"
     },
     {
       "match": {
@@ -247,8 +253,10 @@
       },
       "aliases": [
         "Tait McKenzie",
-        "Tait"
-      ]
+        "Tait",
+        "TM Tait"
+      ],
+      "code": "TM"
     },
     {
       "match": {
@@ -257,7 +265,8 @@
       "aliases": [
         "Atkinson Building",
         "Atkinson College"
-      ]
+      ],
+      "code": "ATK"
     },
     {
       "match": {
@@ -321,6 +330,204 @@
         }
       ],
       "note": "Previously synthetic only. Position from OSM walkway geometry, not from a surveyed entrance=* node."
+    },
+    {
+      "match": {
+        "name": "Norman Bethune College"
+      },
+      "code": "BC",
+      "aliases": [
+        "Bethune"
+      ]
+    },
+    {
+      "match": {
+        "name": "Bennett Centre for Student Services"
+      },
+      "code": "BCSS",
+      "aliases": [
+        "Bennett"
+      ]
+    },
+    {
+      "match": {
+        "name": "Chemistry Building"
+      },
+      "code": "CB",
+      "aliases": [
+        "Chemistry"
+      ]
+    },
+    {
+      "match": {
+        "name": "Calumet College"
+      },
+      "code": "CC"
+    },
+    {
+      "match": {
+        "name": "Goldfarb Centre for Fine Arts"
+      },
+      "code": "CFA",
+      "aliases": [
+        "Goldfarb",
+        "Fine Arts"
+      ]
+    },
+    {
+      "match": {
+        "name": "Computer Methods"
+      },
+      "code": "CMB",
+      "aliases": [
+        "Computer Methods Building"
+      ]
+    },
+    {
+      "match": {
+        "name": "Central Utilities"
+      },
+      "code": "CUB"
+    },
+    {
+      "match": {
+        "name": "Executive Learning Centre"
+      },
+      "code": "ELC"
+    },
+    {
+      "match": {
+        "name": "Founders College"
+      },
+      "code": "FC",
+      "aliases": [
+        "Founders"
+      ]
+    },
+    {
+      "match": {
+        "name": "Lorna R. Marsden Honour Court & Welcome Centre"
+      },
+      "code": "HC",
+      "aliases": [
+        "Honour Court",
+        "Welcome Centre"
+      ]
+    },
+    {
+      "match": {
+        "name": "Kaneff Tower"
+      },
+      "code": "KT"
+    },
+    {
+      "match": {
+        "name": "Life Sciences Building"
+      },
+      "code": "LSB",
+      "aliases": [
+        "Life Sciences"
+      ]
+    },
+    {
+      "match": {
+        "name": "Lumbers Building"
+      },
+      "code": "LUM",
+      "aliases": [
+        "Lumbers"
+      ]
+    },
+    {
+      "match": {
+        "name": "Rob and Cheryl McEwen Graduate Study and Research Building"
+      },
+      "code": "MB",
+      "aliases": [
+        "McEwen"
+      ]
+    },
+    {
+      "match": {
+        "name": "McLaughlin College"
+      },
+      "code": "MC",
+      "aliases": [
+        "McLaughlin"
+      ]
+    },
+    {
+      "match": {
+        "name": "Physical Resources"
+      },
+      "code": "PR"
+    },
+    {
+      "match": {
+        "name": "Stong College"
+      },
+      "code": "SC",
+      "aliases": [
+        "Stong"
+      ]
+    },
+    {
+      "match": {
+        "name": "School of Continuing Studies"
+      },
+      "code": "SCS"
+    },
+    {
+      "match": {
+        "name": "Sherman Health Science Research Centre"
+      },
+      "code": "SHR",
+      "aliases": [
+        "Sherman"
+      ]
+    },
+    {
+      "match": {
+        "name": "Toronto Track & Field Centre"
+      },
+      "code": "TFC",
+      "aliases": [
+        "Track and Field Centre"
+      ]
+    },
+    {
+      "match": {
+        "name": "Sobeys Stadium"
+      },
+      "code": "TC",
+      "aliases": [
+        "TC Sobeys",
+        "Tennis Canada"
+      ]
+    },
+    {
+      "match": {
+        "name": "Vanier College"
+      },
+      "code": "VC",
+      "aliases": [
+        "Vanier"
+      ]
+    },
+    {
+      "match": {
+        "name": "Winters College"
+      },
+      "code": "WC",
+      "aliases": [
+        "Winters"
+      ]
+    },
+    {
+      "match": {
+        "name": "West Office Building"
+      },
+      "code": "WOB"
     }
   ],
   "addEdges": [
