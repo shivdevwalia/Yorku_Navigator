@@ -6,14 +6,27 @@ describe('parseDeepLink', () => {
     expect(parseDeepLink('?to=VH&from=SCL&stepfree=1')).toEqual({
       to: 'VH',
       from: 'SCL',
+      class: null,
       stepFree: true,
     });
   });
   it('handles names and empties', () => {
     expect(parseDeepLink('?to=Scott%20Library').to).toBe('Scott Library');
     expect(parseDeepLink('?to=%20&from=').to).toBeNull();
-    expect(parseDeepLink('')).toEqual({ to: null, from: null, stepFree: false });
+    expect(parseDeepLink('')).toEqual({ to: null, from: null, class: null, stepFree: false });
     expect(parseDeepLink('?stepfree=0').stepFree).toBe(false);
+  });
+});
+
+describe('class links', () => {
+  it('parses ?class=', () => {
+    expect(parseDeepLink('?class=CLH%20110').class).toBe('CLH 110');
+    expect(parseDeepLink('?class=CLH+110').class).toBe('CLH 110');
+  });
+  it('writes ?class= for a room destination and drops ?to=', () => {
+    const s = buildDeepLinkSearch('?to=VH&debug=1', { id: 'x', code: 'CLH', room: '110' }, false);
+    expect(s).toBe('?debug=1&class=CLH%20110');
+    expect(parseDeepLink(s).to).toBeNull();
   });
 });
 

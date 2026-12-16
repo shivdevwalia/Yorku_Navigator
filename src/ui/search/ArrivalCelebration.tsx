@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { floorLabel } from '../../core/room';
 import { useRouteStore } from '../../route/routeStore';
 
 const SHOW_MS = 5000;
@@ -7,6 +8,7 @@ const SHOW_MS = 5000;
 export function ArrivalCelebration() {
   const status = useRouteStore((s) => s.status);
   const name = useRouteStore((s) => s.destination?.name);
+  const room = useRouteStore((s) => s.destination?.room);
 
   useEffect(() => {
     if (status !== 'arrived') return;
@@ -25,6 +27,12 @@ export function ArrivalCelebration() {
         🎉
       </div>
       <div className="nav-arrived-text">You’ve arrived at {name}!</div>
+      {room && (
+        <div className="nav-arrived-room">
+          Room {room}
+          {floorLabel(room) && ` · ${floorLabel(room)}`}
+        </div>
+      )}
     </div>
   );
 }

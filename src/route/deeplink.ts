@@ -1,11 +1,14 @@
 /**
  * Deep links: `?to=VH` (a building code, id or name) opens with that destination routed;
+ * `?class=CLH%20110` routes to a class room (building + room);
  * `?from=<code>` starts the player at that building's entrance; `?stepfree=1` avoids steps.
  */
 
 export interface DeepLink {
   to: string | null;
   from: string | null;
+  /** `?class=CLH 110`: a room in a building. */
+  class: string | null;
   stepFree: boolean;
 }
 
@@ -19,6 +22,7 @@ export function parseDeepLink(search: string): DeepLink {
   return {
     to: clean(p.get('to')),
     from: clean(p.get('from')),
+    class: clean(p.get('class')),
     stepFree: sf !== null && sf !== '0' && sf.toLowerCase() !== 'false',
   };
 }
@@ -29,21 +33,24 @@ export function parseDeepLink(search: string): DeepLink {
  */
 export function buildDeepLinkSearch(
   currentSearch: string,
-  destination: { code: string | null; id: string } | null,
+  destination: { code: string | null; id: string; room?: string } | null,
   stepFree: boolean,
   /** `?from=` value: a string sets it, `null` removes it, `undefined` leaves it alone. */
   from?: string | null,
 ): string {
   const p = new URLSearchParams(currentSearch);
   p.delete('to');
+  p.delete('class');
   p.delete('stepfree');
   if (from === null) p.delete('from');
   else if (from !== undefined) p.set('from', from);
   if (destination) {
-    p.set('to', destination.code ?? destination.id);
+    if (destination.room && destination.code)
+      p.set('class', `${destination.code} ${destination.room}`);
+    else p.set('to', destination.code ?? destination.id);
     if (stepFree) p.set('stepfree', '1');
   }
-  const s = p.toString().replace(/%2C/gi, ',').replace(/%3A/gi, ':');
+  const s = p.toString().replace(/%2C/gi, ',').replace(/%3A/gi, ':').replace(/\+/g, '%20');
   return s ? `?${s}` : '';
 }
 

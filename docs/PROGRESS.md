@@ -4,7 +4,8 @@
 every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 
 ## Current status
-- **Current phase:** **Phase 6 (polish + life) started** 2026-12-15. Wave 8 in flight (2 Sonnet agents).
+- **Current phase:** **Phase 6 done** 2026-12-15; **Phase 7 (game features) in progress**. User is away: orchestrator
+  keeps merging and launching autonomously (2 agents at a time).
 - **Built so far:** app scaffold (Vite + React 18 + TS + R3F 8 + drei 9 + zustand), `src/core/geo.ts`
   projection with tests, CI (typecheck, lint, test, build) on GitHub Actions.
   Core navigation lib in `src/core`: `data.ts` (tolerant loaders for navgraph/buildings JSON),
@@ -77,15 +78,28 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   frame High / every 2nd frame + tighter area Low. Post-fx (`@react-three/postprocessing` 2.19.1): bloom + vignette,
   High only, dusk→night only (~+1 ms), never loaded on Low. Snowfall/PostFx mount from `Environment.tsx`.
   Screenshots: docs/screenshots/atmos-*.jpg. 443 tests after merging #18–#20.
+  Intro (PR #22) in `src/intro/`: ~12 s drone flyover (Sobeys Stadium → Bergeron → Scott → Ross → Vari Hall → York
+  Lanes → York U station) descending into the follow camera (same maths as its first frame, no pop); title card +
+  Skip; any input skips (0.6 s glide); input locked; `O` ends it. Plays once (localStorage); `?intro=0` skip,
+  `?intro=1` force (overrides deep links); skipped for `?to=`/`?from=` and reduced motion. No new draws.
+  Screenshots: docs/screenshots/intro-*.jpg. 463 tests.
+  My classes (PR #21): `src/core/room.ts` parses `CLH 110`, `CLH110`, `VH A`, `R S137`, `DB 0016` etc. (tested
+  against real buildings.json); `src/core/schedule.ts` next class by Toronto time (week wrap, term dates, 15 min
+  grace), paste import `EECS 2030 LEC Mon/Wed 10:00-11:30 CLH 110`; panel in `src/ui/classes/` (button under
+  search, `C`, Esc); "Route to next class" + per-class Go; room + "Floor ~N" on destination card/arrival;
+  `?class=CLH%20110`. ~32 codes added from York's official list (futurestudents.yorku.ca/firstyear/bldgcodes) via
+  overrides; `public/data/buildings.json` hand-edited (codes/aliases only — pipeline raw data not on this machine;
+  rebuild needs 166 MB download). Panel not visually checked (headless preview timed out). 510 tests.
 - **In flight:**
-  - `feat/p6-intro` (wave 9, 2026-12-15): cinematic drone flyover past landmarks into the follow camera, title card
-    + Skip, once per visit (localStorage), `?intro=0|1`, skipped for deep links and reduced motion; owns `src/intro/`
-    + camera files (CameraRig, cameraState, PlayerController input lock, OverviewCamera, LoadingScreen).
-  - `feat/p7-classes` (wave 10, 2026-12-15): "My classes" — room parsing (`CLH 110`), schedule + next class
-    (`src/core/schedule.ts`, `room.ts`), paste import, panel (`C`), route to next class, room/floor on destination
-    card, `?class=`; also researching and adding missing building codes via overrides.
-- **Next up:** when intro merges Phase 6 is done. Then Phase 7: bike + fly modes (needs camera files → after intro),
-  achievements + orientation quests + collectibles/completion %. At most 2 agents at a time.
+  - `feat/p7-modes` ([#23](https://github.com/shivdevwalia/Yorku_Navigator/pull/23), wave 11): bike (`B`, 5.5/8 m/s,
+    auto-dismount at navgraph steps) + fly/drone (`V`, 3–300 m, E/Q up/down) in `src/modes/`, biking time
+    (`durationForSpeed`), footsteps walk-only, HUD hidden during intro, quality sampling after intro. Done, but
+    conflicts with main in `src/App.tsx` after #21 → a conflict-fix agent is merging main into the branch.
+  - `feat/p7-game` (wave 12, 2026-12-15): visits, achievements, orientation quests (`Q`), collectibles (1 instanced
+    draw), progress screen (`P`) with completion %, localStorage; `?game=0`. Owns `src/game/`, `src/ui/game/`.
+- **Next up:** Phase 8 (onboarding 3-screen tutorial, About/attribution screen, accessibility: reduced motion +
+  plain 2D map mode, deploy prep — deploy itself waits for the user). Small follow-ups: unify audio season helper with
+  `src/world/season`. At most 2 agents at a time.
 
 ## Work log
 
@@ -110,11 +124,14 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | 8 | Ambient life: pedestrians, buses, birds | `feat/p6-life` | [#19](https://github.com/shivdevwalia/Yorku_Navigator/pull/19) | merged |
 | 8 | Lighting, post-fx, seasons, wind | `feat/p6-atmosphere` | [#18](https://github.com/shivdevwalia/Yorku_Navigator/pull/18) | merged |
 | 9 | Sound: footsteps by surface, ambient audio | `feat/p6-sound` | [#20](https://github.com/shivdevwalia/Yorku_Navigator/pull/20) | merged |
-| 9 | Cinematic intro flyover | `feat/p6-intro` | — | in progress |
-| 10 | My classes: room parsing, schedule, route to next class | `feat/p7-classes` | — | in progress |
+| 9 | Cinematic intro flyover | `feat/p6-intro` | [#22](https://github.com/shivdevwalia/Yorku_Navigator/pull/22) | merged |
+| 10 | My classes: room parsing, schedule, route to next class | `feat/p7-classes` | [#21](https://github.com/shivdevwalia/Yorku_Navigator/pull/21) | merged |
+| 11 | Bike + fly modes, intro follow-ups | `feat/p7-modes` | [#23](https://github.com/shivdevwalia/Yorku_Navigator/pull/23) | conflict fix in progress |
+| 12 | Achievements, quests, collectibles, progress | `feat/p7-game` | — | in progress |
 | 7 | Deterministic test suite under load | `feat/p1-test-stability` | [#13](https://github.com/shivdevwalia/Yorku_Navigator/pull/13) | merged |
 
 ## Known follow-ups
+- Intro: opening shot ~half fog/sky; Vari Hall pass close to wing roofs; Pioneer Village station not on the path.
 - Atmosphere: post-fx composer has no MSAA (night edges on High slightly jaggier); winter drops deciduous tree
   shadows (shadow pass ignores leaf cut-outs); season tints eyeballed. Audio still uses its own season helper.
 - Sound: volumes/filters untuned by ear; traffic loudness only from residential/service roads (Keele St etc. not in
@@ -141,8 +158,7 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 - R3F 8 / drei 9 chosen for React 18 compatibility. Consider upgrading to React 19 + R3F 9 later.
 
 ## Remaining work (see IMPLEMENTATION_PLAN.md phases)
-- **Phase 6 — Polish + life:** final lighting/post-fx, seasons (snow), pedestrians on paths, buses on roads,
-  birds, footstep/ambient sound, cinematic intro flyover.
+- **Phase 6 — Polish + life:** done (PRs #18–#20, #22).
 - **Phase 7 — Game features:** bike + fly modes, achievements, orientation quests, collectibles + campus
   completion %, "My classes" (route to a room like CLH 110).
 - **Phase 8 — Launch:** perf pass on a real GPU and phones (user measures FPS with F3 then, Low vs High), quality presets, onboarding, About/attribution
@@ -157,6 +173,7 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   agents keep work cheap meanwhile (Iris Xe budget) and report draw calls/tris.
 
 ## Open questions for the user
-- Confirm building codes: Ross, First/Second Student Centre, Kinsmen, Atkinson, Chemistry, Life Sciences,
-  Steacie, Burton, Goldfarb and the colleges currently have no code.
-
+- Building codes now come from York's official list (PR #21). Still uncertain: `STC` assigned to First Student Centre
+  (York's list doesn't say which; Second Student Centre has no code); `TC` (Tennis Canada) mapped to the Sobeys
+  Stadium outline; Archives of Ontario and tennis courts not matched to an outline.
+- `?intro=1` currently overrides deep links (agent's choice) — OK?
