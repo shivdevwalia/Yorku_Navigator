@@ -5,6 +5,7 @@ import { completion } from '../../game/progress';
 import { QUESTS, questById } from '../../game/quests';
 import { useIntroStore } from '../../intro/introState';
 import { GameDriver } from './GameDriver';
+import { useModeStore } from '../../modes/modeStore';
 import { routeTo } from './routeTo';
 import './game.css';
 
@@ -198,8 +199,10 @@ export function GameUI() {
     if (!enabled) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey || isTyping(e)) return;
-      if (e.code === 'KeyQ') toggle('quests');
-      else if (e.code === 'KeyP') toggle('progress');
+      // Q is "descend" in fly mode, so the quest panel key is ignored there.
+      if (e.code === 'KeyQ') {
+        if (useModeStore.getState().mode !== 'fly') toggle('quests');
+      } else if (e.code === 'KeyP') toggle('progress');
       else if (e.code === 'Escape') setPanel('none');
     };
     window.addEventListener('keydown', onKey);

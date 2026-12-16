@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { joystick, keyboard, mergeMoveInput, pressJump, releaseJump } from './input';
+import { currentMode } from '../modes/modeStore';
 import { usePlayerStore } from './playerStore';
 
 const KEY_DIRS: Record<string, 'up' | 'down' | 'left' | 'right'> = {
@@ -36,7 +37,8 @@ export function useKeyboard(): void {
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (isTyping(e) || e.ctrlKey || e.metaKey || e.altKey) return;
+      // Ctrl is the drone's "down" key, so WASD must still work with it held in fly mode.
+      if (isTyping(e) || (e.ctrlKey && currentMode() !== 'fly') || e.metaKey || e.altKey) return;
       const dir = KEY_DIRS[e.code];
       if (dir) {
         down.add(dir);

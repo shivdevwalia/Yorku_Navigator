@@ -72,6 +72,24 @@ export interface PlanRouteOptions extends AStarOptions {
   restrictToLargestComponent?: boolean;
 }
 
+/** Default walking speed (m/s) and extra time factor on steps used by `planRoute`. */
+export const DEFAULT_WALK_SPEED = 1.35;
+export const DEFAULT_STEPS_FACTOR = 1.2;
+
+/**
+ * Travel time (s) for a route at `speed` m/s on the flat parts. Steps are always taken on foot
+ * (you dismount), at `walkSpeed` with the steps time factor.
+ */
+export function durationForSpeed(
+  route: { length: number; stepsLength: number },
+  speed: number,
+  walkSpeed = DEFAULT_WALK_SPEED,
+  stepsFactor = DEFAULT_STEPS_FACTOR,
+): number {
+  const flat = Math.max(0, route.length - route.stepsLength);
+  return flat / speed + (route.stepsLength / walkSpeed) * stepsFactor;
+}
+
 export type TurnClass = 'straight' | 'slight' | 'turn' | 'sharp';
 
 export type StepKind =
@@ -737,8 +755,8 @@ export function planRoute(
   push(pointOf(chosen.x, chosen.z, chosen.snap.y), 'access');
 
   // Totals from the unsimplified path.
-  const speed = options.walkSpeed ?? 1.35;
-  const stepsFactor = options.stepsTimeFactor ?? 1.2;
+  const speed = options.walkSpeed ?? DEFAULT_WALK_SPEED;
+  const stepsFactor = options.stepsTimeFactor ?? DEFAULT_STEPS_FACTOR;
   let length = 0;
   let stepsLength = 0;
   let duration = 0;

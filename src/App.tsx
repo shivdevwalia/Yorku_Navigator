@@ -1,5 +1,7 @@
 import { Suspense, lazy, useEffect } from 'react';
 import { IntroOverlay } from './intro/IntroOverlay';
+import { useIntroStore } from './intro/introState';
+import { ModeControls } from './modes/ModeControls';
 import { CharacterPicker } from './player/CharacterPicker';
 import { TouchControls } from './player/TouchControls';
 import { useIsTouch } from './player/useIsTouch';
@@ -27,6 +29,9 @@ export function App() {
   const world = useWorldStore((s) => s.world);
   const spawn = useWorldStore((s) => s.spawn);
   const overview = useViewStore((s) => s.mode === 'overview');
+  const introActive = useIntroStore(
+    (s) => s.phase === 'waiting' || s.phase === 'playing' || s.phase === 'skipping',
+  );
   useKeyboard();
   useWorldKeys();
 
@@ -43,25 +48,29 @@ export function App() {
       )}
       <LabelLayer />
       <div className="overlay">YorkU Navigator — work in progress</div>
-      <CharacterPicker />
-      <NavigationUI />
-      <ClassesPanel />
-      <GameUI />
-      <SoundSystem />
-      {isTouch ? (
-        <TouchControls />
-      ) : (
-        <div className="help">
-          {overview
-            ? 'Overview: drag to orbit · wheel zoom · O back to character'
-            : 'WASD / arrows move · Shift run · Space jump · drag to look · wheel zoom · O overview · F3 stats'}
+      {/* The HUD stays hidden during the intro flyover and fades in at the hand-off. */}
+      <div className={`hud-fade${introActive ? ' hidden' : ''}`}>
+        <CharacterPicker />
+        <NavigationUI />
+        <ClassesPanel />
+        <GameUI />
+        <SoundSystem />
+        <ModeControls />
+        {isTouch ? (
+          <TouchControls />
+        ) : (
+          <div className="help">
+            {overview
+              ? 'Overview: drag to orbit · wheel zoom · O back to character'
+              : 'WASD / arrows move · Shift run · Space jump · B bike · V fly · drag to look · wheel zoom · O overview · F3 stats'}
+          </div>
+        )}
+        <div className="attribution">
+          © OpenStreetMap contributors · Contains information licensed under the Open Government
+          Licence – Toronto
         </div>
-      )}
-      <div className="attribution">
-        © OpenStreetMap contributors · Contains information licensed under the Open Government
-        Licence – Toronto
+        <Minimap />
       </div>
-      <Minimap />
       <DebugOverlay />
       <IntroOverlay />
       <LoadingScreen />

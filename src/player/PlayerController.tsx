@@ -18,6 +18,15 @@ import { usePlayerStore } from './playerStore';
 import { useViewStore } from '../world/viewStore';
 import { flight, teleport } from '../route/runtime';
 import { isIntroActive } from '../intro/introState';
+import { BIKE_RADIUS, applyCollisionLoss, initialBike, stepBike } from '../modes/bike';
+import type { BikeState } from '../modes/bike';
+import { BikeModel } from '../modes/BikeModel';
+import { RIDER_SEAT_HEIGHT, bikeView } from '../modes/bikeView';
+import { useModeStore } from '../modes/modeStore';
+import { nearSteps, stairsAhead } from '../modes/stepZones';
+import { loadNavGraph } from '../core/navgraph';
+import type { NavGraph } from '../core/navgraph';
+import { useWorldStore } from '../world/worldStore';
 
 /** How long (ms) a jump press stays queued waiting for the player to be on the ground. */
 const JUMP_BUFFER_MS = 120;
@@ -31,6 +40,9 @@ interface Props {
 /** Third-person controller: reads input, moves and collides via the WorldQuery, animates the model. */
 export function PlayerController({ world, spawn = { x: 0, z: 0 } }: Props) {
   const group = useRef<Group>(null);
+  const rider = useRef<Group>(null);
+  const bike = useRef<BikeState | null>(null);
+  const graph = useRef<NavGraph | null | undefined>(undefined);
   const characterId = usePlayerStore((s) => s.characterId);
   const anim = useRef<AnimInput>({ speed: 0, grounded: true, vy: 0, jumpCount: 0 });
   const sim = useRef({
@@ -62,6 +74,8 @@ export function PlayerController({ world, spawn = { x: 0, z: 0 } }: Props) {
       teleport.cameraSnap = true;
     }
     if (flight.active) return; // standing still while the fly-over camera is away
+    const modeState = useModeStore.getState();
+    let mode = modeState.mode;
     if (isIntroActive()) {
       // Input is locked during the intro: just stand at the spawn point so the camera has a target.
       group.current?.position.set(s.x, s.y, s.z);
@@ -75,6 +89,117 @@ export function PlayerController({ world, spawn = { x: 0, z: 0 } }: Props) {
       return;
     }
     const { speedMultiplier } = usePlayerStore.getState();
+
+    // Navgraph (lazy) for the "no bikes on stairs" rule.
+    if (graph.current === undefined) {
+      const raw = useWorldStore.getState().data?.navRaw;
+      try {
+        graph.current = raw === undefined ? null : loadNavGraph(raw).data;
+      } catch {
+        graph.current = null;
+      }
+    }
+    const nav = graph.current ?? null;
+
+    // Mode changes: mounting (refused on stairs) and dismounting keep the momentum.
+    if (mode === 'bike' && !bike.current) {
+      if (nav && nearSteps(nav, s.x, s.z)) {
+        useModeStore.getState().dispatch('dismount');
+        useModeStore.getState().setNotice("Can't ride on stairs — walk this part.");
+        mode = 'walk';
+      } else {
+        bike.current = initialBike(s.x, s.z, s.heading, Math.min(Math.hypot(s.vx, s.vz), 3));
+      }
+    } else if (mode !== 'bike' && modeState.ground !== 'bike' && bike.current) {
+      const b = bike.current;
+      s.vx = Math.sin(b.heading) * Math.min(b.speed, 4);
+      s.vz = Math.cos(b.heading) * Math.min(b.speed, 4);
+      bike.current = null;
+    }
+    const onBike = mode === 'bike' || (mode === 'fly' && modeState.ground === 'bike');
+    bikeView.visible = onBike;
+    if (mode === 'fly') {
+      // The drone camera is out: the character waits where it is.
+      group.current?.position.set(s.x, s.y, s.z);
+      if (group.current) group.current.rotation.y = s.heading;
+      anim.current.speed = 0;
+      if (bike.current) bike.current.speed = 0;
+      s.vx = s.vz = 0;
+      usePlayerStore.getState().setKinematics({
+        position: { x: s.x, y: s.y, z: s.z },
+        heading: s.heading,
+        speed: 0,
+        grounded: true,
+      });
+      return;
+    }
+    if (mode === 'bike' && bike.current) {
+      const b0 = bike.current;
+      const ahead = world.groundHeight(
+        b0.x + Math.sin(b0.heading) * 1.5,
+        b0.z + Math.cos(b0.heading) * 1.5,
+      );
+      const slope = (ahead - world.groundHeight(b0.x, b0.z)) / 1.5;
+      const b1 = stepBike(
+        b0,
+        { steer: -input.moveX, throttle: input.moveY, boost: input.run },
+        dt,
+        slope,
+      );
+      const commanded = Math.hypot(b1.x - b0.x, b1.z - b0.z);
+      const next = world.resolveCollision({ x: b0.x, z: b0.z }, { x: b1.x, z: b1.z }, BIKE_RADIUS);
+      const actual = Math.hypot(next.x - b0.x, next.z - b0.z);
+      b1.speed = applyCollisionLoss(b1.speed, commanded, actual);
+      b1.x = next.x;
+      b1.z = next.z;
+      bike.current = b1;
+      s.x = b1.x;
+      s.z = b1.z;
+      s.heading = b1.heading;
+      s.vx = Math.sin(b1.heading) * b1.speed;
+      s.vz = Math.cos(b1.heading) * b1.speed;
+      const vert = stepVertical(
+        { y: s.y, vy: s.vy, grounded: s.grounded },
+        world.groundHeight(s.x, s.z),
+        false,
+        dt,
+        0.6,
+      );
+      s.y = vert.y;
+      s.vy = vert.vy;
+      s.grounded = vert.grounded;
+      bikeView.lean = b1.lean;
+      bikeView.pedal = b1.pedal;
+      bikeView.steer = b1.steer;
+      // Pedalling legs: walk cycle while moving, idle when stopped.
+      anim.current.speed = b1.speed > 0.4 ? Math.min(1.7, 0.6 + b1.speed * 0.25) : 0;
+      anim.current.grounded = s.grounded;
+      anim.current.vy = s.vy;
+      if (rider.current) {
+        rider.current.position.y = RIDER_SEAT_HEIGHT;
+        rider.current.rotation.z = -b1.lean;
+      }
+      group.current?.position.set(s.x, s.y, s.z);
+      if (group.current) group.current.rotation.y = s.heading;
+      usePlayerStore.getState().setKinematics({
+        position: { x: s.x, y: s.y, z: s.z },
+        heading: s.heading,
+        speed: b1.speed,
+        grounded: s.grounded,
+      });
+      // Stairs ahead: get off (the route's stairs are walked).
+      if (nav && stairsAhead(nav, s.x, s.z, s.heading)) {
+        useModeStore.getState().dispatch('dismount');
+        useModeStore
+          .getState()
+          .setNotice('Stairs ahead — you got off the bike. Press B to ride again.');
+      }
+      return;
+    }
+    if (rider.current) {
+      rider.current.position.y = 0;
+      rider.current.rotation.z = 0;
+    }
 
     // Horizontal velocity: accelerate smoothly towards the camera-relative input direction.
     const target = targetVelocity(
@@ -146,9 +271,12 @@ export function PlayerController({ world, spawn = { x: 0, z: 0 } }: Props) {
 
   return (
     <group ref={group}>
-      <Suspense fallback={null}>
-        <CharacterModel key={characterId} characterId={characterId} anim={anim} />
-      </Suspense>
+      <group ref={rider}>
+        <Suspense fallback={null}>
+          <CharacterModel key={characterId} characterId={characterId} anim={anim} />
+        </Suspense>
+      </group>
+      <BikeModel />
     </group>
   );
 }

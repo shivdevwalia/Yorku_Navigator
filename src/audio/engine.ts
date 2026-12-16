@@ -5,6 +5,7 @@
  * Driven by `requestAnimationFrame`; nothing is allocated per frame.
  */
 import { solarPosition } from '../core/sun';
+import { useModeStore } from '../modes/modeStore';
 import { usePlayerStore } from '../player/playerStore';
 import type { WorldData } from '../world/worldData';
 import { gameNow } from './clock';
@@ -240,7 +241,9 @@ export class SoundEngine {
       }
     }
     this.wasGrounded = p.grounded;
-    if (advanceStepClock(this.stepClock, dt, p.speed, p.grounded)) {
+    // No footsteps while biking or flying (the character is riding / waiting).
+    const onFoot = useModeStore.getState().mode === 'walk';
+    if (advanceStepClock(this.stepClock, dt, onFoot ? p.speed : 0, p.grounded)) {
       this.surface = applyWinter(this.surfaces.surfaceAt(x, z), this.winter);
       this.playStep(this.surface, stepLoudness(p.speed), 1);
     }
