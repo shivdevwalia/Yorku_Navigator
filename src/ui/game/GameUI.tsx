@@ -1,0 +1,244 @@
+import { useEffect, useMemo, useState } from 'react';
+import { ACHIEVEMENTS } from '../../game/achievements';
+import { useGameStore } from '../../game/gameStore';
+import { completion } from '../../game/progress';
+import { QUESTS, questById } from '../../game/quests';
+import { useIntroStore } from '../../intro/introState';
+import { GameDriver } from './GameDriver';
+import { routeTo } from './routeTo';
+import './game.css';
+
+function isTyping(e: KeyboardEvent): boolean {
+  const t = e.target;
+  return (
+    t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))
+  );
+}
+
+function Toasts() {
+  const toasts = useGameStore((s) => s.toasts);
+  const dismiss = useGameStore((s) => s.dismissToast);
+  useEffect(() => {
+    if (toasts.length === 0) return;
+    const t = window.setTimeout(() => dismiss(toasts[0]!.id), 4200);
+    return () => window.clearTimeout(t);
+  }, [toasts, dismiss]);
+  return (
+    <div className="game-toasts" aria-live="polite">
+      {toasts.map((t) => (
+        <div key={t.id} className="game-toast" onClick={() => dismiss(t.id)}>
+          <span className="game-toast-icon">{t.icon}</span>
+          <span>
+            <b>{t.title}</b>
+            <br />
+            <span className="game-toast-text">{t.text}</span>
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function QuestsPanel() {
+  const save = useGameStore((s) => s.save);
+  const begin = useGameStore((s) => s.beginQuest);
+  const abandon = useGameStore((s) => s.abandonQuest);
+  const route = useGameStore((s) => s.routeQuest);
+  const close = useGameStore((s) => s.setPanel);
+  const active = save.activeQuest;
+  return (
+    <div className="game-panel" role="dialog" aria-label="Quests">
+      <div className="game-head">
+        <h2>Quests</h2>
+        <button className="game-x" onClick={() => close('none')} aria-label="Close">
+          ✕
+        </button>
+      </div>
+      {QUESTS.map((q) => {
+        const done = save.questsDone.includes(q.id);
+        const isActive = active?.id === q.id;
+        const step = isActive ? q.steps[active.step] : null;
+        return (
+          <div key={q.id} className={`game-quest${isActive ? ' on' : ''}${done ? ' done' : ''}`}>
+            <div className="game-quest-title">
+              {done ? '✅ ' : isActive ? '➡️ ' : ''}
+              {q.title}
+            </div>
+            <div className="game-sub">{step ? step.text : q.blurb}</div>
+            {q.steps.length > 1 && (
+              <div className="game-sub">
+                Step {isActive ? active.step + 1 : done ? q.steps.length : 0} / {q.steps.length}
+              </div>
+            )}
+            <div className="game-row">
+              {isActive ? (
+                <>
+                  <button className="game-btn" onClick={() => route(routeTo)}>
+                    Route me there
+                  </button>
+                  <button className="game-btn ghost" onClick={abandon}>
+                    Stop
+                  </button>
+                </>
+              ) : (
+                <button className="game-btn" onClick={() => begin(q.id, routeTo)}>
+                  {done ? 'Do it again' : 'Start quest'}
+                </button>
+              )}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function ProgressPanel() {
+  const save = useGameStore((s) => s.save);
+  const buildings = useGameStore((s) => s.buildings);
+  const tokens = useGameStore((s) => s.collectibles);
+  const reset = useGameStore((s) => s.reset);
+  const close = useGameStore((s) => s.setPanel);
+  const [confirm, setConfirm] = useState(false);
+  const c = useMemo(
+    () => completion(save, buildings, tokens.length),
+    [save, buildings, tokens.length],
+  );
+  const unlocked = ACHIEVEMENTS.filter((a) => save.achievements[a.id] !== undefined).length;
+  return (
+    <div className="game-panel" role="dialog" aria-label="Progress">
+      <div className="game-head">
+        <h2>Progress</h2>
+        <button className="game-x" onClick={() => close('none')} aria-label="Close">
+          ✕
+        </button>
+      </div>
+      <div className="game-pct">
+        <b>{c.percent}%</b> of campus explored
+        <div className="game-bar">
+          <div style={{ width: `${c.percent}%` }} />
+        </div>
+      </div>
+      <div className="game-stats">
+        <div>
+          <b>{(save.distance / 1000).toFixed(2)} km</b>
+          <span>walked</span>
+        </div>
+        <div>
+          <b>
+            {c.buildings.visited}/{c.buildings.total}
+          </b>
+          <span>buildings</span>
+        </div>
+        <div>
+          <b>
+            {c.collectibles.collected}/{c.collectibles.total}
+          </b>
+          <span>tokens</span>
+        </div>
+        <div>
+          <b>
+            {c.quests.done}/{c.quests.total}
+          </b>
+          <span>quests</span>
+        </div>
+      </div>
+      <h3>
+        Achievements ({unlocked}/{ACHIEVEMENTS.length})
+      </h3>
+      <div className="game-grid">
+        {ACHIEVEMENTS.map((a) => {
+          const on = save.achievements[a.id] !== undefined;
+          return (
+            <div key={a.id} className={`game-ach${on ? ' on' : ''}`} title={a.description}>
+              <div className="game-ach-icon">{on ? a.icon : '🔒'}</div>
+              <b>{a.title}</b>
+              <span>{a.description}</span>
+            </div>
+          );
+        })}
+      </div>
+      <div className="game-row">
+        {confirm ? (
+          <>
+            <span className="game-sub">Erase all progress?</span>
+            <button
+              className="game-btn danger"
+              onClick={() => {
+                reset();
+                setConfirm(false);
+              }}
+            >
+              Yes, reset
+            </button>
+            <button className="game-btn ghost" onClick={() => setConfirm(false)}>
+              Cancel
+            </button>
+          </>
+        ) : (
+          <button className="game-btn ghost" onClick={() => setConfirm(true)}>
+            Reset progress
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Game layer UI: buttons (left, under My classes), Q / P panels, toasts, and the headless driver. */
+export function GameUI() {
+  const enabled = useGameStore((s) => s.enabled);
+  const panel = useGameStore((s) => s.panel);
+  const toggle = useGameStore((s) => s.togglePanel);
+  const setPanel = useGameStore((s) => s.setPanel);
+  const active = useGameStore((s) => s.save.activeQuest);
+  const introOn = useIntroStore((s) => s.phase !== 'off' && s.phase !== 'done');
+
+  useEffect(() => {
+    if (!enabled) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || isTyping(e)) return;
+      if (e.code === 'KeyQ') toggle('quests');
+      else if (e.code === 'KeyP') toggle('progress');
+      else if (e.code === 'Escape') setPanel('none');
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [enabled, toggle, setPanel]);
+
+  if (!enabled) return null;
+  const quest = active ? questById(active.id) : undefined;
+  return (
+    <>
+      <GameDriver />
+      {!introOn && (
+        <>
+          <div className="game-fabs">
+            <button
+              className="game-fab"
+              onClick={() => toggle('quests')}
+              aria-label="Quests (Q)"
+              title="Quests (Q)"
+            >
+              🧭<span> Quests</span>
+            </button>
+            <button
+              className="game-fab"
+              onClick={() => toggle('progress')}
+              aria-label="Progress (P)"
+              title="Progress (P)"
+            >
+              🏆<span> Progress</span>
+            </button>
+          </div>
+          {quest && panel === 'none' && (
+            <div className="game-chip">🧭 {quest.steps[active!.step]?.text ?? quest.title}</div>
+          )}
+          {panel === 'quests' && <QuestsPanel />}
+          {panel === 'progress' && <ProgressPanel />}
+          <Toasts />
+        </>
+      )}
+    </>
+  );
+}
