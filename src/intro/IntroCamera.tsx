@@ -91,7 +91,11 @@ export function IntroCamera({ world, buildings }: Props) {
       const end = followPose(world);
       const wps = buildIntroWaypoints(
         buildings.map((b) => ({ id: b.id, centroid: b.centroid, base: b.base, top: b.top })),
-        { ground: (x, z) => world.groundHeight(x, z), end },
+        {
+          ground: (x, z) => world.groundHeight(x, z),
+          end,
+          roofs: buildings.map((b) => ({ outline: b.outline, top: b.top })),
+        },
       );
       path.current = buildIntroPath(wps);
     }

@@ -1,3 +1,5 @@
+import { ensureRoofClearance } from './introClearance';
+import type { Roof } from './introClearance';
 import { buildIntroPath } from './introPath';
 import type { IntroPath, V3, Waypoint } from './introPath';
 
@@ -38,7 +40,13 @@ interface Opts {
   ground: (x: number, z: number) => number;
   /** The follow-camera pose the flight must end on. */
   end: Waypoint;
+  /** Building roofs; when given, the flight is lifted to clear them. */
+  roofs?: readonly Roof[];
 }
+
+/** Opening shot: camera this far (m) from the campus centre, looking down at this pitch. */
+export const OPENER_DISTANCE = 340;
+export const OPENER_PITCH_DEG = 42;
 
 function norm2(x: number, z: number): { x: number; z: number } {
   const l = Math.hypot(x, z);
@@ -83,11 +91,14 @@ export function buildIntroWaypoints(buildings: readonly StopBuilding[], opts: Op
       centre.z += b.centroid.z / found.length;
     }
     const d = norm2(centre.x - first.look.x, centre.z - first.look.z);
-    const ox = first.pos.x - d.x * 130;
-    const oz = first.pos.z - d.z * 130 + 60;
+    // Steep enough that the horizon is out of frame: the campus fills the shot, not fog and sky.
+    const ox = centre.x - d.x * OPENER_DISTANCE;
+    const oz = centre.z - d.z * OPENER_DISTANCE;
+    const cg = opts.ground(centre.x, centre.z);
+    const oy = cg + OPENER_DISTANCE * Math.tan((OPENER_PITCH_DEG * Math.PI) / 180);
     wps.unshift({
-      pos: { x: ox, y: clampY(ox, oz, first.pos.y + 240), z: oz },
-      look: { x: centre.x, y: opts.ground(centre.x, centre.z), z: centre.z },
+      pos: { x: ox, y: clampY(ox, oz, oy), z: oz },
+      look: { x: centre.x, y: cg, z: centre.z },
     });
   }
 
@@ -104,7 +115,7 @@ export function buildIntroWaypoints(buildings: readonly StopBuilding[], opts: Op
     });
   }
   wps.push(opts.end);
-  return wps;
+  return opts.roofs ? ensureRoofClearance(wps, opts.roofs) : wps;
 }
 
 export function buildIntroPathFromBuildings(
