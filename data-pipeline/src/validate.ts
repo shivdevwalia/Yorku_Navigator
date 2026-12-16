@@ -163,8 +163,8 @@ function main(): void {
   if (![...new Set(subway.map((p) => p.name))].some((s) => /York University/.test(s ?? '')) || !subway.some((p) => /Pioneer/.test(p.name ?? ''))) fail('missing York University and/or Pioneer Village subway station POI');
   const terr = read<{ format?: string; width: number; height: number; spacing: number; min: number; max: number; originElevationAsl: number }>('terrain.json');
   const bin = fs.statSync(path.join(PUBLIC_DATA_DIR, 'terrain.bin')).size;
-  out(`\n## Terrain\n  ${terr.width} x ${terr.height} @ ${terr.spacing} m; relative height ${terr.min}..${terr.max} m (origin ${terr.originElevationAsl} m ASL); bin size ${bin === terr.width * terr.height * (terr.format === 'int16-le' ? 2 : 4) ? 'matches' : 'MISMATCH'} header`);
-  if (bin !== terr.width * terr.height * (terr.format === 'int16-le' ? 2 : 4)) fail('terrain.bin size does not match terrain.json');
+  out(`\n## Terrain\n  ${terr.width} x ${terr.height} @ ${terr.spacing} m; relative height ${terr.min}..${terr.max} m (origin ${terr.originElevationAsl} m ASL); bin size ${bin === terr.width * terr.height * (terr.format?.startsWith('int16') ? 2 : 4) ? 'matches' : 'MISMATCH'} header`);
+  if (bin !== terr.width * terr.height * (terr.format?.startsWith('int16') ? 2 : 4)) fail('terrain.bin size does not match terrain.json');
   const bnodes = nav.nodes.filter((nd) => Math.abs(nd.y) > 60);
   if (bnodes.length) fail(`${bnodes.length} nav nodes with |y| > 60 m`);
 

@@ -1,5 +1,5 @@
 {
- "format": "int16-le",
+ "format": "int16-le-delta",
  "layout": "row-major; index = row * width + col; row 0 is the northernmost (min z)",
  "origin": {
   "lat": 43.7735,

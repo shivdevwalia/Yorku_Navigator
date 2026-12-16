@@ -194,9 +194,11 @@ only: the app puts every prop on the terrain.
 
 ## `terrain.json` + `terrain.bin`
 
-`terrain.bin` is a raw little-endian **Int16** array of `width × height` heights in units of `scale` metres
-(`0.01`, i.e. centimetres) relative to the ground at the origin (the loader still accepts the older `float32-le`
-format when `format` is missing; the pipeline's heights are already rounded to 1 cm so nothing is lost); index `row * width + col`, where `col` runs east and `row` runs **south** (row 0 is the
+`terrain.bin` is a raw little-endian **Int16** array of `width × height` values (`format: "int16-le-delta"`). Each value is the difference, in units of
+`scale` metres (`0.01`, i.e. centimetres), from its left neighbour (first column of a row: from the sample above;
+very first sample: from 0), so a running sum gives the height in centimetres relative to the ground at the origin.
+Delta coding makes gzip/brotli ~40% smaller. The loader also accepts plain `int16-le` centimetres and the older
+`float32-le` (also when `format` is missing); the pipeline's heights are rounded to 1 cm so nothing is lost; index `row * width + col`, where `col` runs east and `row` runs **south** (row 0 is the
 northernmost). Sample `(col,row)` is at
 
 ```
@@ -207,7 +209,7 @@ x = x0 + col * spacing,   z = z0 + row * spacing
 
 | field | meaning |
 |---|---|
-| `format`, `scale`, `layout` | `int16-le` and `0.01` (metres per unit), row-major description |
+| `format`, `scale`, `layout` | `int16-le-delta` and `0.01` (metres per unit), row-major description |
 | `origin` | `{lat, lon}` of the frame |
 | `x0`, `z0` | position of sample (0,0) (grid corner, aligned to multiples of `spacing`) |
 | `spacing` | 4 (metres) |

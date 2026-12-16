@@ -112,7 +112,7 @@ export function writeTerrain(t: Terrain): void {
   for (let i = 0; i < cm.length; i++) cm[i] = Math.round(t.data[i] * 100);
   fs.writeFileSync(path.join(PUBLIC_DATA_DIR, 'terrain.bin'), Buffer.from(cm.buffer, cm.byteOffset, cm.byteLength));
   const meta = {
-    format: 'int16-le',
+    format: 'int16-le-delta',
     scale: 0.01,
     layout: 'row-major; index = row * width + col; row 0 is the northernmost (min z)',
     origin: { lat: LAT0, lon: LON0 },

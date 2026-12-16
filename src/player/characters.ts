@@ -37,3 +37,18 @@ export function prefetchCharacters(): void {
   prefetched = true;
   for (const c of CHARACTERS) void fetch(characterUrl(c)).catch(() => undefined);
 }
+
+/**
+ * Starts downloading the chosen character's GLB right away (a `preload` hint), in parallel with the campus
+ * data and the 3D chunk, instead of after the scene mounts. three's loader reuses the in-flight request.
+ */
+export function preloadChosenCharacter(id: string): void {
+  if (typeof document === 'undefined') return;
+  const info = CHARACTERS.find((c) => c.id === id) ?? CHARACTERS[0]!;
+  const link = document.createElement('link');
+  link.rel = 'preload';
+  link.as = 'fetch';
+  link.crossOrigin = 'anonymous';
+  link.href = characterUrl(info);
+  document.head.appendChild(link);
+}

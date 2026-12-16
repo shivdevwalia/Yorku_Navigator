@@ -8,6 +8,7 @@ import { parseDeepLink } from '../route/deeplink';
 import { loadStations, resolveStartQuery } from '../route/startPoint';
 import type { StartPlace } from '../route/startPoint';
 import { cameraState } from '../player/cameraState';
+import { preloadChosenCharacter } from '../player/characters';
 import { usePlayerStore } from '../player/playerStore';
 import type { Spawn } from './spawn';
 
@@ -74,6 +75,7 @@ export const useWorldStore = create<WorldState>((set, get) => ({
   highlightedId: null,
   async load() {
     if (get().status === 'loading' || get().status === 'ready') return;
+    preloadChosenCharacter(usePlayerStore.getState().characterId);
     set({ status: 'loading', progress: 0, label: 'Loading campus data…', error: null });
     try {
       const data = await loadWorldData((progress, label) => set({ progress, label }));

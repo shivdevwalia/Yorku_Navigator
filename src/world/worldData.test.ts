@@ -202,6 +202,16 @@ describe('worldData parsing', () => {
     ).toThrow();
   });
 
+  it('decodes delta-coded int16 terrain', () => {
+    const cm = [0, 125, 130, -3138, 880, 900]; // 3 x 2 grid
+    const delta = new Int16Array([0, 125, 5, -3138 - 0, 880 - -3138, 20]);
+    const t = parseTerrain(
+      { x0: 0, z0: 0, spacing: 1, width: 3, height: 2, format: 'int16-le-delta', scale: 0.01 },
+      delta.buffer,
+    );
+    expect(Array.from(t.heights, (v) => Math.round(v * 100))).toEqual(cm);
+  });
+
   it('rejects a malformed terrain file', () => {
     expect(() => parseTerrain({ x0: 0 }, new ArrayBuffer(8))).toThrow();
   });
