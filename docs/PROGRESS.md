@@ -126,13 +126,18 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   `scripts/terrain-to-int16.mjs`); only the chosen character loads up front. Fast-4G last byte ~3.5 s → ~2.0–2.4 s
   (headless, single run). `npm run size`, `scripts/load-waterfall.mjs`, `docs/PERF.md`. Help modal no longer swallows
   keyup (stuck fly keys fixed). Skipped GLB compression + service worker (reasons in PERF.md). 578 tests.
+  UX polish (PR #28): ≤600 px game/classes panels are bottom sheets (70% height, 80% with large text); amber minimap
+  + full-map dots for uncollected collectibles; intro opener 340 m out at 42° look-down, roof clearance pass
+  (`src/intro/introClearance.ts`, ≥32 m over roofs within 18 m; Pioneer Village not added — detour too long); 2D map
+  click/tap sets From (building or nearest node ≤60 m), right-click/long-press popup "Start here / Go here"
+  (**behaviour change: plain click used to set To**), suggestions close on pick; OSM shelter boxes hidden (and out of
+  collision) when props on, 15 mapped shelters get shelter-prop runs facing the road. 3D/phone sheets not seen on a
+  real display. 592 tests.
 - **In flight** (2026-12-16):
-  - `feat/p8-polish` (wave 16, task `…f33c4412…`): phone bottom sheets for game/classes panels, minimap collectible
-    dots, intro path polish (less fog in opener, Vari Hall clearance, maybe Pioneer Village), 2D map click-to-set
-    From/To + suggestions close, hide generic OSM bus-shelter boxes.
   - `feat/p8-e2e` (wave 17, task `…5cef83c9…`): Playwright e2e smoke tests (`npm run e2e`, SwiftShader WebGL) for
     load/no console errors/CSP, search→route, deep links, panels/keys, modes, intro, tutorial, 2D mode, settings
     persistence, phone overlap; CI job; screenshots as first real visual check; fixes small bugs, reports big ones.
+  - Second slot intentionally idle until e2e reports; then a bug-fix agent for its "Issues found".
 - **Next up:** after perf + polish, agent-doable work is mostly exhausted. Remaining Phase 8 items need the user:
   real-GPU/phone FPS check (F3, Low vs High), choosing a host and deploying (`docs/DEPLOY.md`), custom domain,
   analytics choice (e.g. Plausible), testing with first-year students, answers to the open questions below.
@@ -168,15 +173,14 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | 13 | Onboarding tutorial, help sheet, About/attribution | `feat/p8-onboarding` | [#25](https://github.com/shivdevwalia/Yorku_Navigator/pull/25) | merged (after conflict fix) |
 | 14 | Accessibility, settings, 2D map, deploy prep | `feat/p8-a11y` | [#26](https://github.com/shivdevwalia/Yorku_Navigator/pull/26) | merged (relaunched once after rate limit) |
 | 15 | Download size, bundle split, data compaction | `feat/p8-perf` | [#27](https://github.com/shivdevwalia/Yorku_Navigator/pull/27) | merged |
-| 16 | UX polish follow-ups (sheets, minimap dots, intro, 2D, shelters) | `feat/p8-polish` | — | in progress |
+| 16 | UX polish follow-ups (sheets, minimap dots, intro, 2D, shelters) | `feat/p8-polish` | [#28](https://github.com/shivdevwalia/Yorku_Navigator/pull/28) | merged |
 | 17 | Playwright e2e smoke tests + QA sweep + CI job | `feat/p8-e2e` | — | in progress |
 | 7 | Deterministic test suite under load | `feat/p1-test-stability` | [#13](https://github.com/shivdevwalia/Yorku_Navigator/pull/13) | merged |
 
 ## Known follow-ups
 - A11y: 3D-scene text (building labels) contrast not measured; reduced-motion 3D paths only checked headless.
-- Game: no minimap dots for collectibles; panels are centred modals (cover search bar on phones while open); no
-  screenshots; Marathon/Night Owl/Snow Day/Commuter/Speedrunner only unit-tested. Frost/Bronfman libraries not in data.
-- Intro: opening shot ~half fog/sky; Vari Hall pass close to wing roofs; Pioneer Village station not on the path.
+- Game: no screenshots; Marathon/Night Owl/Snow Day/Commuter/Speedrunner only unit-tested. Frost/Bronfman libraries not in data.
+- Intro: Pioneer Village station not on the flight path (would double its length).
 - Atmosphere: post-fx composer has no MSAA (night edges on High slightly jaggier); winter drops deciduous tree
   shadows (shadow pass ignores leaf cut-outs); season tints eyeballed. Audio still uses its own season helper.
 - Sound: volumes/filters untuned by ear; traffic loudness only from residential/service roads (Keele St etc. not in
