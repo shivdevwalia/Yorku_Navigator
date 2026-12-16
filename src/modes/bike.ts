@@ -10,8 +10,8 @@ export const BIKE_RADIUS = 0.5; // collision radius, m
 export const BIKE_MAX_LEAN = 0.42; // rad
 export const WHEEL_RADIUS = 0.34; // m
 /** Steering lock (rad) at standstill and at full boost speed: tight when slow, gentle when fast. */
-export const STEER_LOCK_SLOW = 0.7;
-export const STEER_LOCK_FAST = 0.22;
+export const STEER_LOCK_SLOW = 0.6;
+export const STEER_LOCK_FAST = 0.1;
 export const GRAVITY = 9.8;
 
 export interface BikeState {
@@ -21,7 +21,7 @@ export interface BikeState {
   heading: number;
   /** Forward speed, m/s (≥ 0). */
   speed: number;
-  /** Smoothed steering input −1..1 (positive = turn right). */
+  /** Smoothed steering input −1..1 (positive increases the heading). */
   steer: number;
   /** Lean angle, radians (positive leans into a right turn). */
   lean: number;
@@ -30,7 +30,7 @@ export interface BikeState {
 }
 
 export interface BikeInput {
-  /** Steer right (+) / left (−), −1..1. */
+  /** Steer −1..1; positive increases the heading (the controller passes −moveX so "right" turns right). */
   steer: number;
   /** Throttle (+) / brake (−), −1..1. */
   throttle: number;
@@ -79,7 +79,8 @@ export function stepBike(s: BikeState, input: BikeInput, dt: number, slope = 0):
   const cap = maxSpeed(input.boost);
   let accel: number;
   if (input.throttle < -0.05) accel = BIKE_BRAKE * input.throttle;
-  else if (input.throttle > 0.05) accel = s.speed < cap ? BIKE_ACCEL * input.throttle : -BIKE_COAST * 3;
+  else if (input.throttle > 0.05)
+    accel = s.speed < cap ? BIKE_ACCEL * input.throttle : -BIKE_COAST * 3;
   else accel = -BIKE_COAST;
   accel -= GRAVITY * clamp(slope, -0.3, 0.3) * 0.45; // hills slow you down / let you roll
   let speed = clamp(s.speed + accel * dt, 0, BIKE_BOOST + 1.5);

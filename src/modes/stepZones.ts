@@ -23,7 +23,10 @@ export function nearSteps(graph: NavGraph, x: number, z: number, reach = STEPS_R
 /** True if the bike at (x, z) heading `heading` is about to ride onto stairs. */
 export function stairsAhead(graph: NavGraph, x: number, z: number, heading: number): boolean {
   return (
-    nearSteps(graph, x + Math.sin(heading) * STEPS_LOOKAHEAD, z + Math.cos(heading) * STEPS_LOOKAHEAD) ||
-    nearSteps(graph, x, z)
+    nearSteps(
+      graph,
+      x + Math.sin(heading) * STEPS_LOOKAHEAD,
+      z + Math.cos(heading) * STEPS_LOOKAHEAD,
+    ) || nearSteps(graph, x, z)
   );
 }

@@ -1,0 +1,88 @@
+.mode-btns {
+  position: fixed;
+  left: 50%;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+  z-index: 7;
+}
+
+.mode-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  border-radius: 999px;
+  background: rgba(30, 30, 36, 0.7);
+  color: #fff;
+  font:
+    600 14px system-ui,
+    sans-serif;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.mode-btn kbd {
+  font: inherit;
+  font-size: 11px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.25);
+}
+
+.mode-btn[aria-pressed='true'] {
+  background: rgba(227, 24, 55, 0.9);
+}
+
+.mode-btn.round {
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  justify-content: center;
+  font-size: 20px;
+  touch-action: none;
+}
+
+.drone-vert {
+  position: fixed;
+  right: max(20px, env(safe-area-inset-right));
+  bottom: calc(max(12px, env(safe-area-inset-bottom)) + var(--mm-size, 130px) + 110px);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  z-index: 7;
+}
+
+.mode-notice {
+  position: fixed;
+  left: 50%;
+  bottom: calc(max(12px, env(safe-area-inset-bottom)) + 56px);
+  transform: translateX(-50%);
+  max-width: min(90vw, 420px);
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.72);
+  color: #fff;
+  font:
+    500 13px system-ui,
+    sans-serif;
+  text-align: center;
+  z-index: 7;
+  pointer-events: none;
+}
+
+/* HUD hides during the intro flyover and fades in at hand-off. */
+.hud-fade {
+  transition: opacity 0.6s ease;
+}
+
+.hud-fade.hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: none;
+}

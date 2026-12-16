@@ -3,6 +3,7 @@ import { useRef } from 'react';
 import { IntroCamera } from '../intro/IntroCamera';
 import { CameraRig } from '../player/CameraRig';
 import { PlayerController } from '../player/PlayerController';
+import { DroneCamera } from '../modes/DroneCamera';
 import { FlyCamera } from '../route/FlyCamera';
 import { RouteVisuals } from '../route/RouteVisuals';
 import { DebugDriver } from './DebugDriver';
@@ -52,6 +53,7 @@ export default function GameCanvas({ data, world, spawn }: Props) {
       <CameraRig world={world} />
       <RouteVisuals world={world} />
       <FlyCamera world={world} />
+      <DroneCamera world={world} />
       <IntroCamera world={world} buildings={data.buildings} />
       <OverviewCamera terrain={data.terrain} />
       <LabelDriver buildings={data.buildings} />

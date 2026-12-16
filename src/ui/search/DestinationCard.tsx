@@ -1,3 +1,5 @@
+import { useModeStore } from '../../modes/modeStore';
+import { travelDuration, travelVerb } from '../../modes/travelTime';
 import { useRouteStore } from '../../route/routeStore';
 import { formatDistance, formatDuration } from '../../route/tracking';
 import { StartPicker } from './StartPicker';
@@ -13,6 +15,7 @@ export function DestinationCard() {
   const approximate = useRouteStore((s) => s.approximateEntrance);
   const flying = useRouteStore((s) => s.flying);
   const startPlace = useRouteStore((s) => s.startPlace);
+  const mode = useModeStore((s) => s.mode);
   const store = useRouteStore.getState();
 
   if (!destination || flying || status === 'arrived') return null;
@@ -31,7 +34,7 @@ export function DestinationCard() {
       {route && !noRoute && (
         <p className="nav-card-sub">
           <strong>{formatDistance(route.length)}</strong> ·{' '}
-          <strong>{formatDuration(route.duration)}</strong> on foot
+          <strong>{formatDuration(travelDuration(route, mode))}</strong> {travelVerb(mode)}
           {approximate && ' · approximate entrance'}
         </p>
       )}
