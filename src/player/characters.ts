@@ -29,3 +29,11 @@ export function isCharacterId(id: unknown): id is string {
 export const CHARACTER_HEIGHT = 1.75;
 export const CHARACTER_MODEL_HEIGHT = 0.67;
 export const CHARACTER_SCALE = CHARACTER_HEIGHT / CHARACTER_MODEL_HEIGHT;
+
+let prefetched = false;
+/** Warms the HTTP cache with the other characters (called when the picker opens), so switching is instant. */
+export function prefetchCharacters(): void {
+  if (prefetched || typeof fetch !== 'function') return;
+  prefetched = true;
+  for (const c of CHARACTERS) void fetch(characterUrl(c)).catch(() => undefined);
+}

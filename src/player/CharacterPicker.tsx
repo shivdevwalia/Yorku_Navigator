@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CHARACTERS } from './characters';
+import { CHARACTERS, prefetchCharacters } from './characters';
 import { usePlayerStore } from './playerStore';
 import './player.css';
 
@@ -17,6 +17,7 @@ export function CharacterPicker() {
         className="picker-toggle"
         aria-expanded={open}
         onClick={(e) => {
+          prefetchCharacters();
           setOpen((o) => !o);
           e.currentTarget.blur(); // keep Space/Enter for the game, not for this button
         }}
