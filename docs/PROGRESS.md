@@ -133,14 +133,17 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   (**behaviour change: plain click used to set To**), suggestions close on pick; OSM shelter boxes hidden (and out of
   collision) when props on, 15 mapped shelters get shelter-prop runs facing the road. 3D/phone sheets not seen on a
   real display. 592 tests.
+  E2E (PR #29): Playwright (Chromium, SwiftShader) in `e2e/`, `npm run e2e` (26 tests, ~4 min local) against the
+  production build via CSP-aware `e2e/server.mjs`; CI `e2e` job (cached Chromium, 2 retries, ~7–8 min). Covers load
+  without console/CSP errors, search→route + aria-live, deep links, all panels/keys, one-panel-at-a-time, modes,
+  intro, tutorial, 2D (no 3D chunk), settings persistence, phone overlaps (known failure). Fixes: CSP allows blob: +
+  wasm; settings joins one-panel rule; help button no longer covers settings gear; `gameDisabled()` node crash.
+  Screenshots `docs/screenshots/e2e-*.png` (first real visual check).
 - **In flight** (2026-12-16):
-  - `feat/p8-e2e` ([#29](https://github.com/shivdevwalia/Yorku_Navigator/pull/29) draft, wave 17): first agent ended
-    early, then its monitor woke it while a resume agent also ran → two agents in one worktree; both stopped. Now a
-    single finisher (task `…92530e6b…`) in worktree `t3-8a757d41-6e3999dbf2662da8`. Already on the branch: settings +
-    help/classes/quests/progress one-panel-at-a-time fix, help button no longer covers settings gear. Scaffold + CSP fix (blob:/wasm) pushed. Playwright e2e smoke tests (`npm run e2e`, SwiftShader WebGL) for
-    load/no console errors/CSP, search→route, deep links, panels/keys, modes, intro, tutorial, 2D mode, settings
-    persistence, phone overlap; CI job; screenshots as first real visual check; fixes small bugs, reports big ones.
-  - Second slot intentionally idle until e2e reports; then a bug-fix agent for its "Issues found".
+  - `feat/p8-layout` (wave 18, task `…daa96331…`): coherent HUD layout from e2e findings — phone: search bar covers
+    My classes + mute, minimap/attribution cover Fly/Bike, sheets over destination card, button column covers card
+    title, tutorial mentions an unseen joystick; desktop: hint strip/attribution under Bike; intro e2e shot shows
+    only loading screen; cramped 2D zoom buttons. Layout e2e at 4 viewports; maybe shard CI e2e.
 - **Next up:** after perf + polish, agent-doable work is mostly exhausted. Remaining Phase 8 items need the user:
   real-GPU/phone FPS check (F3, Low vs High), choosing a host and deploying (`docs/DEPLOY.md`), custom domain,
   analytics choice (e.g. Plausible), testing with first-year students, answers to the open questions below.
@@ -177,7 +180,8 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | 14 | Accessibility, settings, 2D map, deploy prep | `feat/p8-a11y` | [#26](https://github.com/shivdevwalia/Yorku_Navigator/pull/26) | merged (relaunched once after rate limit) |
 | 15 | Download size, bundle split, data compaction | `feat/p8-perf` | [#27](https://github.com/shivdevwalia/Yorku_Navigator/pull/27) | merged |
 | 16 | UX polish follow-ups (sheets, minimap dots, intro, 2D, shelters) | `feat/p8-polish` | [#28](https://github.com/shivdevwalia/Yorku_Navigator/pull/28) | merged |
-| 17 | Playwright e2e smoke tests + QA sweep + CI job | `feat/p8-e2e` | [#29](https://github.com/shivdevwalia/Yorku_Navigator/pull/29) | in progress (resumed once) |
+| 17 | Playwright e2e smoke tests + QA sweep + CI job | `feat/p8-e2e` | [#29](https://github.com/shivdevwalia/Yorku_Navigator/pull/29) | merged (after resume mixup) |
+| 18 | HUD layout fixes from e2e findings | `feat/p8-layout` | — | in progress |
 | 7 | Deterministic test suite under load | `feat/p1-test-stability` | [#13](https://github.com/shivdevwalia/Yorku_Navigator/pull/13) | merged |
 
 ## Known follow-ups
