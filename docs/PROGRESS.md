@@ -7,9 +7,7 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 - **Current phase:** **Phase 7 done** 2026-12-15 (leaderboards skipped — needs a backend); **Phase 8 in progress**. User is away: orchestrator
   keeps merging and launching autonomously (2 agents at a time). A T3 scheduled task "YorkU Navigator orchestrator
   heartbeat" (`scheduled-task:38aca56b-…`, every 90 min) resumes the orchestrator after token/rate-limit outages;
-  delete it with `delete_scheduled_task` when no longer wanted. When the orchestrator's context passes ~400K tokens it
-  hands off to a new T3 orchestrator thread (user's request): PROGRESS updated first, new thread adopts running
-  agents/PRs and recreates the heartbeat bound to itself; old heartbeat deleted.
+  delete it with `delete_scheduled_task` when no longer wanted.
 - **Built so far:** app scaffold (Vite + React 18 + TS + R3F 8 + drei 9 + zustand), `src/core/geo.ts`
   projection with tests, CI (typecheck, lint, test, build) on GitHub Actions.
   Core navigation lib in `src/core`: `data.ts` (tolerant loaders for navgraph/buildings JSON),
@@ -145,10 +143,12 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   spawns where the thumb lands); desktop hint strip width-capped; 2D zoom 44 px bottom-right, gear moved into header.
   `e2e/layout.spec.ts` checks no overlap/off-screen/side-scroll at 360×740, 390×844, 768×1024, 1600×900 incl. large
   text + high contrast. CI e2e sharded: `e2e (shard 1/2)`, `e2e (shard 2/2)` ~5m45s each (no branch protection set).
-- **In flight** (2026-12-16):
-  - `feat/p8-world-followups` (wave 19; first attempt died on rate limit with no work, relaunched as task `…e119dcd2…`): 3D label readability (contrast, high-contrast/large-text
-    settings), buses stop at shelters, player collides with buses/cars (dynamic obstacles), pedestrians yield to
-    the player, optional blob shadows.
+  World follow-ups (PR #31): 3D labels on near-opaque white pill with dark-red border (≥4.5:1 on any backdrop,
+  `labelStyle.test.ts`), high-contrast/large-text honoured, plaques white on navy; buses stop 5–10 s at shelters
+  snapped to roads (`life/stops.ts`); buses/cars solid for player/bike via `RealWorld.dynamic` circles
+  (`dynamicObstacles.ts`, static grid untouched); pedestrians slow + step aside within 1.5 m (`life/avoid.ts`). No new
+  draw calls. Blob shadows not done. 605 unit tests, 39 e2e.
+- **In flight:** nothing (2026-12-16).
 - **Next up:** after perf + polish, agent-doable work is mostly exhausted. Remaining Phase 8 items need the user:
   real-GPU/phone FPS check (F3, Low vs High), choosing a host and deploying (`docs/DEPLOY.md`), custom domain,
   analytics choice (e.g. Plausible), testing with first-year students, answers to the open questions below.
@@ -188,7 +188,7 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | 16 | UX polish follow-ups (sheets, minimap dots, intro, 2D, shelters) | `feat/p8-polish` | [#28](https://github.com/shivdevwalia/Yorku_Navigator/pull/28) | merged |
 | 17 | Playwright e2e smoke tests + QA sweep + CI job | `feat/p8-e2e` | [#29](https://github.com/shivdevwalia/Yorku_Navigator/pull/29) | merged (after resume mixup) |
 | 18 | HUD layout fixes from e2e findings | `feat/p8-layout` | [#30](https://github.com/shivdevwalia/Yorku_Navigator/pull/30) | merged |
-| 19 | 3D label readability + life gaps | `feat/p8-world-followups` | — | in progress |
+| 19 | 3D label readability + life gaps | `feat/p8-world-followups` | [#31](https://github.com/shivdevwalia/Yorku_Navigator/pull/31) | merged (relaunched after rate limit; 2nd agent lost network after finishing) |
 | 7 | Deterministic test suite under load | `feat/p1-test-stability` | [#13](https://github.com/shivdevwalia/Yorku_Navigator/pull/13) | merged |
 
 ## Known follow-ups
@@ -199,7 +199,7 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   shadows (shadow pass ignores leaf cut-outs); season tints eyeballed. Audio still uses its own season helper.
 - Sound: volumes/filters untuned by ear; traffic loudness only from residential/service roads (Keele St etc. not in
   navgraph); unify season helper with `src/world/season`.
-- Life: no agent avoidance, buses don't stop, player can walk through buses, life casts no shadows.
+- Life: no shadows under pedestrians/vehicles (blob shadows optional).
 - Heights still low confidence for colleges (capped 20 m), Steacie, First Student Centre, Behavioural Sciences (9 m).
 - Synthetic-only entrances: Winters College, Winters Residence, Neuroscience Lab, Sobeys Stadium (no OSM evidence;
   need a ground check).
