@@ -13,6 +13,7 @@ import type { RealWorld } from './RealWorld';
 import { QualityWatch } from './QualityWatch';
 import { useQualitySettings } from './quality';
 import { Life } from './life/Life';
+import { Collectibles } from '../ui/game/Collectibles';
 import { Trees, WorldMeshes } from './WorldMeshes';
 import type { WorldData } from './worldData';
 import { useWorldStore } from './worldStore';
@@ -48,6 +49,7 @@ export default function GameCanvas({ data, world, spawn }: Props) {
       <WorldMeshes data={data} />
       <Trees data={data} />
       <Life data={data} world={world} />
+      <Collectibles world={world} />
       <PlayerController world={world} spawn={spawn} />
       <CameraRig world={world} />
       <RouteVisuals world={world} />
