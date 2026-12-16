@@ -84,7 +84,7 @@ export const SEASON_LOOKS: Record<Season, SeasonLook> = {
     leaves: 0.9,
     foliage: [2.0, 0.95, 0.3],
     foliageRecolor: 1,
-    grass: [1.12, 0.98, 0.62],
+    grass: [1.5, 0.88, 0.45],
     snowfall: 0,
     lightTint: [1.05, 0.98, 0.9],
     haze: 0.1,

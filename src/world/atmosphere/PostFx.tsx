@@ -33,7 +33,7 @@ function Effects() {
     if (dark) dark.value = lightingState.vignette * Math.min(1, k * 3);
   });
   return (
-    <EffectComposer multisampling={4}>
+    <EffectComposer multisampling={0}>
       <Bloom
         ref={bloom as never}
         mipmapBlur

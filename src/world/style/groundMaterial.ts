@@ -75,7 +75,7 @@ ${edge ? 'diffuseColor.rgb *= 1.0 - uPathEdge * smoothstep(0.6, 1.0, abs(vGEdge)
     float luma = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
     float dark = 1.0 - smoothstep(0.28, 0.45, luma);
     float sn = gNoise(vGPos.xz * 0.9) * 0.5 + gNoise(vGPos.xz * 3.7) * 0.5;
-    vec3 snowCol = mix(vec3(0.86, 0.91, 1.0), vec3(0.98, 0.99, 1.0), sn);
+    vec3 snowCol = mix(vec3(0.88, 0.95, 1.08), vec3(1.0, 1.04, 1.1), sn);
     diffuseColor.rgb = mix(diffuseColor.rgb, snowCol, uSnow * mix(0.94, 0.38, dark));
   }
 }`,
