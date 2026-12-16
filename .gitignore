@@ -6,3 +6,5 @@ dist/
 .DS_Store
 data-pipeline/raw/
 data-pipeline/node_modules/
+test-results/
+playwright-report/

@@ -1,5 +1,8 @@
 import { create } from 'zustand';
 import { useQualityStore } from '../../world/quality';
+import { useGameStore } from '../../game/gameStore';
+import { useClassesStore } from '../classes/classesStore';
+import { useHelpStore } from '../help/helpStore';
 import { loadSettings, resolveReducedMotion, saveSettings, type Settings } from './settings';
 
 function storage(): Storage | null {
@@ -40,7 +43,15 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     saveSettings(storage(), pluckSettings(s));
     applySettings(s);
   },
-  setOpen: (open) => set({ open }),
+  setOpen: (open) => {
+    if (open) {
+      // one panel at a time: opening settings closes help / classes / quests / progress
+      useHelpStore.getState().close();
+      useClassesStore.getState().setOpen(false);
+      useGameStore.getState().setPanel('none');
+    }
+    set({ open });
+  },
 }));
 
 function pluckSettings(s: Settings): Settings {
@@ -97,3 +108,11 @@ export function initSettings(): void {
     // no matchMedia: static
   }
 }
+
+/** Opening any other panel closes settings (one panel at a time). */
+const closeSettings = () => {
+  if (useSettingsStore.getState().open) useSettingsStore.setState({ open: false });
+};
+useHelpStore.subscribe((h) => h.panel !== 'none' && closeSettings());
+useClassesStore.subscribe((c) => c.open && closeSettings());
+useGameStore.subscribe((g) => g.panel !== 'none' && closeSettings());
