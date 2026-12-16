@@ -173,3 +173,11 @@
     max-width: calc(100vw - var(--m-l) - var(--m-r));
   }
 }
+
+/* A bottom sheet covers the corner controls: hide the touch overlay pieces so they don't show through. */
+@media (max-width: 600px) {
+  body:has(.cls-panel, .game-panel) .jump-button,
+  body:has(.cls-panel, .game-panel) .joy-ghost {
+    visibility: hidden;
+  }
+}

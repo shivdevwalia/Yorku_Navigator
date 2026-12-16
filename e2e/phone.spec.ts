@@ -74,11 +74,7 @@ test('phone 360×740: HUD controls are on screen; touch controls appear', async 
   await page.screenshot({ path: 'docs/screenshots/e2e-phone-hud.png' });
 });
 
-// KNOWN ISSUE (found by this suite, reported in the PR): on a 360×740 phone the search bar overlaps the
-// mute and classes buttons and the minimap overlaps the Fly button. `test.fail` keeps CI green now and
-// turns red once the layout is fixed, which is the cue to delete the test.fail line.
 test('phone 360×740: no HUD control overlaps another', async ({ page }) => {
-  test.fail(true, 'phone HUD overlaps (search×mute, search×classes, minimap×drone)');
   expect(clashesOf(await hudBoxes(page))).toEqual([]);
 });
 
@@ -88,7 +84,7 @@ test('phone: destination card, panels and tutorial fit the screen', async ({ pag
   await expect(page.locator('.nav-card')).toBeVisible();
   await page.screenshot({ path: 'docs/screenshots/e2e-phone-card.png' });
 
-  await page.keyboard.press('c'); // the button is under the search bar on phones (see PR: issues found)
+  await page.getByRole('button', { name: /My classes/ }).tap();
   const dlg = page.getByRole('dialog', { name: 'My classes' });
   await expect(dlg).toBeVisible();
   const b = (await dlg.boundingBox())!;
@@ -98,7 +94,7 @@ test('phone: destination card, panels and tutorial fit the screen', async ({ pag
   await page.screenshot({ path: 'docs/screenshots/e2e-phone-classes.png' });
   await dlg.getByRole('button', { name: 'Close' }).click();
 
-  await page.keyboard.press('q');
+  await page.getByRole('button', { name: /Quests/ }).tap();
   await expect(page.getByRole('dialog', { name: 'Quests' })).toBeVisible();
   await page.screenshot({ path: 'docs/screenshots/e2e-phone-quests.png' });
 });

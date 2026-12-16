@@ -6,6 +6,14 @@ test('intro: title card + Skip, HUD hidden during intro then visible', async ({ 
   await expect(skip).toBeVisible({ timeout: 90_000 });
   await expect(page.locator('.intro-title')).toHaveText('YorkU Navigator');
   await expect(page.locator('.hud-fade')).toHaveClass(/hidden/);
+  // The loading screen covers the intro at first, and the title card fades in on a timeline: screenshot
+  // only once the loading screen is gone and the card is (almost) fully opaque.
+  await expect(page.locator('.loading.done')).toBeAttached({ timeout: 90_000 });
+  await expect
+    .poll(() => page.locator('.intro-card').evaluate((el) => Number(getComputedStyle(el).opacity)), {
+      timeout: 60_000,
+    })
+    .toBeGreaterThan(0.9);
   await shot(page, 'desktop-intro');
   await skip.click();
   await expect(page.locator('.intro')).toHaveCount(0, { timeout: 30_000 });
