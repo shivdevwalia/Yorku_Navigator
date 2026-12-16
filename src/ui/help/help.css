@@ -1,0 +1,253 @@
+/* Help button, tutorial / help / About modals, attribution links. Toon look: white cards, red accents. */
+.hlp-fab {
+  position: fixed;
+  top: calc(max(12px, env(safe-area-inset-top)) + 92px);
+  right: max(12px, env(safe-area-inset-right));
+  z-index: 9;
+  width: 36px;
+  height: 36px;
+  border: 2px solid #1d1d1f;
+  border-radius: 50%;
+  background: #fff;
+  color: #c4122f;
+  font:
+    800 18px system-ui,
+    sans-serif;
+  box-shadow: 0 2px 0 #1d1d1f;
+  cursor: pointer;
+}
+.hlp-fab:focus-visible,
+.hlp-btn:focus-visible,
+.hlp-x:focus-visible,
+.hlp-attr a:focus-visible,
+.hlp-attr button:focus-visible {
+  outline: 3px solid #ffd23f;
+  outline-offset: 2px;
+}
+
+.hlp-attr a,
+.hlp-attr button {
+  pointer-events: auto;
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+}
+
+.hlp-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  background: rgba(20, 8, 12, 0.5);
+}
+.hlp-modal {
+  width: min(460px, 100%);
+  max-height: calc(100dvh - 24px);
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  padding: 18px 20px 16px;
+  border: 3px solid #1d1d1f;
+  border-radius: 22px;
+  background: #fffaf2;
+  box-shadow: 0 6px 0 #1d1d1f;
+  color: #1d1d1f;
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  outline: none;
+}
+.hlp-tour-icon {
+  font-size: 44px;
+  text-align: center;
+  line-height: 1.1;
+}
+.hlp-step {
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: #8a0f26;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.hlp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.hlp-title {
+  margin: 4px 0 8px;
+  font-size: 22px;
+  font-weight: 800;
+}
+.hlp-modal > .hlp-title,
+.hlp-step + .hlp-title {
+  text-align: center;
+}
+.hlp-text {
+  margin: 0 0 10px;
+  font-size: 15px;
+  line-height: 1.45;
+}
+.hlp-small {
+  font-size: 12px;
+  color: #555;
+}
+.hlp-warn {
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: #ffe9ed;
+  border: 2px solid #e31837;
+}
+.hlp-sub {
+  margin: 12px 0 4px;
+  font-size: 14px;
+  color: #8a0f26;
+}
+.hlp-list {
+  margin: 0 0 8px;
+  padding-left: 18px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.hlp-list li {
+  margin-bottom: 6px;
+}
+.hlp-modal a {
+  color: #b5102a;
+}
+.hlp-dots {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin: 6px 0 14px;
+}
+.hlp-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid #1d1d1f;
+  background: #fff;
+}
+.hlp-dot.on {
+  background: #e31837;
+}
+.hlp-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.hlp-row.wrap {
+  flex-wrap: wrap;
+}
+.hlp-spacer {
+  flex: 1;
+}
+.hlp-btn {
+  min-height: 40px;
+  padding: 0 16px;
+  border: 2px solid #1d1d1f;
+  border-radius: 999px;
+  background: #e31837;
+  color: #fff;
+  font:
+    700 14px system-ui,
+    sans-serif;
+  box-shadow: 0 2px 0 #1d1d1f;
+  cursor: pointer;
+}
+.hlp-btn.ghost {
+  background: #fff;
+  color: #1d1d1f;
+}
+.hlp-btn:active {
+  transform: translateY(2px);
+  box-shadow: none;
+}
+.hlp-x {
+  width: 36px;
+  height: 36px;
+  border: 2px solid #1d1d1f;
+  border-radius: 50%;
+  background: #fff;
+  font-size: 15px;
+  cursor: pointer;
+}
+.hlp-scroll {
+  overflow-y: auto;
+  min-height: 0;
+  padding-right: 2px;
+}
+.hlp-group h3 {
+  margin: 10px 0 4px;
+  font-size: 13px;
+  color: #8a0f26;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.hlp-group dl {
+  margin: 0;
+}
+.hlp-ctl {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 3px 0;
+  font-size: 14px;
+}
+.hlp-ctl dt {
+  flex: 0 0 44%;
+}
+.hlp-ctl dd {
+  margin: 0;
+}
+.hlp-ctl kbd {
+  display: inline-block;
+  padding: 1px 7px;
+  border: 2px solid #1d1d1f;
+  border-radius: 7px;
+  background: #fff;
+  font:
+    700 12px system-ui,
+    sans-serif;
+}
+.hlp-other {
+  margin-top: 10px;
+  font-size: 13px;
+}
+.hlp-other summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+@media (max-width: 480px) {
+  .hlp-modal {
+    padding: 14px 14px 12px;
+  }
+  .hlp-ctl dt {
+    flex-basis: 48%;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hlp-modal {
+    animation: hlp-pop 0.18s ease-out;
+  }
+  @keyframes hlp-pop {
+    from {
+      transform: scale(0.96);
+      opacity: 0;
+    }
+  }
+}

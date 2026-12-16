@@ -7,6 +7,7 @@ import { useKeyboard } from './player/useKeyboard';
 import { SoundSystem } from './audio/SoundSystem';
 import { ClassesPanel } from './ui/classes/ClassesPanel';
 import { GameUI } from './ui/game/GameUI';
+import { HelpUI } from './ui/help/HelpUI';
 import { NavigationUI } from './ui/search/NavigationUI';
 import { DebugOverlay } from './world/DebugOverlay';
 import { LabelLayer } from './world/LabelLayer';
@@ -57,10 +58,7 @@ export function App() {
             : 'WASD / arrows move · Shift run · Space jump · drag to look · wheel zoom · O overview · F3 stats'}
         </div>
       )}
-      <div className="attribution">
-        © OpenStreetMap contributors · Contains information licensed under the Open Government
-        Licence – Toronto
-      </div>
+      <HelpUI />
       <Minimap />
       <DebugOverlay />
       <IntroOverlay />
