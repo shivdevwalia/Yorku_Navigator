@@ -45,8 +45,8 @@ Drag-and-drop alternative: run `npm run build` and drop the `dist/` folder on ap
 ## Content-Security-Policy
 
 ```
-default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:;
-font-src 'self' data:; connect-src 'self'; media-src 'self' blob:; worker-src 'self' blob:;
+default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:;
+font-src 'self' data:; connect-src 'self' blob:; media-src 'self' blob:; worker-src 'self' blob:;
 object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
 ```
 
