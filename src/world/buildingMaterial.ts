@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { seasonUniforms } from './season/seasonState';
 import { STYLE } from './style/style';
 import { createSurfaceMaterial } from './style/styleMaterials';
 
@@ -56,7 +57,7 @@ export function createBuildingMaterial(): BuildingMaterial {
   };
   const material = createSurfaceMaterial();
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms);
+    Object.assign(shader.uniforms, uniforms, { uSnow: seasonUniforms.uSnow });
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
@@ -77,6 +78,7 @@ vBInfo = aInfo;`,
       .replace(
         '#include <common>',
         `#include <common>
+uniform float uSnow;
 uniform float uHighlight, uTime, uNight, uRoofMix, uBaseDark, uBaseH, uBand;
 uniform float uGlassVar, uGlassStr, uLitShare, uLitStr, uWallGrad;
 uniform vec3 uRoof, uLip, uGlassTop, uGlassBot, uStore, uLit;
@@ -170,6 +172,9 @@ float bNoise(vec2 p) {
     vec3 w = wall * band * plinth * grad * groundRow * (0.94 + 0.08 * bHash(vec2(floor(u / pitch), bid)));
     diffuseColor.rgb = mix(w, glass, winMask * uGlassStr);
   }
+  // Snow settles on everything that faces up (flat and pitched roofs, parapet caps).
+  float up = smoothstep(0.5, 0.8, normalize(vBNormal).y);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.95, 0.97, 1.0), up * uSnow * 0.93);
 }`,
       )
       .replace(
@@ -182,7 +187,7 @@ if (abs(vBInfo.x - uHighlight) < 0.5) {
 }`,
       );
   };
-  material.customProgramCacheKey = () => 'yorku-building-v4';
+  material.customProgramCacheKey = () => 'yorku-building-v5';
 
   const width = b.outline.width;
   const outlineScale = { value: 1 };

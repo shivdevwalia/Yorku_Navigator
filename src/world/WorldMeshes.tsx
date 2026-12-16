@@ -13,7 +13,8 @@ import { useQualitySettings } from './quality';
 import { RENDER_ORDER } from './renderOrder';
 import { createGroundMaterial } from './style/groundMaterial';
 import { STYLE } from './style/style';
-import { createSurfaceMaterial, createTreeMaterial } from './style/styleMaterials';
+import { createTreeMaterial } from './style/styleMaterials';
+import { seasonState } from './season/seasonState';
 import { buildTerrainGeometry, decimateTerrain } from './terrainMesh';
 import { buildTreeGeometries } from './treeGeometry';
 import { placeTrees, TREE_VARIANTS } from './treePlacement';
@@ -71,7 +72,7 @@ export function WorldMeshes({ data }: { data: WorldData }) {
     buildingMat.setOutlineScale(q.outlineWidthScale);
   }, [buildingMat, q.outlineWidthScale]);
   const mats = useMemo(() => {
-    const far = createSurfaceMaterial();
+    const far = createGroundMaterial() as THREE.MeshToonMaterial;
     far.vertexColors = false;
     far.color = new THREE.Color(STYLE.ground.far);
     return {
@@ -180,14 +181,20 @@ export function Trees({ data }: { data: WorldData }) {
     return byVariant;
   }, [data]);
   const geometries = useMemo(() => buildTreeGeometries(STYLE.trees), []);
-  const material = useMemo(() => createTreeMaterial(), []);
+  const materials = useMemo(
+    () => ({ leafy: createTreeMaterial(false), evergreen: createTreeMaterial(true) }),
+    [],
+  );
   useEffect(
     () => () => {
       geometries.forEach((g) => g.dispose());
     },
     [geometries],
   );
-  useDispose(material);
+  useDispose(materials.leafy);
+  useDispose(materials.evergreen);
+  // Bare winter trees would cast solid canopy shadows (the depth pass ignores the leaf cut-outs).
+  const leafyShadows = treeShadows && seasonState.look.leaves > 0.5;
 
   return (
     <>
@@ -195,9 +202,9 @@ export function Trees({ data }: { data: WorldData }) {
         <TreeVariant
           key={v}
           geometry={geometries[v]!}
-          material={material}
+          material={v === 1 ? materials.evergreen : materials.leafy}
           trees={trees}
-          castShadow={treeShadows}
+          castShadow={v === 1 ? treeShadows : leafyShadows}
         />
       ))}
     </>

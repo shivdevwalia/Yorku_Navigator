@@ -18,6 +18,14 @@ export interface QualitySettings {
   outlineMinArea: number;
   /** Multiplies the outline width. */
   outlineWidthScale: number;
+  /** Half-width (m) of the shadow frustum around the player: smaller = sharper and cheaper. */
+  shadowExtent: number;
+  /** The shadow map is redrawn every Nth frame (1 = every frame). */
+  shadowEvery: number;
+  /** Post-processing (bloom + vignette) enabled. */
+  postFx: boolean;
+  /** Falling-snow particle count at full snowfall. */
+  snowParticles: number;
 }
 
 export const QUALITY_SETTINGS: Record<Quality, QualitySettings> = {
@@ -27,6 +35,10 @@ export const QUALITY_SETTINGS: Record<Quality, QualitySettings> = {
     treeShadows: true,
     outlineMinArea: 0,
     outlineWidthScale: 1,
+    shadowExtent: 70,
+    shadowEvery: 1,
+    postFx: true,
+    snowParticles: 1400,
   },
   low: {
     maxDpr: 1,
@@ -34,6 +46,10 @@ export const QUALITY_SETTINGS: Record<Quality, QualitySettings> = {
     treeShadows: false,
     outlineMinArea: 120,
     outlineWidthScale: 0.75,
+    shadowExtent: 52,
+    shadowEvery: 2,
+    postFx: false,
+    snowParticles: 500,
   },
 };
 
