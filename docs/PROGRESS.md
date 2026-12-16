@@ -91,8 +91,10 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   overrides; `public/data/buildings.json` hand-edited (codes/aliases only — pipeline raw data not on this machine;
   rebuild needs 166 MB download). Panel not visually checked (headless preview timed out). 510 tests.
 - **In flight:**
-  - `feat/p7-modes` (wave 11, 2026-12-15): bike (`B`) + fly/drone (`V`) modes, biking time, footsteps off when not
-    walking; plus intro follow-ups (hide HUD during intro, quality FPS sampling starts after intro). Owns `src/player/`.
+  - `feat/p7-modes` ([#23](https://github.com/shivdevwalia/Yorku_Navigator/pull/23), wave 11): bike (`B`, 5.5/8 m/s,
+    auto-dismount at navgraph steps) + fly/drone (`V`, 3–300 m, E/Q up/down) in `src/modes/`, biking time
+    (`durationForSpeed`), footsteps walk-only, HUD hidden during intro, quality sampling after intro. Done, but
+    conflicts with main in `src/App.tsx` after #21 → a conflict-fix agent is merging main into the branch.
   - `feat/p7-game` (wave 12, 2026-12-15): visits, achievements, orientation quests (`Q`), collectibles (1 instanced
     draw), progress screen (`P`) with completion %, localStorage; `?game=0`. Owns `src/game/`, `src/ui/game/`.
 - **Next up:** Phase 8 (onboarding 3-screen tutorial, About/attribution screen, accessibility: reduced motion +
@@ -124,7 +126,7 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | 9 | Sound: footsteps by surface, ambient audio | `feat/p6-sound` | [#20](https://github.com/shivdevwalia/Yorku_Navigator/pull/20) | merged |
 | 9 | Cinematic intro flyover | `feat/p6-intro` | [#22](https://github.com/shivdevwalia/Yorku_Navigator/pull/22) | merged |
 | 10 | My classes: room parsing, schedule, route to next class | `feat/p7-classes` | [#21](https://github.com/shivdevwalia/Yorku_Navigator/pull/21) | merged |
-| 11 | Bike + fly modes, intro follow-ups | `feat/p7-modes` | — | in progress |
+| 11 | Bike + fly modes, intro follow-ups | `feat/p7-modes` | [#23](https://github.com/shivdevwalia/Yorku_Navigator/pull/23) | conflict fix in progress |
 | 12 | Achievements, quests, collectibles, progress | `feat/p7-game` | — | in progress |
 | 7 | Deterministic test suite under load | `feat/p1-test-stability` | [#13](https://github.com/shivdevwalia/Yorku_Navigator/pull/13) | merged |
 
