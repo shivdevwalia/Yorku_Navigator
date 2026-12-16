@@ -122,7 +122,7 @@
   position: fixed;
   left: var(--m-l);
   bottom: var(--hud-bottom);
-  max-width: calc(50vw - 120px); /* stays left of the bottom-centre mode buttons */
+  max-width: calc(50vw - 180px); /* stays left of the bottom-centre mode buttons */
   padding: 6px 12px;
   border-radius: 8px;
   background: rgba(0, 0, 0, 0.75);
