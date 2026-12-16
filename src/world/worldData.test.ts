@@ -175,6 +175,43 @@ describe('worldData parsing', () => {
     expect(nav.paths[0]!.layer).toBe(0);
   });
 
+  it('reads int16 centimetre terrain exactly like the float32 form', () => {
+    const cm = new Int16Array([0, 125, -3138, 880]);
+    const t = parseTerrain(
+      { x0: 0, z0: 0, spacing: 4, width: 2, height: 2, format: 'int16-le', scale: 0.01 },
+      cm.buffer,
+    );
+    const f = parseTerrain(
+      { x0: 0, z0: 0, spacing: 4, width: 2, height: 2 },
+      new Float32Array([0, 1.25, -31.38, 8.8]).buffer,
+    );
+    for (const [x, z] of [
+      [0, 0],
+      [4, 0],
+      [0, 4],
+      [4, 4],
+      [2, 2],
+    ] as const) {
+      expect(t.heightAt(x, z)).toBeCloseTo(f.heightAt(x, z), 4);
+    }
+    expect(() =>
+      parseTerrain(
+        { x0: 0, z0: 0, spacing: 4, width: 1, height: 1, format: 'int16-le' },
+        new ArrayBuffer(3),
+      ),
+    ).toThrow();
+  });
+
+  it('decodes delta-coded int16 terrain', () => {
+    const cm = [0, 125, 130, -3138, 880, 900]; // 3 x 2 grid
+    const delta = new Int16Array([0, 125, 5, -3138 - 0, 880 - -3138, 20]);
+    const t = parseTerrain(
+      { x0: 0, z0: 0, spacing: 1, width: 3, height: 2, format: 'int16-le-delta', scale: 0.01 },
+      delta.buffer,
+    );
+    expect(Array.from(t.heights, (v) => Math.round(v * 100))).toEqual(cm);
+  });
+
   it('rejects a malformed terrain file', () => {
     expect(() => parseTerrain({ x0: 0 }, new ArrayBuffer(8))).toThrow();
   });

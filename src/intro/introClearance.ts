@@ -116,7 +116,7 @@ export function ensureRoofClearance(
   minClear = MIN_ROOF_CLEARANCE,
 ): Waypoint[] {
   const idx = indexRoofs(roofs);
-  let cur = wps.map((w) => ({ pos: { ...w.pos } as V3, look: w.look }));
+  const cur = wps.map((w) => ({ pos: { ...w.pos } as V3, look: w.look }));
   if (cur.length < 3 || idx.length === 0) return cur;
   for (let iter = 0; iter < 12; iter++) {
     const path = buildIntroPath(cur);

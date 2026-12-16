@@ -6,6 +6,8 @@ const FOCUSABLE = 'button, a[href], input, select, textarea, [tabindex]:not([tab
 /**
  * Centered modal with a focus trap. Esc closes. While open, other keys (WASD, C, Q, P …) are kept
  * away from the game's own key handlers; Tab / Enter / Space still work for the buttons.
+ * Key *releases* are deliberately not swallowed: if the sheet opens mid-movement, the held key's keyup must still
+ * reach the input handlers, or W/E/Q (walk, fly up/down) would stay stuck on.
  */
 export function Modal({
   label,
@@ -58,12 +60,9 @@ export function Modal({
       // Keep movement and panel hotkeys from reaching the game; default actions (button clicks) stay.
       e.stopImmediatePropagation();
     };
-    const onKeyUp = (e: KeyboardEvent) => e.stopImmediatePropagation();
     window.addEventListener('keydown', onKeyDown, true);
-    window.addEventListener('keyup', onKeyUp, true);
     return () => {
       window.removeEventListener('keydown', onKeyDown, true);
-      window.removeEventListener('keyup', onKeyUp, true);
     };
   }, [onClose, onKey]);
 

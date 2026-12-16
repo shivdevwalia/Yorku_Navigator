@@ -1,8 +1,10 @@
 import { useFrame } from '@react-three/fiber';
-import { Bloom, EffectComposer, Vignette } from '@react-three/postprocessing';
-import { useRef, useState } from 'react';
+import { Suspense, lazy, useState } from 'react';
 import { lightingState } from '../lightingState';
 import { useQualitySettings } from '../quality';
+
+// The post-processing library (~100 kB gzip) is only downloaded the first time bloom is needed.
+const Effects = lazy(() => import('./PostFxEffects'));
 
 /** Composer is mounted while the bloom demand is above `ON`, and unmounted below `OFF` (hysteresis). */
 const ON = 0.14;
@@ -20,29 +22,9 @@ export function PostFx() {
     const want = postFx && (on ? lightingState.bloom > OFF : lightingState.bloom > ON);
     if (want !== on) setOn(want);
   });
-  return on ? <Effects /> : null;
-}
-
-function Effects() {
-  const bloom = useRef<{ intensity: number } | null>(null);
-  const vignette = useRef<{ uniforms: Map<string, { value: number }> } | null>(null);
-  useFrame(() => {
-    const k = lightingState.bloom;
-    if (bloom.current) bloom.current.intensity = 0.2 + 0.7 * k;
-    const dark = vignette.current?.uniforms.get('darkness');
-    if (dark) dark.value = lightingState.vignette * Math.min(1, k * 3);
-  });
-  return (
-    <EffectComposer multisampling={0}>
-      <Bloom
-        ref={bloom as never}
-        mipmapBlur
-        luminanceThreshold={0.85}
-        luminanceSmoothing={0.15}
-        intensity={0.6}
-        radius={0.6}
-      />
-      <Vignette ref={vignette as never} offset={0.3} darkness={0.3} />
-    </EffectComposer>
-  );
+  return on ? (
+    <Suspense fallback={null}>
+      <Effects />
+    </Suspense>
+  ) : null;
 }

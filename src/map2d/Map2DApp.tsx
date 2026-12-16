@@ -562,8 +562,8 @@ export function Map2DApp() {
               role="dialog"
               aria-label={`Use ${popup.name}`}
               style={{
-                left: Math.min(Math.max(popup.sx, 8), Math.max(8, size.current.w - 180)),
-                top: Math.min(Math.max(popup.sy, 8), Math.max(8, size.current.h - 150)),
+                left: `max(8px, min(${popup.sx - 8}px, calc(100% - 190px)))`,
+                top: `max(8px, min(${popup.sy - 8}px, calc(100% - 170px)))`,
               }}
             >
               <strong>{popup.name}</strong>

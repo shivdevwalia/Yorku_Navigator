@@ -10,6 +10,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
+    "size": "node scripts/size-report.mjs",
     "typecheck": "tsc -b",
     "lint": "eslint .",
     "test": "vitest run",
