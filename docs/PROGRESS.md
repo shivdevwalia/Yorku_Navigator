@@ -106,15 +106,20 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   (`durationForSpeed` in route.ts; steps at walking pace). Footsteps walk-only. HUD (incl. classes/game buttons) hidden
   during intro, fades in at hand-off; quality FPS sampling starts after intro. `Q` quests ignored while flying.
   Bike seat height/lean not checked by eye. 551 tests.
-- **In flight** (2026-12-16; first attempts died on an API rate limit, relaunched with no lost work):
-  - `feat/p8-onboarding` ([#25](https://github.com/shivdevwalia/Yorku_Navigator/pull/25), wave 13): 3-screen tutorial
-    after intro (`?tutorial=0|1`), help sheet (`H`/`?`, replay tutorial/intro), About (unofficial disclaimer, OSM
-    ODbL, Toronto OGL, AWS Terrain Tiles, Kenney CC0, MIT libs) + corner OSM attribution. Done, but conflicts with
-    main in `src/App.tsx` after #23 → conflict-fix agent (task `…53d26cec…`) merging main + updating help for bike/fly.
-  - `feat/p8-a11y` (wave 14, task `…7d6dd3ea…`): settings panel (`,`), reduced motion, WCAG AA contrast + aria +
-    live turn announcements, plain 2D map (`?mode=2d`, auto when no WebGL), season unify (remove
-    `src/audio/season.ts`), deploy prep (`vercel.json`, `netlify.toml`, `docs/DEPLOY.md`). Owns `src/ui/settings/`,
-    `src/map2d/`.
+  Onboarding (PR #25) in `src/ui/onboarding/`, `src/ui/help/`, `src/ui/about/`: 3-screen device-aware tutorial
+  once after intro (`?tutorial=0|1`; skipped for `?to=`/`?from=`/`?class=`), help sheet (`H`/`?`/round ? button,
+  keyboard + touch controls incl. bike/fly, Replay tutorial, Replay intro = reload with `?intro=1&tutorial=0`), About
+  (unofficial student project, OSM ODbL, Toronto OGL, AWS Terrain Tiles, Kenney CC0, MIT libs), corner OSM
+  attribution inside `HelpUI` (inside the intro-hidden HUD wrapper). Opening help closes classes/quests/progress and
+  swallows all keys. Not checked visually (headless preview stuck on loading screen). 558 tests.
+- **In flight** (2026-12-16):
+  - `feat/p8-a11y` (wave 14, task `…7d6dd3ea…`, relaunched after rate limit): settings panel (`,`), reduced motion,
+    WCAG AA contrast + aria + live turn announcements, plain 2D map (`?mode=2d`, auto when no WebGL), season unify
+    (remove `src/audio/season.ts`), deploy prep (`vercel.json`, `netlify.toml`, `docs/DEPLOY.md`). Owns
+    `src/ui/settings/`, `src/map2d/`.
+  - `feat/p8-perf` (wave 15, task `…25567763…`): size report (`npm run size`, `docs/PERF.md`), vendor chunk split +
+    lazy features, data quantization/compaction, GLB compression + on-demand characters, optional service worker;
+    also fixes help modal swallowing keyup (stuck fly keys). Owns `vite.config.ts`, `scripts/`, data format/loaders.
 - **Next up:** after these two, remaining Phase 8 items need the user: real-GPU/phone perf pass (F3, Low vs High),
   actual deploy + domain, analytics choice, testing with first-year students. Possible agent work meanwhile: KTX2/mesh
   compression + bundle split, minimap collectible dots, phone-friendly game panels, intro path polish.
@@ -146,8 +151,9 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | 10 | My classes: room parsing, schedule, route to next class | `feat/p7-classes` | [#21](https://github.com/shivdevwalia/Yorku_Navigator/pull/21) | merged |
 | 11 | Bike + fly modes, intro follow-ups | `feat/p7-modes` | [#23](https://github.com/shivdevwalia/Yorku_Navigator/pull/23) | merged (after conflict-fix agent merged main twice) |
 | 12 | Achievements, quests, collectibles, progress | `feat/p7-game` | [#24](https://github.com/shivdevwalia/Yorku_Navigator/pull/24) | merged |
-| 13 | Onboarding tutorial, help sheet, About/attribution | `feat/p8-onboarding` | [#25](https://github.com/shivdevwalia/Yorku_Navigator/pull/25) | conflict fix in progress |
+| 13 | Onboarding tutorial, help sheet, About/attribution | `feat/p8-onboarding` | [#25](https://github.com/shivdevwalia/Yorku_Navigator/pull/25) | merged (after conflict fix) |
 | 14 | Accessibility, settings, 2D map, deploy prep | `feat/p8-a11y` | — | in progress |
+| 15 | Download size, bundle split, data compaction | `feat/p8-perf` | — | in progress |
 | 7 | Deterministic test suite under load | `feat/p1-test-stability` | [#13](https://github.com/shivdevwalia/Yorku_Navigator/pull/13) | merged |
 
 ## Known follow-ups
