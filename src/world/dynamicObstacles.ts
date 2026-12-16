@@ -33,6 +33,17 @@ export class DynamicObstacles {
     }
   }
 
+  /** True if a circle (centre `p`, radius `radius`) overlaps any obstacle. */
+  overlaps(p: Vec2, radius: number): boolean {
+    for (let i = 0; i < this.count; i++) {
+      const min = this.rs[i]! + radius;
+      const dx = p.x - this.xs[i]!;
+      const dz = p.z - this.zs[i]!;
+      if (dx * dx + dz * dz < min * min) return true;
+    }
+    return false;
+  }
+
   /** Pushes a circle (centre `p`, radius `radius`) out of every overlapping obstacle. */
   pushOut(p: Vec2, radius: number): Vec2 {
     let x = p.x;

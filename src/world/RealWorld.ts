@@ -77,9 +77,23 @@ export class RealWorld implements WorldQuery {
     return null;
   }
 
+  /**
+   * Walls win over vehicles: the push-out from a bus or car is resolved against the buildings again,
+   * so it can never leave the circle inside a wall. If the player is squeezed between a vehicle and
+   * a wall (no spot is clear of both), they stay where they were instead of being shoved into the
+   * wall. A vehicle driving over a player who is already overlapping it never traps them: the
+   * static-safe push-out is used.
+   */
   resolveCollision(prev: Vec2, next: Vec2, radius: number): Vec2 {
     const out = this.resolveStatic(prev, next, radius);
-    return this.dynamic.count > 0 ? this.dynamic.pushOut(out, radius) : out;
+    const dyn = this.dynamic;
+    if (dyn.count === 0 || !dyn.overlaps(out, radius)) return out;
+    const pushed = dyn.pushOut(out, radius);
+    const fixed = this.resolveStatic(pushed, pushed, radius);
+    if (!dyn.overlaps(fixed, radius)) return fixed;
+    // Squeezed between a vehicle and a wall: hold position if that is clear of the vehicle.
+    const stay = this.resolveStatic(prev, prev, radius);
+    return dyn.overlaps(stay, radius) ? fixed : stay;
   }
 
   private resolveStatic(prev: Vec2, next: Vec2, radius: number): Vec2 {
