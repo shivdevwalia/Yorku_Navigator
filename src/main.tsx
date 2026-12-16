@@ -27,7 +27,7 @@ try {
 // Likely 3D (the usual case): start the 3D scene chunk and the campus data in parallel with the app chunk, before
 // the WebGL probe below (creating a context can take hundreds of ms on slow GPUs). `load()` is idempotent, so the
 // App's own call is then a no-op. A visitor who ends up in 2D mode (no WebGL) wastes this one download.
-if (!plainMap && !/[?&]mode=2d/.test(window.location.search)) {
+if (!plainMap && !/[?&]mode=2d(?![\w])/.test(window.location.search)) {
   void import('./world/GameCanvas');
   void import('./world/worldStore').then((m) => m.useWorldStore.getState().load());
 }
