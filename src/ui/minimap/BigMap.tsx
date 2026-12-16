@@ -195,7 +195,7 @@ export function BigMap({ statics, data, route, destination, onClose, onSelectBui
   };
 
   return (
-    <div className="bigmap" role="dialog" aria-label="Campus map">
+    <div className="bigmap" role="dialog" aria-modal="true" aria-label="Campus map">
       <canvas
         ref={canvasRef}
         className="bigmap-canvas"

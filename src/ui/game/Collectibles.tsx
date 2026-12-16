@@ -2,6 +2,7 @@ import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useGameStore } from '../../game/gameStore';
+import { reducedMotionNow } from '../settings/settingsStore';
 import type { RealWorld } from '../../world/RealWorld';
 
 const HOVER = 1.3;
@@ -51,8 +52,13 @@ export function Collectibles({ world }: { world: RealWorld }) {
     for (let i = 0; i < tokens.length; i++) {
       const t = tokens[i]!;
       const s = got.has(t.id) ? 0 : 1;
-      dummy.position.set(t.x, ground[i]! + HOVER + Math.sin(time * 1.6 + i) * 0.15, t.z);
-      dummy.rotation.set(0, time * 1.4 + i, 0);
+      const still = reducedMotionNow(); // no spinning or bobbing
+      dummy.position.set(
+        t.x,
+        ground[i]! + HOVER + (still ? 0 : Math.sin(time * 1.6 + i) * 0.15),
+        t.z,
+      );
+      dummy.rotation.set(0, still ? i : time * 1.4 + i, 0);
       dummy.scale.setScalar(s);
       dummy.updateMatrix();
       mesh.setMatrixAt(i, dummy.matrix);

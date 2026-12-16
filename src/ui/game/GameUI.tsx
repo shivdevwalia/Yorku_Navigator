@@ -48,7 +48,7 @@ function QuestsPanel() {
   const close = useGameStore((s) => s.setPanel);
   const active = save.activeQuest;
   return (
-    <div className="game-panel" role="dialog" aria-label="Quests">
+    <div className="game-panel" role="dialog" aria-modal="true" aria-label="Quests">
       <div className="game-head">
         <h2>Quests</h2>
         <button className="game-x" onClick={() => close('none')} aria-label="Close">
@@ -107,7 +107,7 @@ function ProgressPanel() {
   );
   const unlocked = ACHIEVEMENTS.filter((a) => save.achievements[a.id] !== undefined).length;
   return (
-    <div className="game-panel" role="dialog" aria-label="Progress">
+    <div className="game-panel" role="dialog" aria-modal="true" aria-label="Progress">
       <div className="game-head">
         <h2>Progress</h2>
         <button className="game-x" onClick={() => close('none')} aria-label="Close">

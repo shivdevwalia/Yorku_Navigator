@@ -7,8 +7,10 @@ import { TouchControls } from './player/TouchControls';
 import { useIsTouch } from './player/useIsTouch';
 import { useKeyboard } from './player/useKeyboard';
 import { SoundSystem } from './audio/SoundSystem';
+import { soundDisabled } from './audio/soundStore';
 import { ClassesPanel } from './ui/classes/ClassesPanel';
 import { GameUI } from './ui/game/GameUI';
+import { SettingsPanel } from './ui/settings/SettingsPanel';
 import { NavigationUI } from './ui/search/NavigationUI';
 import { DebugOverlay } from './world/DebugOverlay';
 import { LabelLayer } from './world/LabelLayer';
@@ -55,6 +57,7 @@ export function App() {
         <ClassesPanel />
         <GameUI />
         <SoundSystem />
+        <SettingsPanel appMode="3d" soundAvailable={!soundDisabled()} />
         <ModeControls />
         {isTouch ? (
           <TouchControls />
