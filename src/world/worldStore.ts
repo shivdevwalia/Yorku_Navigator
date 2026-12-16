@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { isShelterBox } from './props/shelterBoxes';
 import { RealWorld } from './RealWorld';
 import type { SolidBuilding } from './RealWorld';
 import { findSpawn } from './spawn';
@@ -79,8 +80,16 @@ export const useWorldStore = create<WorldState>((set, get) => ({
     set({ status: 'loading', progress: 0, label: 'Loading campus data…', error: null });
     try {
       const data = await loadWorldData((progress, label) => set({ progress, label }));
+      // Prop placement pulls in three.js helpers: import it lazily so it lands in the 3D chunks
+      // (downloaded in parallel with the data) instead of the first-paint bundle.
+      const [{ propColliders }, { getPropSet, propsDisabled }] = await Promise.all([
+        import('./props/propColliders'),
+        import('./props/propSet'),
+      ]);
+      const propsOn = !propsDisabled();
+      // With props on, shelter props (and their back-wall colliders) replace the OSM shelter boxes.
       const solids: SolidBuilding[] = data.buildings.flatMap((b) =>
-        buildingVolumes(b).map((p) => ({
+        (propsOn && isShelterBox(b) ? [] : buildingVolumes(b)).map((p) => ({
           id: b.id,
           outline: p.outline,
           holes: p.holes,
@@ -88,13 +97,7 @@ export const useWorldStore = create<WorldState>((set, get) => ({
           bottom: p.minHeight > 0 ? b.base + p.minHeight : undefined,
         })),
       );
-      // Prop placement pulls in three.js helpers: import it lazily so it lands in the 3D chunks
-      // (downloaded in parallel with the data) instead of the first-paint bundle.
-      const [{ propColliders }, { getPropSet, propsDisabled }] = await Promise.all([
-        import('./props/propColliders'),
-        import('./props/propSet'),
-      ]);
-      if (!propsDisabled()) solids.push(...propColliders(getPropSet(data))); // lamp posts, shelter walls
+      if (propsOn) solids.push(...propColliders(getPropSet(data))); // lamp posts, shelter walls
       const world = new RealWorld(data.terrain, solids);
       // `?from=` (a code, name, nickname or station) starts the player at that place (default: Vari Hall).
       const fromQuery = parseDeepLink(window.location.search).from;

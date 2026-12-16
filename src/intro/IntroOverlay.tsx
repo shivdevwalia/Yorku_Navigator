@@ -35,11 +35,7 @@ export function IntroOverlay() {
         <div className="intro-title">YorkU Navigator</div>
         <div className="intro-sub">Keele Campus</div>
       </div>
-      <button
-        type="button"
-        className="intro-skip"
-        onClick={() => useIntroStore.getState().skip()}
-      >
+      <button type="button" className="intro-skip" onClick={() => useIntroStore.getState().skip()}>
         Skip ›
       </button>
     </div>

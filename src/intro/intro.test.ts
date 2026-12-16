@@ -106,7 +106,10 @@ describe('decideIntro', () => {
     expect(decideIntro({ ...base, search: '?intro=0' }).play).toBe(false);
   });
   it('skips for deep links (?to / ?from)', () => {
-    expect(decideIntro({ ...base, search: '?to=VH' })).toEqual({ play: false, reason: 'deep-link' });
+    expect(decideIntro({ ...base, search: '?to=VH' })).toEqual({
+      play: false,
+      reason: 'deep-link',
+    });
     expect(decideIntro({ ...base, search: '?from=Ross' }).play).toBe(false);
     expect(decideIntro({ ...base, search: '?to=' }).play).toBe(true); // empty value is no deep link
     expect(decideIntro({ ...base, search: '?debug&stepfree=1' }).play).toBe(true);
@@ -171,7 +174,10 @@ describe('buildIntroWaypoints', () => {
       const w = wps[i + 1]!;
       expect(w.pos.y).toBeGreaterThanOrEqual(22);
       const bld = buildings[i]!;
-      expect(Math.hypot(w.pos.x - bld.centroid.x, w.pos.z - bld.centroid.z)).toBeCloseTo(s.standoff, 3);
+      expect(Math.hypot(w.pos.x - bld.centroid.x, w.pos.z - bld.centroid.z)).toBeCloseTo(
+        s.standoff,
+        3,
+      );
       expect(w.look.x).toBe(bld.centroid.x);
     });
   });
