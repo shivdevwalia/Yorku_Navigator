@@ -4,7 +4,7 @@
 every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 
 ## Current status
-- **Current phase:** **Phase 7 done** 2026-12-15 (leaderboards skipped — needs a backend); **Phase 8 in progress**. Remaining Phase 8 items mostly need the user (see "Next up").
+- **Current phase:** **Phase 7 done** 2026-12-15 (leaderboards skipped — needs a backend); **Phase 8 in progress**. Agent work done through PR #34 (2026-12-16); remaining Phase 8 items need the user (see "Next up").
 - **Built so far:** app scaffold (Vite + React 18 + TS + R3F 8 + drei 9 + zustand), `src/core/geo.ts`
   projection with tests, CI (typecheck, lint, test, build) on GitHub Actions.
   Core navigation lib in `src/core`: `data.ts` (tolerant loaders for navgraph/buildings JSON),
@@ -145,12 +145,23 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   snapped to roads (`life/stops.ts`); buses/cars solid for player/bike via `RealWorld.dynamic` circles
   (`dynamicObstacles.ts`, static grid untouched); pedestrians slow + step aside within 1.5 m (`life/avoid.ts`). No new
   draw calls. Blob shadows not done. 605 unit tests, 39 e2e.
+  Life follow-ups (PR #32): blob shadows under pedestrians/buses/cars (`life/blobShadows.ts`, 1 instanced draw,
+  +242 tris, fade at dusk/night, on in Low too); dynamic push-out re-resolved against static walls in
+  `RealWorld.resolveCollision` (pinned between vehicle and wall → player holds position; tests incl. 300 random
+  sweeps). Push-out fix unit-tested only, bus/car blobs not seen by eye.
+  Atmosphere follow-ups (PR #33): post-fx `multisampling={4}` (High only; Iris Xe night ~9.0 → ~11.8 ms, MSAA 2 was
+  +1.4 ms, SMAA +2.7 ms); deciduous trees get `createTreeDepthMaterial` (shared `src/world/style/treeShader.ts`) so
+  shadows match leaf cut-outs and wind sway — bare winter trees cast trunk + remaining ~25% clusters (winter 29 → 31
+  draws). Audio already used world season (nothing to do). Screenshots `docs/screenshots/atmos-followups-*.png`.
+  React 19 (PR #34, deps only, no source changes): react 19.3.1, R3F 9.8.2, drei 10.7.9, postprocessing 3.2.2 +
+  explicit `postprocessing` 6.39.6 peer; lockfile regenerated. Gzip 1024.7 → 1083.5 kB (vendor-react +20.8 kB, also
+  on the 2D path; R3F+drei +16 kB; PostFx chunk +22 kB from `n8ao`, High bloom only). `?debug` draws/tris unchanged
+  (Low 30 / 613k, High 34 / 758k). 621 unit tests, 39 e2e.
 - **In flight:** nothing (2026-12-16).
-- **Next up:** after perf + polish, agent-doable work is mostly exhausted. Remaining Phase 8 items need the user:
-  real-GPU/phone FPS check (F3, Low vs High), choosing a host and deploying (`docs/DEPLOY.md`), custom domain,
-  analytics choice (e.g. Plausible), testing with first-year students, answers to the open questions below.
-  Optional agent work after wave 19: React 19 + R3F 9 upgrade (risky; e2e now guards it). Data ground-checks need
-  the user (or someone on campus).
+- **Next up:** agent-doable work is exhausted. Remaining Phase 8 items need the user:
+  real-GPU/phone FPS check (F3, Low vs High — now incl. MSAA cost at night and React 19), choosing a host and
+  deploying (`docs/DEPLOY.md`), custom domain, analytics choice (e.g. Plausible), testing with first-year students,
+  answers to the open questions below. Data ground-checks need the user (or someone on campus).
 
 ## Work log
 
@@ -186,18 +197,20 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | 17 | Playwright e2e smoke tests + QA sweep + CI job | `feat/p8-e2e` | [#29](https://github.com/shivdevwalia/Yorku_Navigator/pull/29) | merged (after resume mixup) |
 | 18 | HUD layout fixes from e2e findings | `feat/p8-layout` | [#30](https://github.com/shivdevwalia/Yorku_Navigator/pull/30) | merged |
 | 19 | 3D label readability + life gaps | `feat/p8-world-followups` | [#31](https://github.com/shivdevwalia/Yorku_Navigator/pull/31) | merged (relaunched after rate limit; 2nd agent lost network after finishing) |
+| 20 | Blob shadows + bus push-out fix | `feat/p8-life-followups` | [#32](https://github.com/shivdevwalia/Yorku_Navigator/pull/32) | merged |
+| 20 | Post-fx MSAA + seasonal tree shadows | `feat/p8-atmosphere-followups` | [#33](https://github.com/shivdevwalia/Yorku_Navigator/pull/33) | merged |
+| 21 | React 19 + R3F 9 + drei 10 + postprocessing 3 | `feat/p8-react19` | [#34](https://github.com/shivdevwalia/Yorku_Navigator/pull/34) | merged |
 | 7 | Deterministic test suite under load | `feat/p1-test-stability` | [#13](https://github.com/shivdevwalia/Yorku_Navigator/pull/13) | merged |
 
 ## Known follow-ups
 - A11y: 3D-scene text (building labels) contrast not measured; reduced-motion 3D paths only checked headless.
 - Game: no screenshots; Marathon/Night Owl/Snow Day/Commuter/Speedrunner only unit-tested. Frost/Bronfman libraries not in data.
 - Intro: Pioneer Village station not on the flight path (would double its length).
-- Atmosphere: post-fx composer has no MSAA (night edges on High slightly jaggier); winter drops deciduous tree
-  shadows (shadow pass ignores leaf cut-outs); season tints eyeballed. Audio still uses its own season helper.
+- Atmosphere: season tints eyeballed; MSAA costs ~+2–2.6 ms at night on High (if too much on the real GPU, drop to
+  `multisampling={2}`); spring/fall tree shadows not screenshotted.
 - Sound: volumes/filters untuned by ear; traffic loudness only from residential/service roads (Keele St etc. not in
-  navgraph); unify season helper with `src/world/season`.
-- Life: no shadows under pedestrians/vehicles (blob shadows optional); in very tight spots the bus push-out can
-  nudge the player into a wall.
+  navgraph).
+- Life: blob shadows/push-out fix not checked in a real play-through.
 - Heights still low confidence for colleges (capped 20 m), Steacie, First Student Centre, Behavioural Sciences (9 m).
 - Synthetic-only entrances: Winters College, Winters Residence, Neuroscience Lab, Sobeys Stadium (no OSM evidence;
   need a ground check).
@@ -218,7 +231,7 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   PR head matches the agent's worktree before merging.
 - Roofs: ridges run along each footprint's long axis (terrace rows get ridges along the row); no domes in real data.
 - World known issues: generic buildings are extruded outlines + window shader (landmarks are custom).
-- R3F 8 / drei 9 chosen for React 18 compatibility. Consider upgrading to React 19 + R3F 9 later.
+- Now on React 19 + R3F 9 + drei 10 (PR #34); no manual play-through of sound/touch joystick after the upgrade.
 
 ## Remaining work (see IMPLEMENTATION_PLAN.md phases)
 - **Phase 6 — Polish + life:** done (PRs #18–#20, #22).
