@@ -199,7 +199,8 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   shadows (shadow pass ignores leaf cut-outs); season tints eyeballed. Audio still uses its own season helper.
 - Sound: volumes/filters untuned by ear; traffic loudness only from residential/service roads (Keele St etc. not in
   navgraph); unify season helper with `src/world/season`.
-- Life: no shadows under pedestrians/vehicles (blob shadows optional).
+- Life: no shadows under pedestrians/vehicles (blob shadows optional); in very tight spots the bus push-out can
+  nudge the player into a wall.
 - Heights still low confidence for colleges (capped 20 m), Steacie, First Student Centre, Behavioural Sciences (9 m).
 - Synthetic-only entrances: Winters College, Winters Residence, Neuroscience Lab, Sobeys Stadium (no OSM evidence;
   need a ground check).
