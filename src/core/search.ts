@@ -149,15 +149,15 @@ export class SearchIndex<T = unknown> {
       }
     }
 
-    return [...hits.values()]
-      .sort((a, b) => {
-        // Within the same tier, shorter names first (closer to what was typed), then stable order.
-        const tierDiff = Math.floor(a.score) - Math.floor(b.score);
-        if (tierDiff !== 0) return tierDiff;
-        if (a.match === 'fuzzy' && b.match === 'fuzzy') return a.score - b.score;
-        return a.item.name.length - b.item.name.length || a.item.name.localeCompare(b.item.name);
-      })
-      .slice(0, limit);
+    let ranked = [...hits.values()].sort((a, b) => {
+      // Within the same tier, shorter names first (closer to what was typed), then stable order.
+      const tierDiff = Math.floor(a.score) - Math.floor(b.score);
+      if (tierDiff !== 0) return tierDiff;
+      if (a.match === 'fuzzy' && b.match === 'fuzzy') return a.score - b.score;
+      return a.item.name.length - b.item.name.length || a.item.name.localeCompare(b.item.name);
+    });
+    ranked = pruneNoise(ranked);
+    return dedupeByName(ranked).slice(0, limit);
   }
 
   private getFuse(): Fuse<FuseDoc> {
@@ -182,8 +182,109 @@ export class SearchIndex<T = unknown> {
   }
 }
 
+/**
+ * Drops fuzzy guesses once something real matched ("TEL" must not add Keele Pumping Station, "hall"
+ * must not add Goldfarb Gallery). With only fuzzy hits, keeps the ones close to the best ("stacie"
+ * finds Steacie, not Sobeys Stadium).
+ */
+function pruneNoise<T>(ranked: SearchResult<T>[]): SearchResult<T>[] {
+  if (ranked.length === 0) return ranked;
+  const best = ranked[0]!;
+  if (best.match === 'code') {
+    // An exact code is what the user meant; keep other exact/prefix names, not loose word hits.
+    return ranked.filter((r) => r.score < 3);
+  }
+  if (best.match !== 'fuzzy') return ranked.filter((r) => r.match !== 'fuzzy');
+  return ranked.filter((r) => r.score <= best.score + FUZZY_SPREAD);
+}
+
+/** Fuzzy hits worse than the best one by more than this are noise. */
+const FUZZY_SPREAD = 0.12;
+
+/**
+ * One row per place name: "Pioneer Village" has three station entrance buildings and "Stong
+ * Residence" two outlines; the best-ranked one stands for all of them.
+ */
+function dedupeByName<T>(ranked: SearchResult<T>[]): SearchResult<T>[] {
+  const seen = new Set<string>();
+  const out: SearchResult<T>[] = [];
+  for (const r of ranked) {
+    const key = normalizeText(r.item.name);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(r);
+  }
+  return out;
+}
+
+/**
+ * Extra names people search for, by building code (kept here so the data files stay as mapped).
+ * Checked against the real campus: the Bookstore is in York Lanes, the Registrar and Student
+ * Financial Services are in the Bennett Centre, EECS (computer science) is in Lassonde, the pool
+ * and gym are in Tait McKenzie.
+ */
+export const EXTRA_ALIASES: Readonly<Record<string, readonly string[]>> = {
+  LAS: [
+    'Computer Science',
+    'EECS',
+    'Electrical Engineering and Computer Science',
+    'Lassonde School of Engineering',
+  ],
+  YL: ['Bookstore', 'York University Bookstore', 'Book Store', 'Food court'],
+  BCSS: [
+    'Registrar',
+    "Registrar's Office",
+    'Office of the University Registrar',
+    'Student Financial Services',
+    'Student Services',
+  ],
+  TM: ['Pool', 'Swimming pool', 'Gym', 'Fitness centre', 'Athletics'],
+  FC: ['Founders College Residence', 'Founders Residence'],
+  K: ['KN', 'Kinsmen'],
+  SCL: ['Library'],
+  STC: ['Student Centre 1', 'YorkU Student Centre'],
+  CSQ: ['Commons'],
+  SSB: ['Business school'],
+};
+
 export function buildingToSearchItem(b: Building): SearchItem<Building> {
-  return { id: b.id, name: b.name, code: b.code, aliases: b.aliases, type: 'building', data: b };
+  const extra = b.code ? (EXTRA_ALIASES[b.code.toUpperCase()] ?? []) : [];
+  return {
+    id: b.id,
+    name: b.name,
+    code: b.code,
+    aliases: extra.length ? [...(b.aliases ?? []), ...extra] : b.aliases,
+    type: 'building',
+    data: b,
+  };
+}
+
+/** Codes of the places most visitors look for first, in the order shown in the empty search box. */
+export const FEATURED_CODES = ['VH', 'SCL', 'YL', 'STC', 'R', 'CLH', 'LAS', 'TM', 'BCSS', 'SSB'];
+/** Station names (building names on the map) suggested after the featured buildings. */
+export const FEATURED_STATIONS = ['York University', 'Pioneer Village'];
+
+/**
+ * Suggestions for the empty search box: featured buildings by code, then the subway stations
+ * (one row each, preferring the outline that carries the station aliases).
+ */
+export function featuredPlaces<
+  B extends { code: string | null; name: string; aliases?: readonly string[] },
+>(buildings: readonly B[], limit = 8): B[] {
+  const out: B[] = [];
+  for (const code of FEATURED_CODES) {
+    const b = buildings.find((x) => x.code?.toUpperCase() === code);
+    if (b) out.push(b);
+  }
+  const stations: B[] = [];
+  for (const name of FEATURED_STATIONS) {
+    const same = buildings.filter((x) => x.name === name);
+    const b = same.find((x) => (x.aliases ?? []).some((a) => /station|subway/i.test(a))) ?? same[0];
+    if (b) stations.push(b);
+  }
+  // Keep the stations visible even when the list is cut short.
+  const room = Math.max(0, limit - stations.length);
+  return [...out.slice(0, room), ...stations].slice(0, limit);
 }
 
 /** Convenience: a search index over buildings. POIs can be added later with `index.add(...)`. */
