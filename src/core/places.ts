@@ -102,6 +102,9 @@ export function venuesFromPois<B extends PlaceBuilding>(
     }
     if (!building) continue;
     const name = p.name.trim();
+    // The library POI inside Steacie *is* Steacie: the building row already covers it.
+    const own = [building.name, ...(building.aliases ?? [])].map(normalizeText);
+    if (own.includes(normalizeText(name))) continue;
     const key = `${normalizeText(name)}@${building.id}`;
     if (seen.has(key)) continue;
     seen.add(key);
@@ -174,7 +177,7 @@ export function searchPlaces<B extends PlaceBuilding>(input: PlaceSearchInput<B>
   for (const r of fromBuildings) {
     if (r.item.data) ranked.push({ score: r.score, row: buildingRow(r.item.data) });
   }
-  const fromVenues = input.venues ? input.venues.search(q, { limit }) : [];
+  const fromVenues = input.venues ? input.venues.search(q, { limit, dedupe: false }) : [];
   const bestBuilding = fromBuildings[0]?.score ?? Infinity;
   for (const r of fromVenues) {
     const v = r.item.data;

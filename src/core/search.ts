@@ -39,6 +39,8 @@ export interface SearchOptions {
   limit?: number;
   /** Only return items whose `type` is in this list. */
   types?: readonly string[];
+  /** Merge results with the same name into one row (default true). */
+  dedupe?: boolean;
 }
 
 /** Lower-case, strip diacritics and punctuation, collapse whitespace. */
@@ -157,7 +159,7 @@ export class SearchIndex<T = unknown> {
       return a.item.name.length - b.item.name.length || a.item.name.localeCompare(b.item.name);
     });
     ranked = pruneNoise(ranked);
-    return dedupeByName(ranked).slice(0, limit);
+    return (options.dedupe === false ? ranked : dedupeByName(ranked)).slice(0, limit);
   }
 
   private getFuse(): Fuse<FuseDoc> {
