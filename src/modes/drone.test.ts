@@ -152,6 +152,8 @@ describe('beacon and panels', () => {
   it('drone input is blocked while a modal panel is open (MODE-09)', () => {
     expect(droneInputBlocked(undefined)).toBe(false);
     expect(droneInputBlocked({ querySelector: () => null })).toBe(false);
-    expect(droneInputBlocked({ querySelector: (q) => (q.includes('aria-modal') ? {} : null) })).toBe(true);
+    expect(
+      droneInputBlocked({ querySelector: (q) => (q.includes('aria-modal') ? {} : null) }),
+    ).toBe(true);
   });
 });

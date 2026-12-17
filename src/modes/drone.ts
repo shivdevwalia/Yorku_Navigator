@@ -152,7 +152,13 @@ export function droneSubsteps(
  * Move along one axis by `d` within [lo, hi], slowing outward motion smoothly inside the last
  * `band` metres (a soft stop instead of an invisible wall). Inward motion is never slowed.
  */
-export function softBoundAxis(pos: number, d: number, lo: number, hi: number, band: number): number {
+export function softBoundAxis(
+  pos: number,
+  d: number,
+  lo: number,
+  hi: number,
+  band: number,
+): number {
   let k = 1;
   if (d > 0) k = clamp((hi - pos) / band, 0, 1);
   else if (d < 0) k = clamp((pos - lo) / band, 0, 1);

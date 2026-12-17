@@ -135,7 +135,7 @@ export function DroneCamera({ world }: { world: WorldQuery }) {
       b.scale.setScalar(k);
       b.position.set(p.x, p.y + 2.6 + 0.4 * k, p.z);
       b.rotation.y += frameDt * 1.5;
-      mat.opacity = beaconOpacity(dist);
+      (b.material as THREE.MeshBasicMaterial).opacity = beaconOpacity(dist);
     };
 
     if (overview) {
