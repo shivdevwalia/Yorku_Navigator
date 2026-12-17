@@ -167,6 +167,13 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   render fix + world tester; walking/modes testers cancelled. Remaining areas (walking, modes, navigation, maps, game,
   UI, mobile) still to re-test afterwards. Tester scratch work is in
   the session scratchpad `qa/<area>/`. The preview server on :4317 has a 2 h limit; restart with `npx vite preview --port 4317`.
+- **Testing plan (agreed 2026-12-16):** (1) merge the render fix; (2) one agent builds a real-GPU QA harness
+  (`npm run qa`: headed muted Chrome on the real GPU over a matrix of time/season/quality/mode; fails on black canvas
+  via pixel sampling, context loss, console errors, FPS under budget; fixed-pose screenshots for before/after; a
+  scripted walk + flyover frame-time benchmark) plus a shared launcher for testers, and wires what it can into CI;
+  (3) exploratory QA agents, 1–2 at a time, on the remaining areas (walking, modes, navigation, maps, game, UI,
+  mobile) → `docs/QA_REPORT.md`; (4) user checks feel/sound, then 3–5 students on their own devices.
+  Testers must always launch browsers with `--mute-audio` and `?sound=0` (game audio beeped through the user's speakers).
 - **Next up:** agent-doable work is exhausted. Remaining Phase 8 items need the user:
   real-GPU/phone FPS check (F3, Low vs High — now incl. MSAA cost at night and React 19), choosing a host and
   deploying (`docs/DEPLOY.md`), custom domain, analytics choice (e.g. Plausible), testing with first-year students,
