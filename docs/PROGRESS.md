@@ -163,9 +163,9 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   Also in flight: QA swarm (8 read-only Sonnet testers, real-GPU headed Chrome against the prod build on
   http://localhost:4317): walking/camera, bike+fly, search/routing, maps/2D, classes+game, UI/settings/a11y,
   phone/touch, world visuals/life. They only record issues; the orchestrator compiles them into docs/QA_REPORT.md.
-  2026-12-16: all 9 agents hit the Claude API rate limit. User asked for fewer agents: now max 2 at a time —
+  2026-12-16: all 9 agents hit the Claude API rate limit. User asked to reduce agents this time: running
   render fix + world tester; walking/modes testers cancelled. Remaining areas (walking, modes, navigation, maps, game,
-  UI, mobile) get re-tested one tester at a time afterwards. Tester scratch work is in
+  UI, mobile) still to re-test afterwards. Tester scratch work is in
   the session scratchpad `qa/<area>/`. The preview server on :4317 has a 2 h limit; restart with `npx vite preview --port 4317`.
 - **Next up:** agent-doable work is exhausted. Remaining Phase 8 items need the user:
   real-GPU/phone FPS check (F3, Low vs High — now incl. MSAA cost at night and React 19), choosing a host and
