@@ -18,7 +18,7 @@
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28);
   color: #8a0f26;
   font:
-    700 13px system-ui,
+    700 0.8125rem system-ui,
     sans-serif;
   cursor: pointer;
   text-align: left;
@@ -46,7 +46,7 @@
   background: rgba(138, 15, 38, 0.92);
   color: #fff;
   font:
-    600 12px system-ui,
+    600 0.75rem system-ui,
     sans-serif;
   pointer-events: none;
 }
@@ -81,11 +81,11 @@
 }
 .game-head h2 {
   margin: 0;
-  font-size: 19px;
+  font-size: 1.1875rem;
 }
 .game-panel h3 {
   margin: 14px 0 8px;
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 .game-x {
   border: none;
@@ -97,7 +97,7 @@
 }
 .game-sub {
   color: #555;
-  font-size: 12.5px;
+  font-size: 0.7813rem;
 }
 .game-row {
   display: flex;
@@ -114,7 +114,7 @@
   background: #e31837;
   color: #fff;
   font:
-    700 13px system-ui,
+    700 0.8125rem system-ui,
     sans-serif;
   cursor: pointer;
 }
@@ -139,14 +139,14 @@
 }
 .game-quest-title {
   font-weight: 700;
-  font-size: 14.5px;
+  font-size: 0.9063rem;
 }
 .game-pct {
   margin-top: 10px;
-  font-size: 15px;
+  font-size: 0.9375rem;
 }
 .game-pct b {
-  font-size: 26px;
+  font-size: 1.625rem;
   color: #e31837;
 }
 .game-bar {
@@ -176,10 +176,10 @@
   background: #f5f5f7;
 }
 .game-stats b {
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 .game-stats span {
-  font-size: 11px;
+  font-size: 0.6875rem;
   color: #666;
 }
 .game-grid {
@@ -192,13 +192,13 @@
   border-radius: 12px;
   background: #f0f0f2;
   color: #5c5e66;
-  font-size: 12px;
+  font-size: 0.75rem;
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
 .game-ach span {
-  font-size: 11px;
+  font-size: 0.6875rem;
   line-height: 1.3;
 }
 .game-ach.on {
@@ -206,7 +206,7 @@
   color: #1d1d1f;
 }
 .game-ach-icon {
-  font-size: 22px;
+  font-size: 1.375rem;
 }
 
 .game-toasts {
@@ -231,17 +231,17 @@
   background: rgba(30, 30, 34, 0.94);
   color: #fff;
   font:
-    13px system-ui,
+    0.8125rem system-ui,
     sans-serif;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
   animation: game-toast-in 0.25s ease-out;
 }
 .game-toast-icon {
-  font-size: 24px;
+  font-size: 1.5rem;
 }
 .game-toast-text {
   color: #e4e4e8;
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 @keyframes game-toast-in {
   from {

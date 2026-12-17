@@ -34,7 +34,7 @@
   background: rgba(255, 255, 255, 0.95);
   color: var(--ui-fg);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
-  font-size: 20px;
+  font-size: 1.25rem;
   line-height: 1;
   cursor: pointer;
 }
@@ -61,7 +61,7 @@
   background: var(--ui-bg);
   color: var(--ui-fg);
   box-shadow: 0 8px 30px rgba(0, 0, 0, 0.4);
-  font-size: 15px;
+  font-size: 0.9375rem;
 }
 :root[data-contrast='high'] .set-dialog {
   border: 2px solid #000;
@@ -82,7 +82,7 @@
   border-radius: 50%;
   background: transparent;
   color: var(--ui-fg);
-  font-size: 18px;
+  font-size: 1.125rem;
   cursor: pointer;
 }
 .set-close:hover {
