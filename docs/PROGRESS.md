@@ -220,7 +220,7 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | 20 | Blob shadows + bus push-out fix | `feat/p8-life-followups` | [#32](https://github.com/shivdevwalia/Yorku_Navigator/pull/32) | merged |
 | 20 | Post-fx MSAA + seasonal tree shadows | `feat/p8-atmosphere-followups` | [#33](https://github.com/shivdevwalia/Yorku_Navigator/pull/33) | merged |
 | 21 | React 19 + R3F 9 + drei 10 + postprocessing 3 | `feat/p8-react19` | [#34](https://github.com/shivdevwalia/Yorku_Navigator/pull/34) | merged |
-| 23 | Fix black screen / slow walk / label overlap on real GPU | `feat/p8-render-fix` | — | in flight |
+| 23 | Diagnose black screen / slow walk / label overlap on real GPU | `feat/p8-render-fix` | [#35](https://github.com/shivdevwalia/Yorku_Navigator/pull/35) | draft, unmerged (diagnosis + `scripts/gpu-check.mjs`; findings in QA_REPORT.md) |
 | 22 | Shadow perf: reuse static shadow depth | `feat/p8-shadow-perf` | — | cancelled (not needed for v1) |
 | 7 | Deterministic test suite under load | `feat/p1-test-stability` | [#13](https://github.com/shivdevwalia/Yorku_Navigator/pull/13) | merged |
 
