@@ -157,7 +157,7 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   explicit `postprocessing` 6.39.6 peer; lockfile regenerated. Gzip 1024.7 → 1083.5 kB (vendor-react +20.8 kB, also
   on the 2D path; R3F+drei +16 kB; PostFx chunk +22 kB from `n8ao`, High bloom only). `?debug` draws/tris unchanged
   (Low 30 / 613k, High 34 / 758k). 621 unit tests, 39 e2e.
-- **In flight:** shadow perf (static/dynamic shadow split, `feat/p8-shadow-perf`, wave 22, launched 2026-12-16).
+- **In flight:** nothing (2026-12-16). Shadow-perf agent cancelled (user: not needed for v1).
 - **Next up:** agent-doable work is exhausted. Remaining Phase 8 items need the user:
   real-GPU/phone FPS check (F3, Low vs High — now incl. MSAA cost at night and React 19), choosing a host and
   deploying (`docs/DEPLOY.md`), custom domain, analytics choice (e.g. Plausible), testing with first-year students,
@@ -200,7 +200,7 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | 20 | Blob shadows + bus push-out fix | `feat/p8-life-followups` | [#32](https://github.com/shivdevwalia/Yorku_Navigator/pull/32) | merged |
 | 20 | Post-fx MSAA + seasonal tree shadows | `feat/p8-atmosphere-followups` | [#33](https://github.com/shivdevwalia/Yorku_Navigator/pull/33) | merged |
 | 21 | React 19 + R3F 9 + drei 10 + postprocessing 3 | `feat/p8-react19` | [#34](https://github.com/shivdevwalia/Yorku_Navigator/pull/34) | merged |
-| 22 | Shadow perf: reuse static shadow depth | `feat/p8-shadow-perf` | — | in flight |
+| 22 | Shadow perf: reuse static shadow depth | `feat/p8-shadow-perf` | — | cancelled (not needed for v1) |
 | 7 | Deterministic test suite under load | `feat/p1-test-stability` | [#13](https://github.com/shivdevwalia/Yorku_Navigator/pull/13) | merged |
 
 ## Known follow-ups
@@ -244,6 +244,7 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 - 2026-12-14: Web app (Three.js + React Three Fiber + TS + Vite). Keele campus only. Repo stays public.
 - 2026-12-14: Shared local coordinate frame — see "Coordinate frame" in CLAUDE.md.
 - 2026-12-14: User picked art style **C (Toon, ink outlines)**.
+- 2026-12-16: No more perf work for v1 (Auto quality → Low under 40 fps is enough). Shadow caching is a post-launch idea.
 - 2026-12-16: Web app only — no PWA/installable phone app. No traffic sound / arterial-roads work (user: not needed).
 - 2026-12-14: Real-GPU FPS check is deferred to the end (Phase 8 perf pass). Don't ask the user before then;
   agents keep work cheap meanwhile (Iris Xe budget) and report draw calls/tris.
