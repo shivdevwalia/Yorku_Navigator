@@ -54,6 +54,9 @@ export function DroneCamera({ world }: { world: WorldQuery }) {
 
     const setCam = (pose: Waypoint) => {
       last.current = pose;
+      drone.x = pose.pos.x;
+      drone.z = pose.pos.z;
+      drone.yaw = Math.atan2(pose.pos.x - pose.look.x, pose.pos.z - pose.look.z);
       camera.position.set(pose.pos.x, pose.pos.y, pose.pos.z);
       camera.lookAt(pose.look.x, pose.look.y, pose.look.z);
       const near = nearForAltitude(pose.pos.y - world.groundHeight(pose.pos.x, pose.pos.z));

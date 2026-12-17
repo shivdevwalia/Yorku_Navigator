@@ -5,6 +5,10 @@ export const drone = {
   /** Vertical intent −1..1 from keys (E/Space up, Q/Ctrl down) or the on-screen buttons. */
   keyUp: 0,
   touchUp: 0,
+  /** Camera ground position and look yaw while active (read-only for the maps). */
+  x: 0,
+  z: 0,
+  yaw: 0,
 };
 
 export function verticalIntent(): number {

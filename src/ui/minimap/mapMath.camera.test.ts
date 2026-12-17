@@ -19,7 +19,9 @@ describe('cameraRotation (MAP-09)', () => {
     // The follow camera recentres to yaw = heading + π.
     for (const heading of [0, 0.7, Math.PI / 2, Math.PI, -2.5]) {
       const yaw = heading + Math.PI;
-      expect(wrapAngle(cameraRotation('rotate', yaw) - viewRotation('rotate', heading))).toBeCloseTo(0);
+      expect(
+        wrapAngle(cameraRotation('rotate', yaw) - viewRotation('rotate', heading)),
+      ).toBeCloseTo(0);
     }
   });
 

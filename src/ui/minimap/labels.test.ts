@@ -20,7 +20,9 @@ describe('placeLabels', () => {
   });
 
   it('avoids reserved boxes (markers, controls)', () => {
-    const out = placeLabels([c('Under pin', 100, 100)], 400, 400, [{ x: 100, y: 95, w: 16, h: 16 }]);
+    const out = placeLabels([c('Under pin', 100, 100)], 400, 400, [
+      { x: 100, y: 95, w: 16, h: 16 },
+    ]);
     expect(out).toHaveLength(0);
   });
 

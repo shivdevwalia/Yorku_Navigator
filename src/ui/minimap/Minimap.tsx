@@ -1,19 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useGameStore } from '../../game/gameStore';
-import { usePlayerStore } from '../../player/playerStore';
 import { BigMap } from './BigMap';
 import { drawMapView } from './drawView';
 import {
   DEFAULT_ZOOM_INDEX,
   ZOOM_LEVELS,
+  cameraRotation,
   clampZoomIndex,
   needsRedraw,
   northScreenAngle,
-  viewRotation,
 } from './mapMath';
 import type { DrawState, Pt, RotationMode, Vec2 } from './mapMath';
 import { useMinimapRoute } from './useMinimapRoute';
 import { useStaticMap } from './useStaticMap';
+import { currentViewer } from './viewerState';
 import './minimap.css';
 
 export interface MinimapProps {
@@ -27,6 +27,8 @@ export interface MinimapProps {
 
 /** Longest gap between minimap frames: 30 fps. */
 const FRAME_MS = 1000 / 30;
+/** Half the visible size of the rim buttons (px): the destination edge arrow keeps clear of them. */
+const RIM_BUTTON_HALF_PX = 14;
 
 /** Game-style round minimap (bottom right). Click it to open the full-screen map. */
 export function Minimap(props: MinimapProps) {
@@ -75,13 +77,18 @@ export function Minimap(props: MinimapProps) {
       raf = requestAnimationFrame(tick);
       if (now - lastFrame < FRAME_MS - 1 || cssW === 0) return;
       const { route: r, destination: d, zoomIdx: z, mode: m } = live.current;
-      const { position, heading } = usePlayerStore.getState();
+      // Centre on the drone while flying (MAP-01); "up" is where the 3D camera looks (MAP-09).
+      const v = currentViewer();
+      const rotation = cameraRotation(m, v.cameraYaw);
       const game = useGameStore.getState();
       const collected = game.enabled ? game.save.collected : null;
+      const parkedKey = v.parked ? `${Math.round(v.parked.x)},${Math.round(v.parked.z)}` : null;
       const next: DrawState = {
-        x: position.x,
-        z: position.z,
-        heading,
+        x: v.x,
+        z: v.z,
+        heading: v.heading,
+        rotation,
+        extraKey: parkedKey,
         mPerPx: ZOOM_LEVELS[z]!,
         mode: m,
         width: cssW,
@@ -96,18 +103,19 @@ export function Minimap(props: MinimapProps) {
       if (!needsRedraw(prev, next)) return;
       lastFrame = now;
       prev = next;
-      const rotation = viewRotation(m, heading);
       drawMapView({
         ctx,
         width: cssW,
         height: cssH,
         dpr,
         shape: 'circle',
-        view: { cx: position.x, cz: position.z, rotation, mPerPx: next.mPerPx },
+        view: { cx: v.x, cz: v.z, rotation, mPerPx: next.mPerPx },
         statics,
         route: r,
         destination: d,
-        player: { x: position.x, z: position.z, heading },
+        player: { x: v.x, z: v.z, heading: v.heading, kind: v.kind },
+        parked: v.parked,
+        rimButtonPx: RIM_BUTTON_HALF_PX,
         dots: collected ? { tokens: game.collectibles, collected } : null,
       });
       if (compassRef.current) {
@@ -134,7 +142,8 @@ export function Minimap(props: MinimapProps) {
       ) {
         return;
       }
-      if (e.code === 'KeyM' && !e.ctrlKey && !e.metaKey && !e.altKey) toggleBig();
+      // While the big map is open it handles its own keys (BigMap).
+      if (e.code === 'KeyM' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) toggleBig();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -154,7 +163,12 @@ export function Minimap(props: MinimapProps) {
           title="Open full map (M)"
           onClick={toggleBig}
           onKeyDown={(e) => {
-            if (e.key === 'Enter') toggleBig();
+            // Enter and Space, like a real button (MAP-10).
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              e.stopPropagation();
+              toggleBig();
+            }
           }}
         >
           <canvas ref={canvasRef} className="minimap-canvas" />
@@ -164,13 +178,13 @@ export function Minimap(props: MinimapProps) {
           className="mm-btn mm-compass"
           aria-label={
             mode === 'rotate'
-              ? 'Map rotates with you: switch to north up'
-              : 'North up: switch to rotate with you'
+              ? 'Map turns with the camera: switch to north up'
+              : 'North up: switch to turn with the camera'
           }
           title={
             mode === 'rotate'
-              ? 'Rotating map (click for north up)'
-              : 'North up (click to rotate with you)'
+              ? 'Map turns with the camera (click for north up)'
+              : 'North up (click to turn with the camera)'
           }
           onClick={() => setMode((m) => (m === 'rotate' ? 'north' : 'rotate'))}
         >

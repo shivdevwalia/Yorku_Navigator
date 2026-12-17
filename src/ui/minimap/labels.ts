@@ -19,9 +19,7 @@ export interface LabelCandidate<T = unknown> extends Box {
 
 /** True when two centred boxes overlap once each is grown by `pad` px on every side. */
 export function boxesOverlap(a: Box, b: Box, pad = 0): boolean {
-  return (
-    Math.abs(a.x - b.x) < (a.w + b.w) / 2 + pad && Math.abs(a.y - b.y) < (a.h + b.h) / 2 + pad
-  );
+  return Math.abs(a.x - b.x) < (a.w + b.w) / 2 + pad && Math.abs(a.y - b.y) < (a.h + b.h) / 2 + pad;
 }
 
 /**
