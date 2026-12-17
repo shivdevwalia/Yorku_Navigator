@@ -306,6 +306,57 @@ function addBar(
   v(dd);
 }
 
+function segDist(p: Vec2, a: Vec2, b: Vec2): number {
+  const dx = b.x - a.x;
+  const dz = b.z - a.z;
+  const l2 = dx * dx + dz * dz;
+  const t = l2 > 0 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / l2)) : 0;
+  return Math.hypot(p.x - (a.x + dx * t), p.z - (a.z + dz * t));
+}
+
+/**
+ * Which crossings get zebra stripes: OSM often maps one crosswalk as several overlapping or fanned
+ * ways (e.g. at Pioneer Village), which drew crossed stripe sets. Longest first, a crossing is
+ * striped unless more than `maxShare` of its length lies within `minGap` metres of a crossing that is
+ * already striped (it then keeps its asphalt but no stripes). Two crosswalks that only touch at a
+ * corner both stay striped.
+ */
+export function zebraCrossings(
+  lines: readonly (readonly Vec2[])[],
+  minGap: number,
+  maxShare = 0.3,
+): boolean[] {
+  const fine = lines.map((l) => resamplePolyline(l.flatMap((p) => [p.x, p.z]), 1));
+  const len = (l: readonly Vec2[]) => {
+    let s = 0;
+    for (let i = 0; i + 1 < l.length; i++)
+      s += Math.hypot(l[i + 1]!.x - l[i]!.x, l[i + 1]!.z - l[i]!.z);
+    return s;
+  };
+  const order = lines
+    .map((l, i) => ({ i, len: len(l) }))
+    .sort((a, b) => b.len - a.len || a.i - b.i);
+  const keep = lines.map(() => false);
+  const kept: number[] = [];
+  for (const { i } of order) {
+    const pts = fine[i]!;
+    let near = 0;
+    for (const p of pts) {
+      const hit = kept.some((k) => {
+        const q = lines[k]!;
+        for (let j = 0; j + 1 < q.length; j++) if (segDist(p, q[j]!, q[j + 1]!) < minGap) return true;
+        return false;
+      });
+      if (hit) near++;
+    }
+    if (pts.length > 0 && near / pts.length <= maxShare) {
+      keep[i] = true;
+      kept.push(i);
+    }
+  }
+  return keep;
+}
+
 export interface PathGeometries {
   /** Roads and walkways (asphalt, concrete, dirt, steps). */
   surface: THREE.BufferGeometry;
@@ -323,6 +374,12 @@ export function buildPathGeometries(
   const mark = new THREE.Color(ground.mark);
   const stepBar = new THREE.Color(ground.stepBar);
   const color = new THREE.Color();
+  const crossings = paths.filter((p) => p.layer === 0 && p.kind === 'crossing');
+  const zebraOk = zebraCrossings(
+    crossings.map((p) => resamplePolyline(p.pts, 5)),
+    (PATH_STYLE.crossing?.width ?? 4) * 0.9,
+  );
+  const striped = new Set(crossings.filter((_, i) => zebraOk[i]));
   for (const path of paths) {
     if (path.layer !== 0 || path.kind === 'plaza') continue; // tunnels/bridges aren't ground; plazas are polygons
     const style = PATH_STYLE[path.kind] ?? DEFAULT_PATH;
@@ -338,6 +395,7 @@ export function buildPathGeometries(
       mesh,
     );
     if (path.kind === 'crossing') {
+      if (!striped.has(path)) continue; // overlaps a striped crossing (see zebraCrossings)
       // Zebra: stripes parallel to the walking direction, spread across the crossing's width.
       for (let o = -1.8; o <= 1.81; o += 0.9)
         addRibbon(marks, line, 0.45, o, MARK_LIFT, mark, mesh);

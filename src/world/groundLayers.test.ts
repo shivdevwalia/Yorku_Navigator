@@ -5,6 +5,7 @@ import {
   resamplePolyline,
   subdivideTriangle,
   triangulatePolygon,
+  zebraCrossings,
 } from './groundLayers';
 import { Terrain } from './terrain';
 
@@ -88,5 +89,30 @@ describe('ground layers', () => {
     // The tunnelled footway at z = 10 is not drawn.
     for (let i = 0; i < p.count; i++) expect(Math.abs(p.getZ(i) - 10)).toBeGreaterThan(1);
     expect(marks.getAttribute('position').count).toBeGreaterThan(0);
+  });
+});
+
+describe('crosswalk dedupe (WORLD-10)', () => {
+  const line = (x0: number, z0: number, x1: number, z1: number) => [
+    { x: x0, z: z0 },
+    { x: x1, z: z1 },
+  ];
+  it('stripes only one of several overlapping / fanned crossings', () => {
+    const keep = zebraCrossings(
+      [
+        line(0, 0, 16, 0), // longest: kept
+        line(0, 1, 15, 1.5), // almost the same way: dropped
+        line(2, -5, 12, 5), // fanned across the first: dropped
+      ],
+      3.6,
+    );
+    expect(keep).toEqual([true, false, false]);
+  });
+  it('keeps separate crossings and ones that only touch at a corner', () => {
+    const keep = zebraCrossings(
+      [line(0, 0, 14, 0), line(40, 0, 54, 0), line(-2, 2, -2, 16)],
+      3.6,
+    );
+    expect(keep).toEqual([true, true, true]);
   });
 });
