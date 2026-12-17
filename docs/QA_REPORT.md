@@ -17,10 +17,10 @@ switch does not work yet.
 |---|---|---|
 | Rendering / performance (user's reports) | render-fix agent (PR #35) | done (diagnosis) |
 | World visuals, life, atmosphere | QA world | done |
-| Walking, camera, collision | QA walking | running |
+| Walking, camera, collision | QA walking | done |
 | Bike + fly | QA modes | done |
 | Search, routing, navigation | QA navigation | running |
-| Minimap, full map, 2D map | QA maps | queued |
+| Minimap, full map, 2D map | QA maps | running |
 | Classes, quests, game layer | QA game | queued |
 | UI, intro, settings, accessibility | QA UI | queued |
 | Phone, tablet, touch | QA mobile | queued |
@@ -267,3 +267,61 @@ clip; auto-dismount before Ross steps with message; biking time on card; followi
 Shift ×2, E/Space up, Q/Ctrl down, 300 m ceiling and ground +3 m floor; Esc glides back exactly; no stuck keys on
 blur; rapid B/V switching; B/V ignored while typing, in Help, during intro and "Fly me there"; O during bike/fly;
 night bike on High; touch Fly/Land + bike mount.
+
+## Walking, camera, collision (QA walking tester)
+
+~40 loads × 16 season/time/quality combos, 50 building-code teleports, 192-sample camera sweep. Screenshots:
+`docs/qa/walk-*.jpg`. No console errors, no context loss. **This tester never saw the black screen** (its runs
+were in follow-camera views that WORLD-01 shows are usually fine).
+
+### WALK-01 · major · Teleport/arrival can put the player inside a building (camera inside walls)
+- `?intro=0&tutorial=0&sound=0&to=BSB`, Teleport → player at (−117.6, 20.5), inside Vari Hall, 43 m from Behavioural
+  Sciences. `?to=BU` → 0.4 m from the entrance, inside Burton, camera inside the building. `?to=CFT`, `?to=DB` →
+  camera inside, screen dark purple. Of 50 codes: 4 visibly broken, 2 more with the camera inside walls.
+- Screenshots: `docs/qa/walk-01-teleport-BSB.jpg`, `walk-01-teleport-DB.jpg`.
+
+### WALK-02 · major · Player walks through trees, benches, bike racks, bins and bus-stop signs
+- 15/15 passes went straight through (closest approach 0.0–0.07 m). Only lamp posts and shelter back walls collide
+  (`propColliders.ts`). Gap, not a regression. Screenshots: `docs/qa/walk-02-through-tree.jpg`,
+  `walk-02-through-bench.jpg`.
+
+### WALK-03 · minor · Inside a solid footprint there's no push-out
+- After a bad teleport (or "Start here") the player walks freely inside the building. 12 of 70 sampled navgraph nodes
+  lie inside outlines (Lassonde, Founders, Accolade East, Schulich, Petrie…). Can't happen by walking.
+  Screenshot: `docs/qa/walk-03-inside-lassonde.jpg`.
+
+### WALK-04 · minor · At max zoom near Vari Hall a roof slab hides most of the character
+- Camera above the roof (not inside), no occlusion handling. Screenshot: `docs/qa/walk-04-roof-occlusion.jpg`.
+
+### WALK-05 · minor · Trees: detached flat leaf shards, even on Low (= WORLD-02)
+- In winter the shards are still bright green with white patches. Screenshot: `docs/qa/walk-05-trees-winter-low.jpg`.
+
+### WALK-06 · minor · 3D labels in the top-bar band and over the character (= UI-L1)
+- "Stedman Lecture Halls", "First Student Centre" beside the search box; "…ilding" behind the title pill; faint
+  "Bergeron Centre…" label drawn over the character's head at min zoom. Screenshot: `docs/qa/walk-06-labels-fly.jpg`.
+
+### WALK-07 · minor · Debug "turbo" key `T` live in production; walking slow for 400 m routes
+- `T` triples speed (≈4.2 m/s walk, ≈12 m/s with Shift); not in help; inflates km walked and Marathon/Speedrunner.
+  Remove or gate behind `?debug`. Walk 1.37–1.40 m/s, run 3.86–4.0 m/s; `?to=SCL` = 405 m ≈ 5 min on foot.
+
+### WALK-08 · minor · Fly mode starts with the character off-screen, nothing marks it (= WORLD-03, MODE-F1)
+- After `V` the player projects to screen y=1176 (below a 900 px frame). Screenshot: `docs/qa/walk-08-fly-start.jpg`.
+
+### WALK-09 · polish · Up to 3 stacked "New place" toasts at bottom-centre cover the character.
+
+### WALK-10 · polish · Right-drag orbits but the browser context menu pops on release (`contextmenu` not prevented).
+
+### WALK-11 · polish · Character's arms clip into walls (collision radius 0.4 m < model width).
+- Screenshot: `docs/qa/walk-11-wall-overlap.jpg`.
+
+### WALK-12 · polish · Help/search don't pause movement; Esc in search needs two presses
+- With help open a held S keeps walking. With text typed, the first Esc only clears the text.
+
+### WALK-13 · polish · `?debug` reads draws=1 tris=1 on High at dusk/night (= WORLD-07).
+
+**Not conclusive:** player–vehicle collision (no vehicle passed in 6 × 20 s on roads; needs a targeted test).
+
+**Worked fine:** walk/run speeds match constants; arrows + Right Shift; opposite keys cancel; jump 0.79 m / 0.65 s,
+clean landing; wall sliding; zoom clamp 2.5–24 m; camera pulls in at walls, no clipping in a 96-sample sweep, no
+ground clipping; overview toggle; terrain following (70 nodes, 0 falls/stuck); lamp posts block; no movement while
+typing in search; keys clear on blur; resize; walking in every season/time/quality.
