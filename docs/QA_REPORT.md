@@ -20,8 +20,8 @@ switch does not work yet.
 | Walking, camera, collision | QA walking | done |
 | Bike + fly | QA modes | done |
 | Search, routing, navigation | QA navigation | running |
-| Minimap, full map, 2D map | QA maps | running |
-| Classes, quests, game layer | QA game | queued |
+| Minimap, full map, 2D map | QA maps | done |
+| Classes, quests, game layer | QA game | running |
 | UI, intro, settings, accessibility | QA UI | queued |
 | Phone, tablet, touch | QA mobile | queued |
 
@@ -325,3 +325,69 @@ were in follow-camera views that WORLD-01 shows are usually fine).
 clean landing; wall sliding; zoom clamp 2.5–24 m; camera pulls in at walls, no clipping in a 96-sample sweep, no
 ground clipping; overview toggle; terrain following (70 nodes, 0 falls/stuck); lamp posts block; no movement while
 typing in search; keys clear on blur; resize; walking in every season/time/quality.
+
+## Minimap, full map, 2D map (QA maps tester)
+
+1600×900 + 390×844 phone, real GPU. Screenshots: `docs/qa/map-*.jpg`. No page errors, no context loss.
+
+### MAP-01 · major · Minimap and big map ignore the drone in fly mode
+- `?intro=0&tutorial=0&quality=low&life=0&sound=0&time=12:00&season=summer`, `V`, fly tens of metres: minimap and
+  `M` map stay frozen at the grounded character's spawn. Should show the drone's position/heading (or "you're
+  flying"). Screenshot: `docs/qa/map-01-fly-minimap.jpg`.
+
+### MAP-02 · minor · Esc with the big map open also ends fly mode
+- Big map's Esc handler calls `preventDefault` but not `stopPropagation`. Esc should close only the map.
+
+### MAP-03 · minor · Panel hotkeys open hidden panels behind the big map
+- With `M` open, `C`/`Q`/`P` open Classes/Quests/Progress at z-index 40/45 *behind* the map and take focus; one Esc
+  closes both. `/` focuses the hidden search input. `H` and `,` do render on top (inconsistent).
+  Screenshot: `docs/qa/map-03-panel-behind-map.jpg`.
+
+### MAP-04 · major · 2D map ignores `?to=`/`?from=`; 3D→2D toggle drops the route
+- `?mode=2d&to=VH&from=SCL` → From/To empty, no route. Same after switching from 3D (with `to=SCL`) via settings.
+  Screenshot: `docs/qa/map-04-2d-no-route.jpg`.
+
+### MAP-05 · major · No-WebGL auto-fallback downloads the 3D chunks before showing 2D
+- Chrome with `--disable-3d-apis --disable-gpu`: 2D appears, but `GameCanvas`, `vendor-r3f`, `vendor-three`,
+  `labelPool`, `propSet`, `sun`, `propColliders` are all fetched first — the heaviest bundles, on the weakest
+  devices. Detect WebGL before importing the 3D chunk. (Explicit `?mode=2d` is fine.)
+
+### MAP-06 · minor · Big map has no building/street labels
+- Only unlabelled shapes; names only after a tap; tapping unnamed ground silently clears the selection.
+  Screenshot: `docs/qa/map-06-bigmap-no-labels.jpg`.
+
+### MAP-07 · minor · Big map pans without limit; far zoom-out poor
+- Min zoom: campus is a ~280–420 px square with huge collectible dots; dragging far leaves a blank screen ("Centre
+  on me" recovers). Screenshot: `docs/qa/map-07-pan-blank.jpg`.
+
+### MAP-08 · polish · Toasts draw over the full-screen map. Screenshot: `docs/qa/map-08-toast-over-map.jpg`.
+
+### MAP-09 · polish · Minimap "up" follows the character heading, not the camera
+- During a camera orbit the minimap stays heading-up while the 3D view is rotated ~90°; realigns after ~3.5 s idle.
+  May be by design, but confusing.
+
+### MAP-10 · polish · Minimap controls: 26×26 px touch targets on phone (<44 px); Space doesn't open the map from the
+focused minimap (only Enter); big map is `aria-modal` with no focus trap. Screenshot: `docs/qa/map-10-phone-minimap.jpg`.
+
+### MAP-11 · minor · 2D right-click popup: Esc doesn't close it; at the bottom-right it overflows the viewport
+(ends at y=904 of 900, adds a scrollbar, Cancel clipped). Screenshot: `docs/qa/map-11-2d-popup-overflow.jpg`.
+
+### MAP-12 · minor · 2D map gives no feedback on bad input
+- `zzzzqq` + Enter: nothing happens, no "no match". From = To = Vari Hall: "Route — 0 m · <1 min" with one step
+  instead of "You're already there".
+
+### MAP-13 · polish · 2D labels overlap (e.g. "The Pond Road Residence"/"Building C4"/"Building C2"); lots of dashed
+navgraph lines at home view. Phone 390×844: header wraps to 3 lines, map gets ~360 of 844 px, credit footer 3 lines,
+route steps below the fold. Screenshot: `docs/qa/map-13-2d-phone.jpg`.
+
+### MAP-14 · polish · Off-map destination edge arrow sits on top of the minimap "−" button.
+Screenshot: `docs/qa/map-14-arrow-over-button.jpg`.
+
+### MAP-15 · polish · `THREE.Clock` deprecation warning (= WORLD-11). MAP-16 · polish · debug overlay behind HUD (= WORLD-07).
+
+**Worked fine:** minimap rotate/north-up, 3 zooms, arrow matches the character, compass, route + destination pin +
+edge arrow, route cleared on cancel/arrival, amber collectible dots; big map open/close, pan/zoom/+−, Centre on me,
+Esc/×, resize, tap building → name, Directions; overview lines up with the big map (geometry matches); phone tap +
+pinch; 2D search/suggestions, route line, turns, step-free toggle, pan/zoom/keys/Reset, click/tap = From, right-click
+/ long-press popups, opt-in location (on/off campus, denied), credits, 2D↔3D toggle, large text/high contrast;
+`?mode=2d` never loads the 3D chunk.
