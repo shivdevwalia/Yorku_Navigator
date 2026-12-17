@@ -18,7 +18,17 @@ export interface RouteDestination {
   id?: string;
   name: string;
   centroid: XZ;
-  entrances: readonly { x: number; z: number; type?: string }[];
+  entrances: readonly { x: number; z: number; type?: string; node?: number }[];
+}
+
+/**
+ * The doors a route may end at: those joined to the walking network (`node` set), or all of them
+ * when the data has no node ids. Doors without a node are inside a neighbouring building's walls
+ * (connecting doors) or emergency exits.
+ */
+export function routableEntrances<E extends { node?: number }>(entrances: readonly E[]): E[] {
+  const joined = entrances.filter((e) => e.node !== undefined);
+  return joined.length > 0 ? joined : [...entrances];
 }
 
 export interface RouteStart {
@@ -644,12 +654,15 @@ export function planRoute(
     };
   }
 
-  const fallback = destination.entrances.length === 0;
+  const doors = routableEntrances(destination.entrances);
+  const fallback = doors.length === 0;
   const rawEntrances: { x: number; z: number; type?: string }[] = fallback
     ? [{ x: destination.centroid.x, z: destination.centroid.z }]
-    : [...destination.entrances];
+    : doors;
   const candidates: EntranceCandidate[] = [];
-  rawEntrances.forEach((e, index) => {
+  rawEntrances.forEach((e, i) => {
+    // Index into `destination.entrances` (the doors list may be filtered).
+    const index = fallback ? i : destination.entrances.indexOf(e);
     const snap = graph.nearestPointOnEdge(e.x, e.z, { maxDistance: maxSnap, accept });
     if (snap)
       candidates.push({

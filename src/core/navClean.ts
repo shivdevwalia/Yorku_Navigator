@@ -1,0 +1,508 @@
+/**
+ * Makes the walking network match the 3D world: the world has no interiors and its walls are solid,
+ * so any navgraph edge that runs through a solid building footprint (OSM indoor corridors, passages
+ * mapped through a building, paths that cut a corner) would lead the player into a wall.
+ *
+ *  1. Curved edges are split at their curve points, so each piece is a straight segment.
+ *  2. Pieces running more than `minDepth` inside a solid footprint (see `walkable.ts`) are removed.
+ *  3. Pieces of the network cut off by step 2 are joined back to the main network by short straight
+ *     `connector` links that stay outside every footprint; what still cannot be joined is dropped.
+ *  4. Every building entrance whose node was dropped is snapped again to the main network by a clear
+ *     straight link (a new entrance node + `connector`), so doors stay reachable from outside.
+ *  5. Straight pieces are merged back into curved edges (`pts`) and the nodes renumbered.
+ *
+ * Pure: operates on the JSON shapes of `navgraph.json` / `buildings.json` (docs/DATA_FORMAT.md).
+ */
+import type { SolidIndex } from './walkable';
+
+export interface RawNavNode {
+  id: number;
+  x: number;
+  z: number;
+  y?: number;
+  /** Building id for entrance nodes. */
+  b?: string;
+}
+
+export interface RawNavEdge {
+  a: number;
+  b: number;
+  length: number;
+  kind: string;
+  stepFree: boolean;
+  layer?: number;
+  pts?: number[];
+}
+
+export interface RawNavGraph {
+  version?: number;
+  frame?: unknown;
+  nodes: RawNavNode[];
+  edges: RawNavEdge[];
+  [key: string]: unknown;
+}
+
+/** A building entrance as stored in `buildings.json` (only the fields used here). */
+export interface RawEntrance {
+  x: number;
+  z: number;
+  type?: string;
+  node?: number;
+  [key: string]: unknown;
+}
+
+export interface RawBuildingEntrances {
+  id: string;
+  entrances: RawEntrance[];
+}
+
+export interface CleanOptions {
+  /** A piece is blocked when it runs deeper than this (m) inside a footprint... (default 0.5) */
+  minDepth?: number;
+  /** ...for more than this many metres (default 0.5). */
+  maxInside?: number;
+  /** Longest link (m) used to join a cut-off piece of network back (default 25). */
+  maxLink?: number;
+  /** Longest link (m) from a door to the network (default 80, as in the pipeline). */
+  maxEntranceLink?: number;
+  /** Cut-off pieces shorter than this in total (m) and without an entrance are just dropped (default 15). */
+  minFragment?: number;
+}
+
+export interface CleanReport {
+  removedPieces: number;
+  removedLength: number;
+  links: number;
+  droppedFragments: number;
+  droppedLength: number;
+  resnappedEntrances: number;
+  unreachableEntrances: number;
+  nodesBefore: number;
+  nodesAfter: number;
+  edgesBefore: number;
+  edgesAfter: number;
+}
+
+interface WNode {
+  x: number;
+  z: number;
+  y?: number;
+  b?: string;
+  /** Inserted at a curve point (may be merged back into `pts`). */
+  curve: boolean;
+  /** Original node id (for entrance bookkeeping). */
+  orig?: number;
+}
+
+interface WEdge {
+  a: number;
+  b: number;
+  length: number;
+  kind: string;
+  stepFree: boolean;
+  layer?: number;
+  /** Original edge index; pieces with the same origin may be merged back together. */
+  origin: number;
+  alive: boolean;
+}
+
+const ENTRANCE_NO_NODE = new Set(['emergency', 'exit']);
+
+export function cleanNavGraph(
+  nav: RawNavGraph,
+  buildings: RawBuildingEntrances[],
+  solids: SolidIndex,
+  options: CleanOptions = {},
+): { nav: RawNavGraph; report: CleanReport } {
+  const minDepth = options.minDepth ?? 0.5;
+  const maxInside = options.maxInside ?? 0.5;
+  const maxLink = options.maxLink ?? 25;
+  const maxEntranceLink = options.maxEntranceLink ?? 80;
+  const minFragment = options.minFragment ?? 15;
+
+  // -- 1. straight pieces ----------------------------------------------------------------------
+  const nodes: WNode[] = nav.nodes.map((n) => ({
+    x: n.x,
+    z: n.z,
+    ...(n.y !== undefined ? { y: n.y } : {}),
+    ...(n.b !== undefined ? { b: n.b } : {}),
+    curve: false,
+    orig: n.id,
+  }));
+  const edges: WEdge[] = [];
+  nav.edges.forEach((e, ei) => {
+    const chain = [e.a];
+    const na = nodes[e.a]!;
+    const nb = nodes[e.b]!;
+    const pts = e.pts ?? [];
+    const coords: [number, number][] = [[na.x, na.z]];
+    for (let k = 0; k + 1 < pts.length; k += 2) coords.push([pts[k]!, pts[k + 1]!]);
+    coords.push([nb.x, nb.z]);
+    let total = 0;
+    for (let i = 1; i < coords.length; i++)
+      total += Math.hypot(coords[i]![0] - coords[i - 1]![0], coords[i]![1] - coords[i - 1]![1]);
+    let acc = 0;
+    for (let i = 1; i < coords.length - 1; i++) {
+      acc += Math.hypot(coords[i]![0] - coords[i - 1]![0], coords[i]![1] - coords[i - 1]![1]);
+      const f = total > 0 ? acc / total : 0;
+      const y = na.y !== undefined && nb.y !== undefined ? na.y + f * (nb.y - na.y) : undefined;
+      nodes.push({ x: coords[i]![0], z: coords[i]![1], ...(y !== undefined ? { y } : {}), curve: true });
+      chain.push(nodes.length - 1);
+    }
+    chain.push(e.b);
+    const scale = total > 0 ? e.length / total : 1;
+    for (let i = 1; i < chain.length; i++) {
+      const a = nodes[chain[i - 1]!]!;
+      const b = nodes[chain[i]!]!;
+      edges.push({
+        a: chain[i - 1]!,
+        b: chain[i]!,
+        length: Math.hypot(b.x - a.x, b.z - a.z) * scale,
+        kind: e.kind,
+        stepFree: e.stepFree,
+        ...(e.layer !== undefined ? { layer: e.layer } : {}),
+        origin: ei,
+        alive: true,
+      });
+    }
+  });
+
+  const report: CleanReport = {
+    removedPieces: 0,
+    removedLength: 0,
+    links: 0,
+    droppedFragments: 0,
+    droppedLength: 0,
+    resnappedEntrances: 0,
+    unreachableEntrances: 0,
+    nodesBefore: nav.nodes.length,
+    nodesAfter: 0,
+    edgesBefore: nav.edges.length,
+    edgesAfter: 0,
+  };
+
+  // -- 2. remove pieces inside solids ------------------------------------------------------------
+  for (const e of edges) {
+    const a = nodes[e.a]!;
+    const b = nodes[e.b]!;
+    if (solids.insideLength(a.x, a.z, b.x, b.z, minDepth) > maxInside) {
+      e.alive = false;
+      report.removedPieces++;
+      report.removedLength += e.length;
+    }
+  }
+
+  /** A straight link between two points that never goes deeper than 0.3 m into a footprint. */
+  const clearLink = (ax: number, az: number, bx: number, bz: number): boolean =>
+    solids.insideLength(ax, az, bx, bz, 0.3, 0.2) === 0;
+
+  let nextOrigin = nav.edges.length;
+  const addLink = (a: number, b: number, kind = 'connector'): void => {
+    const na = nodes[a]!;
+    const nb = nodes[b]!;
+    edges.push({
+      a,
+      b,
+      length: Math.hypot(nb.x - na.x, nb.z - na.z),
+      kind,
+      stepFree: true,
+      origin: nextOrigin++,
+      alive: true,
+    });
+    report.links++;
+  };
+
+  /** Splits a live piece at parameter t; returns the new node (or an endpoint when t is ~0/1). */
+  const splitAt = (ei: number, t: number): number => {
+    const e = edges[ei]!;
+    const a = nodes[e.a]!;
+    const b = nodes[e.b]!;
+    const len = Math.hypot(b.x - a.x, b.z - a.z);
+    if (t * len < 0.3) return e.a;
+    if ((1 - t) * len < 0.3) return e.b;
+    const y = a.y !== undefined && b.y !== undefined ? a.y + t * (b.y - a.y) : undefined;
+    nodes.push({ x: a.x + t * (b.x - a.x), z: a.z + t * (b.z - a.z), ...(y !== undefined ? { y } : {}), curve: false });
+    const m = nodes.length - 1;
+    const second: WEdge = { ...e, a: m, b: e.b, length: e.length * (1 - t) };
+    e.b = m;
+    e.length = e.length * t;
+    edges.push(second);
+    return m;
+  };
+
+  // Components over live pieces.
+  const components = (): { label: Int32Array; size: Float64Array; main: number } => {
+    const adj: number[][] = nodes.map(() => []);
+    edges.forEach((e, i) => {
+      if (!e.alive) return;
+      adj[e.a]!.push(i);
+      adj[e.b]!.push(i);
+    });
+    const label = new Int32Array(nodes.length).fill(-1);
+    const sizes: number[] = [];
+    let count = 0;
+    for (let s = 0; s < nodes.length; s++) {
+      if (label[s] !== -1 || adj[s]!.length === 0) continue;
+      let len = 0;
+      const stack = [s];
+      label[s] = count;
+      while (stack.length) {
+        const u = stack.pop()!;
+        for (const ei of adj[u]!) {
+          const e = edges[ei]!;
+          const v = e.a === u ? e.b : e.a;
+          if (e.a === u) len += e.length;
+          if (label[v] === -1) {
+            label[v] = count;
+            stack.push(v);
+          }
+        }
+      }
+      sizes.push(len);
+      count++;
+    }
+    let main = 0;
+    sizes.forEach((l, i) => {
+      if (l > sizes[main]!) main = i;
+    });
+    return { label, size: Float64Array.from(sizes), main };
+  };
+
+  /** Nearest point (on a live piece whose node `a` has label `target`) to (x, z) with a clear link. */
+  const nearestClear = (
+    x: number,
+    z: number,
+    label: Int32Array,
+    target: number,
+    maxD: number,
+  ): { edge: number; t: number; d: number } | null => {
+    const cand: { edge: number; t: number; d: number }[] = [];
+    edges.forEach((e, i) => {
+      if (!e.alive || label[e.a] !== target) return;
+      const a = nodes[e.a]!;
+      const b = nodes[e.b]!;
+      const dx = b.x - a.x;
+      const dz = b.z - a.z;
+      const len2 = dx * dx + dz * dz;
+      let t = len2 > 0 ? ((x - a.x) * dx + (z - a.z) * dz) / len2 : 0;
+      t = Math.max(0, Math.min(1, t));
+      const d = Math.hypot(a.x + t * dx - x, a.z + t * dz - z);
+      if (d <= maxD) cand.push({ edge: i, t, d });
+    });
+    cand.sort((p, q) => p.d - q.d);
+    for (const c of cand.slice(0, 40)) {
+      const e = edges[c.edge]!;
+      const a = nodes[e.a]!;
+      const b = nodes[e.b]!;
+      const px = a.x + c.t * (b.x - a.x);
+      const pz = a.z + c.t * (b.z - a.z);
+      if (clearLink(x, z, px, pz)) return c;
+    }
+    return null;
+  };
+
+  // -- 3. join cut-off pieces back -------------------------------------------------------------
+  const hasEntrance = (label: Int32Array, comp: number): boolean =>
+    nodes.some((n, i) => label[i] === comp && n.b !== undefined);
+  for (let round = 0; round < 50; round++) {
+    const { label, size, main } = components();
+    let joined = false;
+    for (let c = 0; c < size.length; c++) {
+      if (c === main) continue;
+      if (size[c]! < minFragment && !hasEntrance(label, c)) continue;
+      // Best clear link from any node of the fragment to the main network.
+      let best: { from: number; edge: number; t: number; d: number } | null = null;
+      for (let i = 0; i < nodes.length; i++) {
+        if (label[i] !== c) continue;
+        if (solids.depth(nodes[i]!.x, nodes[i]!.z) > 0.3) continue;
+        const hit = nearestClear(nodes[i]!.x, nodes[i]!.z, label, main, best ? Math.min(best.d, maxLink) : maxLink);
+        if (hit && (!best || hit.d < best.d)) best = { from: i, ...hit };
+      }
+      if (best) {
+        const m = splitAt(best.edge, best.t);
+        if (m !== best.from) addLink(best.from, m);
+        joined = true;
+        break; // labels changed: recompute
+      }
+    }
+    if (!joined) break;
+  }
+
+  // Drop everything not in the main network.
+  {
+    const { label, size, main } = components();
+    for (const e of edges) {
+      if (e.alive && label[e.a] !== main) {
+        e.alive = false;
+        report.droppedLength += e.length;
+      }
+    }
+    report.droppedFragments = size.length - 1;
+  }
+
+  // -- 4. doors -----------------------------------------------------------------------------------
+  const { label: finalLabel, main: finalMain } = components();
+  const inMain = (i: number): boolean => finalLabel[i] === finalMain;
+  // Node index by original id (entrances refer to original node ids).
+  const byOrig = new Map<number, number>();
+  nodes.forEach((n, i) => {
+    if (n.orig !== undefined) byOrig.set(n.orig, i);
+  });
+  const entranceNode = new Map<RawEntrance, number | null>();
+  for (const b of buildings) {
+    for (const e of b.entrances) {
+      if (e.node === undefined) {
+        entranceNode.set(e, null);
+        continue;
+      }
+      const cur = byOrig.get(e.node);
+      if (cur !== undefined && inMain(cur)) {
+        entranceNode.set(e, cur);
+        continue;
+      }
+      // Re-snap: a new node at the door, linked to the nearest clear point of the network.
+      const hit = nearestClear(e.x, e.z, finalLabel, finalMain, maxEntranceLink);
+      if (!hit || ENTRANCE_NO_NODE.has(e.type ?? '')) {
+        entranceNode.set(e, null);
+        if (!ENTRANCE_NO_NODE.has(e.type ?? '')) report.unreachableEntrances++;
+        continue;
+      }
+      const m = splitAt(hit.edge, hit.t);
+      finalLabel[m] = finalMain;
+      let door: number;
+      if (hit.d < 0.3) door = m;
+      else {
+        nodes.push({ x: e.x, z: e.z, ...(nodes[m]!.y !== undefined ? { y: nodes[m]!.y } : {}), curve: false });
+        door = nodes.length - 1;
+        addLink(door, m);
+      }
+      nodes[door]!.b = b.id;
+      entranceNode.set(e, door);
+      report.resnappedEntrances++;
+    }
+  }
+  // Entrance tags on nodes that are gone (or no longer an entrance of anything) are cleared below.
+
+  // -- 5. merge curve pieces back, renumber ---------------------------------------------------------
+  const live = edges.filter((e) => e.alive);
+  const deg = new Int32Array(nodes.length);
+  for (const e of live) {
+    deg[e.a]!++;
+    deg[e.b]!++;
+  }
+  const keepNode = (i: number): boolean => deg[i]! > 0 && (!nodes[i]!.curve || deg[i] !== 2 || nodes[i]!.b !== undefined);
+  // Pieces around each mergeable curve node.
+  const incident: number[][] = nodes.map(() => []);
+  live.forEach((e, i) => {
+    incident[e.a]!.push(i);
+    incident[e.b]!.push(i);
+  });
+  const used = new Uint8Array(live.length);
+  const outNodes: RawNavNode[] = [];
+  const newId = new Int32Array(nodes.length).fill(-1);
+  const idOf = (i: number): number => {
+    if (newId[i] === -1) {
+      const n = nodes[i]!;
+      newId[i] = outNodes.length;
+      outNodes.push({
+        id: outNodes.length,
+        x: round2(n.x),
+        z: round2(n.z),
+        ...(n.y !== undefined ? { y: round2(n.y) } : {}),
+      });
+    }
+    return newId[i]!;
+  };
+  // Keep the original node order first (stable ids for the untouched part of the network).
+  for (let i = 0; i < nodes.length; i++) if (keepNode(i) && !nodes[i]!.curve) idOf(i);
+  const outEdges: RawNavEdge[] = [];
+  const isKept = Uint8Array.from(nodes, (_, i) => (keepNode(i) ? 1 : 0));
+  /** Walks from kept node `from` along piece `ei` through merge nodes to the next kept node. */
+  const emitChain = (from: number, ei: number): void => {
+    const pts: number[] = [];
+    let length = 0;
+    let cur = from;
+    const first = live[ei]!;
+    for (;;) {
+      used[ei] = 1;
+      const e = live[ei]!;
+      length += e.length;
+      cur = e.a === cur ? e.b : e.a;
+      if (isKept[cur]) break;
+      const k = incident[cur]!.find((j) => !used[j]);
+      if (k === undefined) {
+        isKept[cur] = 1; // closed loop of curve points: keep this one
+        break;
+      }
+      pts.push(round2(nodes[cur]!.x), round2(nodes[cur]!.z));
+      ei = k;
+    }
+    const a = idOf(from);
+    const b = idOf(cur);
+    if (a === b) return;
+    const pa = outNodes[a]!;
+    const pb = outNodes[b]!;
+    const straight = Math.hypot(pb.x - pa.x, pb.z - pa.z);
+    const out: RawNavEdge = {
+      a,
+      b,
+      length: ceil2(Math.max(length, straight)),
+      kind: first.kind,
+      stepFree: first.stepFree,
+    };
+    if (first.layer !== undefined) out.layer = first.layer;
+    if (pts.length) out.pts = pts;
+    if (out.a > out.b) {
+      // Canonical direction (a < b), so running the step again gives the same file.
+      [out.a, out.b] = [out.b, out.a];
+      if (out.pts) {
+        const rev: number[] = [];
+        for (let k = out.pts.length - 2; k >= 0; k -= 2) rev.push(out.pts[k]!, out.pts[k + 1]!);
+        out.pts = rev;
+      }
+    }
+    outEdges.push(out);
+  };
+  for (let pass = 0; pass < 2; pass++) {
+    for (let i = 0; i < nodes.length; i++) {
+      if (!isKept[i]) continue;
+      for (const ei of incident[i]!) if (!used[ei]) emitChain(i, ei);
+    }
+    // Anything left is a loop made only of curve points: keep one node of it and go again.
+    const rest = live.findIndex((_, i) => !used[i]);
+    if (rest < 0) break;
+    isKept[live[rest]!.a] = 1;
+    pass = -1;
+  }
+
+  // Stable order (so running the step again gives the same file).
+  outEdges.sort((p, q) => Math.min(p.a, p.b) - Math.min(q.a, q.b) || Math.max(p.a, p.b) - Math.max(q.a, q.b) || p.length - q.length);
+
+  // Entrance tags: exactly the nodes that entrances point at.
+  for (const b of buildings) {
+    for (const e of b.entrances) {
+      const n = entranceNode.get(e);
+      if (n === null || n === undefined || newId[n] === -1) {
+        delete e.node;
+        continue;
+      }
+      e.node = newId[n]!;
+      outNodes[newId[n]!]!.b = b.id;
+    }
+  }
+
+  report.nodesAfter = outNodes.length;
+  report.edgesAfter = outEdges.length;
+  report.removedLength = Math.round(report.removedLength);
+  report.droppedLength = Math.round(report.droppedLength);
+  return { nav: { ...nav, nodes: outNodes, edges: outEdges }, report };
+}
+
+/** Rounds up to 0.01 m (lengths must never drop below the straight distance). */
+function ceil2(v: number): number {
+  return Math.ceil(v * 100 - 1e-6) / 100;
+}
+
+function round2(v: number): number {
+  return Math.round(v * 100) / 100;
+}

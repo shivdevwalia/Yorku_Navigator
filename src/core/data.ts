@@ -48,6 +48,14 @@ export interface NavEdgeData {
   length: number;
   kind: EdgeKind;
   stepFree: boolean;
+  /**
+   * Intermediate polyline vertices between `a` and `b` as `[x0, z0, x1, z1, ...]` (the curve of the
+   * path). Absent for straight edges. `NavGraph` splits curved edges at these vertices so routes
+   * follow the real path instead of cutting the chord.
+   */
+  pts?: number[];
+  /** OSM `layer` when non-zero (negative = tunnel, positive = bridge). */
+  layer?: number;
 }
 
 export interface NavGraphData {
@@ -60,6 +68,12 @@ export interface Entrance {
   z: number;
   type: string;
   synthetic?: boolean;
+  /**
+   * Navgraph node of the door (see docs/DATA_FORMAT.md). Absent for doors that cannot be reached
+   * from outside (connecting doors between joined buildings, emergency exits); routing skips those
+   * when the building has any door with a node.
+   */
+  node?: number;
 }
 
 export interface XZ {
@@ -219,7 +233,19 @@ export function parseNavGraph(raw: unknown): ParseResult<NavGraphData> {
     const kind = normalizeEdgeKind(e.kind ?? e.type);
     const stepFree =
       readBool(firstDefined(e.stepFree, e.step_free, e.accessible)) ?? kind !== 'steps';
-    edges.push({ a, b, length, kind, stepFree });
+    const edge: NavEdgeData = { a, b, length, kind, stepFree };
+    if (Array.isArray(e.pts) && e.pts.length >= 2) {
+      const pts: number[] = [];
+      for (let k = 0; k + 1 < e.pts.length; k += 2) {
+        const x = finiteNumber(e.pts[k]);
+        const z = finiteNumber(e.pts[k + 1]);
+        if (x !== undefined && z !== undefined) pts.push(x, z);
+      }
+      if (pts.length > 0) edge.pts = pts;
+    }
+    const layer = finiteNumber(e.layer);
+    if (layer !== undefined && layer !== 0) edge.layer = layer;
+    edges.push(edge);
   });
 
   return { data: { nodes, edges }, warnings };
@@ -252,6 +278,8 @@ function readEntrances(v: unknown): Entrance[] {
     const rec = isRecord(e) ? e : {};
     const entrance: Entrance = { x: p.x, z: p.z, type: nonEmptyString(rec.type) ?? 'yes' };
     if (rec.synthetic === true) entrance.synthetic = true;
+    const node = finiteNumber(rec.node);
+    if (node !== undefined) entrance.node = node;
     out.push(entrance);
   }
   return out;
