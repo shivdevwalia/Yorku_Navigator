@@ -119,7 +119,7 @@ float bNoise(vec2 p) {
   } else if (part > 5.5) {
     diffuseColor.rgb = wall; // rooftop box
   } else {
-    vec3 N = normalize(vBNormal);
+    vec3 N = normalize(vBNormal + vec3(0.0, 1e-6, 0.0)); // never normalize a zero vector
     vec2 tangent = vec2(-N.z, N.x);
     float u = dot(vBPos.xz, tangent);
     float h = vBPos.y - vBInfo.y;
@@ -137,9 +137,12 @@ float bNoise(vec2 p) {
       // Institutions: wide strip windows (unless it is a curtain wall); commercial: regular bays.
       if (cls < 1.5 && style < 1.5) { pitch = 3.6; ww = 0.88; wh = 0.46; sill = 0.30; }
     }
-    bool ground = h < gfH;
+    // Houses have no storefront row (gfH = 0): never treat them as "ground", or the wall just below the
+    // footprint base (h < 0) would divide by zero here and write NaN, which the night bloom spreads
+    // over the whole frame (QA WORLD-01, the black screen).
+    bool ground = gfH > 0.0 && h < gfH;
     float gp = 4.2;
-    vec2 cell = ground ? vec2(u / gp, h / gfH) : vec2(u / pitch, (h - gfH) / floorH);
+    vec2 cell = ground ? vec2(u / gp, h / max(gfH, 1.0)) : vec2(u / pitch, (h - gfH) / floorH);
     vec2 f = fract(cell);
     float cww = ground ? 0.92 : ww;
     float cwh = ground ? 0.74 : wh;
@@ -173,7 +176,7 @@ float bNoise(vec2 p) {
     diffuseColor.rgb = mix(w, glass, winMask * uGlassStr);
   }
   // Snow settles on everything that faces up (flat and pitched roofs, parapet caps).
-  float up = smoothstep(0.5, 0.8, normalize(vBNormal).y);
+  float up = smoothstep(0.5, 0.8, normalize(vBNormal + vec3(0.0, 1e-6, 0.0)).y);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.95, 0.97, 1.0), up * uSnow * 0.93);
 }`,
       )
@@ -187,7 +190,7 @@ if (abs(vBInfo.x - uHighlight) < 0.5) {
 }`,
       );
   };
-  material.customProgramCacheKey = () => 'yorku-building-v5';
+  material.customProgramCacheKey = () => 'yorku-building-v6';
 
   const width = b.outline.width;
   const outlineScale = { value: 1 };
