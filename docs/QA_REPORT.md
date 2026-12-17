@@ -19,10 +19,10 @@ switch does not work yet.
 | World visuals, life, atmosphere | QA world | done |
 | Walking, camera, collision | QA walking | done |
 | Bike + fly | QA modes | done |
-| Search, routing, navigation | QA navigation | running |
+| Search, routing, navigation | QA navigation | done |
 | Minimap, full map, 2D map | QA maps | done |
 | Classes, quests, game layer | QA game | running |
-| UI, intro, settings, accessibility | QA UI | queued |
+| UI, intro, settings, accessibility | QA UI | running |
 | Phone, tablet, touch | QA mobile | queued |
 
 ## User's own reports (2026-12-16, real laptop, production build)
@@ -391,3 +391,81 @@ Esc/×, resize, tap building → name, Directions; overview lines up with the bi
 pinch; 2D search/suggestions, route line, turns, step-free toggle, pan/zoom/keys/Reset, click/tap = From, right-click
 / long-press popups, opt-in location (on/off campus, denied), credits, 2D↔3D toggle, large text/high contrast;
 `?mode=2d` never loads the 3D chunk.
+
+## Search, routing, navigation (QA navigation tester)
+
+25+ scenarios, 27 destinations from spawn, ~140 routes from 4 starts checked for geometry. A bot drove the
+character (Shift-run ~4 m/s). ~56–60 fps at noon. Screenshots: `docs/qa/nav-*.jpg`.
+
+### NAV-01 · blocker · Routes run through building walls, so the character can't follow them
+- `?intro=0&tutorial=0&quality=low&time=12:00&to=R`, Go, walk the ribbon: stuck at 8 m of 85, pinned on the
+  Behavioural Sciences door (~(-114.4, 29.7)). HUD keeps saying "Turn left near Behavioural Sciences"; lateral
+  distance 0 → no reroute → stuck forever.
+- Walked results: spawn → Ross / First Student Centre / Scott Library / Curtis / York Lanes: stuck at 8 m; spawn →
+  Central Square: stuck at 22 of 327 m; York U station → Scott: stuck at 109 of 657 m; station → Winters: 183 of
+  342 m; Scott → Tait McKenzie: 331 of 438 m. Only Scott → Lassonde completed.
+- Cause: **98 of 141 planned routes have >1.5 m inside a building footprint** (26 of 27 from spawn), often tens of
+  metres (Behavioural Sciences 24 m, York Lanes 82–150 m, First Student Centre 76 m, Ross 180 m, Calumet 43–55 m,
+  CFT 70 m). The navgraph includes OSM indoor/passage footways, but the world has no interiors and walls are
+  solid.
+- Fix options: drop or heavily penalize navgraph edges inside solid footprints (except mapped real passages, which
+  then need openings in the collision); or make those passages walkable (doors + hollow collision); add a pipeline
+  check that no edge crosses a solid footprint; also reroute when the player makes no progress for N seconds.
+- Screenshots: `docs/qa/nav-01-stuck-central-square.jpg`, `nav-01-stuck-station-scott.jpg`,
+  `nav-01-route-through-building.jpg`. Related: MODE-17, WALK-01, WALK-03.
+
+### NAV-02 · major · "Go (take me there)" / building start can wedge the player (can't move)
+- Search `Curtis Lecture Halls`, Start from → Lassonde Building, Go (take me there): teleported to (-265.4, -13.2),
+  speed 0, camera wedged against the wall. 1 of 5 building/station starts. Screenshot:
+  `docs/qa/nav-02-wedged-start.jpg`.
+
+### NAV-03 · major · Camera collapses into the character's head when pinned against a wall
+- Every wall pin (NAV-01/02): screen is mostly head and back. Keep a minimum distance or fade the character.
+
+### NAV-04 · major · Room numbers can't be searched in the search bar
+- `/` + `CLH 110`, `CLH110`, `R S137`, `VH A`, `DB 0016`, `LAS 1002`, `ACE 102`, `TEL 0001`, `110` → "No match".
+  Rooms only work via `?class=` and My classes. `?to=CLH%20110` silently does nothing.
+
+### NAV-05 · minor · Searching the spawn building (Vari Hall) "arrives" instantly
+- Arrival radius 12 m, spawn 8 m from the entrance → confetti + "You've arrived" at once, card never shows, can't
+  set "Start from". Likely the first thing users search. Same for `?class=VH%20A`. Screenshot:
+  `docs/qa/nav-05-instant-arrival.jpg`.
+
+### NAV-06 · minor · Wrong compass word: spawn → Lassonde says "Head west" but the first 19 m go NNW.
+
+### NAV-07 · minor · Search recall and ranking
+- No match: `Computer Science`, `Bookstore`, `Registrar`, `Starbucks`, `Tim Hortons`, `Founders College Residence`,
+  `KN`; `Pool` doesn't find Tait McKenzie.
+- Exact code hits followed by fuzzy noise (`STC` + "York University | Pioneer Village"; `TEL` + Keele Pumping Station,
+  Observatory; `LAS` + Assiniboine addresses; `hall` → Goldfarb Gallery; `stacie` → 8 hits incl. Sobeys Stadium).
+- Duplicate-looking rows: "Pioneer Village" ×3, "York University" ×3, "Stong Residence" ×2.
+
+### NAV-08 · minor · Empty-box suggestions are the biggest buildings by area (Sobeys Stadium, Toronto Track & Field…),
+not useful ones (Vari Hall, Scott Library absent). Screenshot: `docs/qa/nav-08-empty-suggestions.jpg`.
+
+### NAV-09 · minor · Long detours: spawn → Central Square 327 m vs 136 m straight (2.4×); → Scott 404 vs 200 m (2.0×);
+→ Curtis 1.64×; → Dahdaleh 1.59×. Probably tied to NAV-01. Screenshot: `docs/qa/nav-09-detour-central-square.jpg`.
+
+### NAV-10 · minor · "Skip flyover (Esc)" overlaps Bike/Fly buttons (= MODE-08).
+
+### NAV-11 · minor · "Floor ~N" missing for 4-digit rooms (`LAS 1002`, `DB 4001`, `VH 1152`), `HNE 030`, `CLH 1`,
+`CLH 110A`; `CLH 9999` accepted without complaint. 3-digit rooms work.
+
+### NAV-12 · polish · Invalid deep links fail silently (`?to=zzzz`, `?class=garbage`, `?from=ZZZ`…); garbage stays in
+the URL; empty `to=` left behind. Show a small "couldn't find …" message.
+
+### NAV-13 · polish · HUD shows stale "In 720 m, arrive at …" for one tick right after a reroute (1 of 5).
+
+### NAV-14 · polish · 300-char no-match query makes the "No match for …" box scroll horizontally.
+Screenshot: `docs/qa/nav-14-long-query.jpg`.
+
+### NAV-15 · polish · Card shows only the current mode's time (walk or bike), not both.
+
+### NAV-16 · polish · `?debug` overlay behind the HUD buttons (= WORLD-07).
+
+**Worked fine:** search by name/code/alias/typo (`scot libary`, `vari hal`, `lasonde`…), case/accents, safe with
+garbage/XSS/emoji; `R` ranks Ross first; keyboard nav of suggestions incl. `aria-activedescendant`; Enter/Esc/blur;
+hotkeys off while typing; card distance/time, Floor ~N for 3-digit rooms, step-free toggle + `?stepfree=1`; Cancel;
+Teleport (3 m from entrance); Fly me there; Start from (my position, stations, any building); deep links by code,
+name, alias, OSM id; `?class=` for common formats; HUD countdown; step icons; reroute after ~2 s at >25 m off route
+(chains); arrival banner/confetti/toast; ribbon visible at street level; phone layout of search/card/HUD.
