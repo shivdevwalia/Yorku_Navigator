@@ -157,7 +157,7 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   explicit `postprocessing` 6.39.6 peer; lockfile regenerated. Gzip 1024.7 → 1083.5 kB (vendor-react +20.8 kB, also
   on the 2D path; R3F+drei +16 kB; PostFx chunk +22 kB from `n8ao`, High bloom only). `?debug` draws/tris unchanged
   (Low 30 / 613k, High 34 / 758k). 621 unit tests, 39 e2e.
-- **In flight:** URGENT render fix (`feat/p8-render-fix`, wave 23): user's first real-GPU run (Iris Xe, prod build) showed a
+- **In flight:** nothing (2026-12-17). Was: URGENT render fix (`feat/p8-render-fix`, wave 23): user's first real-GPU run (Iris Xe, prod build) showed a
   black 3D canvas, glitches, very slow walking, 3D labels overlapping the top bar. Agent bisects #32/#33 (MSAA)/#34
   (React 19 / postprocessing 3) on the real GPU and fixes. Shadow-perf agent cancelled (user: not needed for v1).
   Also in flight: QA swarm (8 read-only Sonnet testers, real-GPU headed Chrome against the prod build on
@@ -167,6 +167,10 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   render fix + world tester; walking/modes testers cancelled. Remaining areas (walking, modes, navigation, maps, game,
   UI, mobile) still to re-test afterwards. Tester scratch work is in
   the session scratchpad `qa/<area>/`. The preview server on :4317 has a 2 h limit; restart with `npx vite preview --port 4317`.
+- **QA DONE 2026-12-17 → next session: work from [docs/QA_REPORT.md](QA_REPORT.md)** (summary + fix order at the
+  top; ~120 findings incl. 3 blockers: black screen on High at night, routes through buildings, fly drag-to-look).
+  Screenshots in `docs/qa/`. Draft PR #35 has the render diagnosis + `scripts/gpu-check.mjs` (unmerged). Nothing in
+  flight; preview server stopped.
 - **OVERNIGHT 2026-12-16 (user asleep): diagnosis only, no fixes merged.** Render-fix agent told to stop and write a
   diagnosis in its draft PR (`feat/p8-render-fix`, leave unmerged). QA testers run 2 at a time (world → walking,
   modes, navigation, maps, game, UI, mobile), resumed in their own threads. All findings go to **docs/QA_REPORT.md**;

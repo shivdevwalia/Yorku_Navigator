@@ -11,6 +11,37 @@ How to start: read this file, then the draft [PR #35](https://github.com/shivdev
 time/quality/season, frame times, screenshots), and the full render diagnosis. Its `--toggle=1` runtime quality
 switch does not work yet.
 
+## Summary and recommended fix order
+
+All 8 areas were tested on 2026-12-16/17, plus a render diagnosis (PR #35). There are about 120 findings: 3 blockers,
+about 30 major, and the rest minor/polish. Duplicates between testers are cross-referenced ("= X"). Fix in this order:
+
+1. **Black screen at dusk/night on High** — WORLD-01 (reproduced 100%: overview, fly, intro, 5 spawns),
+   UI-01, MODE-04, PERF-01. Likely a NaN in the HDR/bloom path (`buildingMaterial.ts`). Also add a watchdog / context-
+   loss notice (UI-06). Until fixed, forcing Low at night would hide it.
+2. **Routes go through buildings → player gets stuck** — NAV-01 (98/141 routes), NAV-02, NAV-03, GAME-11, MODE-17,
+   WALK-01, WALK-03. Navgraph edges inside solid footprints; fix in the data pipeline + a no-progress reroute.
+3. **Fly mode** — MODE-01 (drag-to-look broken, blocker), WORLD-03/MODE-F1 (character out of frame), MAP-01
+   (minimap frozen), MODE-06/MOB-07 (▲ hidden on landscape).
+4. **Smoothness / slow walking** — PERF-02 (dt clamp → slow motion <20 fps), PERF-03 (Auto quality never drops),
+   PERF-04 (fill rate, MSAA, composer), PERF-05 (3–5 s compile freezes), MODE-03/MOB-05 (walk speed feels slow;
+   touch run threshold).
+5. **Trees** — WORLD-02 (winter/fall shards), WALK-05.
+6. **Labels over HUD** — UI-L1, WORLD-04, WALK-06, MODE-07.
+7. **Phone layout** — MOB-01 (landscape card unusable), MOB-02/03 (2D search hidden), MOB-04 (tap 🔍), MOB-10
+   (tap targets), UI-02 (Large text doesn't scale).
+8. **Search and schedule data** — NAV-04 (room search), NAV-05/GAME-09/10 (instant arrival), NAV-07/08 (search
+   recall), GAME-01 (am/pm), MAP-04/05 (2D deep links, no-WebGL loads 3D).
+9. **Everything else** (minor/polish), area by area below.
+
+Quick wins: remove the debug turbo key `T` (WALK-07); prevent the context menu on right-drag (WALK-10); Esc
+`stopPropagation` in the big map (MAP-02); make Settings a `Modal` (UI-04); `THREE.Clock` → `THREE.Timer` (WORLD-11);
+put the debug overlay above the HUD and fix its counts (WORLD-07).
+
+Ideas for later (from the testing discussion): turn PR #35's `scripts/gpu-check.mjs` into `npm run qa` (a real-GPU
+black-frame/FPS check over a time/season/quality matrix, plus fixed-pose screenshots and a walk/fly benchmark), and
+run it before merges. Testers must launch browsers with `--mute-audio` and `?sound=0`.
+
 ## Status of areas
 
 | Area | Tester | Status |
@@ -21,7 +52,7 @@ switch does not work yet.
 | Bike + fly | QA modes | done |
 | Search, routing, navigation | QA navigation | done |
 | Minimap, full map, 2D map | QA maps | done |
-| Classes, quests, game layer | QA game | running |
+| Classes, quests, game layer | QA game | done |
 | UI, intro, settings, accessibility | QA UI | done |
 | Phone, tablet, touch | QA mobile | done |
 
@@ -602,3 +633,66 @@ its touch hint has a 0×0 rect.
 deadzone/release; drag look + pinch zoom; Jump 76×76; search with keyboard at 390×520; route + Go + turn HUD on
 portrait; rotation mid-session; sheets open/scroll/close; tutorial and intro skip on touch; help and settings;
 Bike and Fly/Land toggles, ▲▼ on portrait; minimap compass, full map tap/pinch/pan/close.
+
+## My classes, quests, game layer (QA game tester)
+
+~30 scenarios, fresh context each, `time=12:00&quality=low`. Screenshots: `docs/qa/game-*.jpg`. No console errors.
+
+### GAME-01 · major · Schedule paste: am/pm only on the end time gives a wrong start time
+- Import `MATH 1025 Tue/Thu 1:00-2:30pm LAS C`, `MATH 1026 Tue/Thu 1-2pm LAS C`, `PHYS 1410 Mon 7-8:30pm CLH 110`,
+  `ADMS 1010 Wed 9-10pm SLH 101` → saved as 01:00–14:30, 01:00–14:00, 07:00–20:30, 09:00–22:00 (expected 13:00,
+  13:00, 19:00, 21:00 starts). Silently wrong "next class". Very common format.
+- Cause: `toMinutes` in `src/core/schedule.ts` doesn't inherit the end time's am/pm (and skips the 1–7 → PM guess).
+  Fix: if only the end has am/pm, apply it to the start unless that makes start > end. Screenshot:
+  `docs/qa/game-01-wrong-times.jpg`.
+
+### GAME-02 · minor · Impossible range accepted: `Mon 13:00-12:00` saved as 13:00–00:00 (end +12 h). Should be rejected.
+
+### GAME-03 · minor · Paste parsing gaps
+- `TUTR` stays in the course name; time before days (`10:00-11:30 Mon/Wed CLH 110`) fails; `Mon-Fri` saved as Mon +
+  Fri only; room-first (`CLH 110 Mon/Wed 10:00-11:30`) saves an empty room; failure message never says why.
+
+### GAME-04 · minor · Quests "Route me there" looks like nothing happened (panel stays open over the card).
+Screenshot: `docs/qa/game-04-route-me-there.jpg`.
+
+### GAME-05 · minor · Quest "Stop" leaves its route and destination card active.
+
+### GAME-06 · minor · Toasts linger up to ~12.6 s instead of 4.2 s (only one dismissed per timer); old toasts reappear.
+
+### GAME-07 · polish · Toasts cover the Progress panel's achievement grid. Screenshot: `docs/qa/game-07-toasts-over-progress.jpg`.
+
+### GAME-08 · minor · Night Owl uses the browser's local clock, not Toronto time
+- Browser in Asia/Tokyo with Toronto noon → Night Owl unlocks in daylight. `isNight` uses `getHours()` in
+  `src/game/achievements.ts`; sky and classes use Toronto time. Screenshot: `docs/qa/game-08-night-owl-noon.jpg`.
+
+### GAME-09 · minor · "Arrived" fires at 12 m but visits/quest steps need 6 m (`ARRIVAL_RADIUS` 12 vs `VISIT_RADIUS` 6)
+— arrival banner, then the visit/quest step a few seconds later. Unify. (Related: NAV-05.)
+
+### GAME-10 · minor · Selecting a building within 12 m gives instant "arrived", no card, no visit (= NAV-05).
+
+### GAME-11 · minor · After "Go (take me there)" / `?from=` the player faces a wall and can't move
+- `?from=SCL&to=VH&time=12:00&quality=low`, Go, hold W 12 s: stuck under the Scott Library awning facing the door,
+  HUD stays at 350 m. 2/2. Blocks Speedrunner. (= NAV-01/NAV-02.) Screenshot: `docs/qa/game-11-stuck-after-go.jpg`.
+
+### GAME-12 · minor · Class form accepts impossible input
+- Term end before start accepted (class never shows as next); disabled Add has no reason shown; delete has no
+  confirm/undo; Esc in the form closes the whole panel and reopening with `C` types "c" into the Course field.
+
+### GAME-13 · polish · 90-char course name makes the class panel scroll sideways.
+
+### GAME-14 · polish · `?class=ZZZ%20999` / `?class=` fail silently (= NAV-12).
+
+### GAME-15 · polish · "Skip flyover (Esc)" overlaps Bike/Fly (= MODE-08).
+
+### GAME-16 · polish · Class list sorted by start time only, not day; a class that started >15 min ago is never "next"
+even while still in progress.
+
+**Not verified:** Collector (9 of 10 after ~14 min), Marathon, Cartographer (impractical at walking speed),
+Speedrunner (blocked by GAME-11; teleport/fly can't award it), collected token's minimap dot disappearing.
+
+**Worked fine:** 12 of 15 mixed paste lines parsed (LEC/LECT, credits, MWF/TuTh, AM/PM, glued rooms); garbage and
+25:00 rejected; HTML shown as text; edit/delete/persistence; corrupted localStorage survives; unknown building badge;
+next-class logic in Toronto/Tokyo/Auckland browsers, week wrap, 15 min grace, term dates; route to next class + room
+and Floor on card/arrival; all 5 quests start/route/complete, Library → Steacie chain, chips, "Do it again"; First
+Day, Explorer, Trailblazer, Bookworm, Commuter, Night Owl, Snow Day unlock with toasts; tokens pick up and stay gone;
+Progress panel numbers and Reset; `?game=0`; panel hotkeys off while typing; one panel at a time.
