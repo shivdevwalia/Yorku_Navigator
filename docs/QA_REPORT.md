@@ -18,8 +18,8 @@ switch does not work yet.
 | Rendering / performance (user's reports) | render-fix agent (PR #35) | done (diagnosis) |
 | World visuals, life, atmosphere | QA world | done |
 | Walking, camera, collision | QA walking | running |
-| Bike + fly | QA modes | running |
-| Search, routing, navigation | QA navigation | queued |
+| Bike + fly | QA modes | done |
+| Search, routing, navigation | QA navigation | running |
 | Minimap, full map, 2D map | QA maps | queued |
 | Classes, quests, game layer | QA game | queued |
 | UI, intro, settings, accessibility | QA UI | queued |
@@ -181,3 +181,89 @@ building-code spawns. Screenshots: `docs/qa/world-*.jpg`. No WebGL context loss 
 roofs, rooftop boxes, parapets; all landmarks; doors/awnings on walls; shadows stable (no shimmer/acne/popping);
 props incl. lamp pools at night; pedestrians; spring/summer trees; winter snow on ground/roofs + falling snow; fall
 colours; overview and fly in daylight; zoom clamps; switching to Low fixes the black screen.
+
+## Bike + fly modes (QA modes tester)
+
+~28 scenarios, headed Chrome on Iris Xe, muted. Screenshots: `docs/qa/mode-*.jpg`. No context loss; only the
+`THREE.Clock` warning. FPS at 60 once window throttling was disabled.
+
+### MODE-01 · blocker · Drag-to-look does nothing in fly mode — the drone can't be turned or aimed
+- `?intro=0&tutorial=0&time=12:00&quality=low&from=Vari%20Hall`, press `V`, drag the mouse any direction (or wheel):
+  camera direction stays exactly the same (before/after screenshots pixel-identical). Help + hint say "drag to look".
+- Likely cause: `src/.../CameraRig.tsx:88-89` calls `consumeLook()` every frame while `drone.active`, discarding the
+  drag before `DroneCamera` reads it.
+- Consequences: WASD only relative to the launch heading; you can fly to the ±1900 m bound with no way to look
+  around; first frame after launch is often a roof/wall. Walk/bike orbit-drag work. 100%.
+- Screenshot: `docs/qa/mode-01-fly-enter.jpg`.
+
+### MODE-02 · major · Movement is frame-rate dependent below 20 fps (= PERF-02)
+- At ~1 fps, 3 s of W moved 0.17 m walking / ~0 m on the bike; at 60 fps 4.19 m. `PlayerController` clamps
+  `dt = min(delta, 1/20)`. High winter at 9–17 fps → ~45–85% speed.
+
+### MODE-03 · major · Walking feels too slow even at 60 fps
+- Walk 1.4 m/s, run ~4 m/s, bike 5.5 / 8 m/s. 140 m to Ross takes ~100 s on foot. Realistic but slow for a game;
+  matches the user's complaint. Suggest faster default walk (or run by default).
+
+### MODE-04 · major · Black canvas in fly mode on High from ~17:30 through night (= WORLD-01)
+- `?time=22:00&quality=high`, `V` → black, only HTML labels; landing restores; Low fine.
+
+### MODE-05 · major · Bike pinned against a wall can't turn or reverse; default spawn faces a wall
+- `?intro=0&tutorial=0&from=Vari%20Hall`, `B`, `W`: bike creeps into the door wall and sticks. W+A for 3 s turned
+  0.13 rad and didn't move. S/ArrowDown do nothing (no reverse). Same after ramming a wall at 8 m/s. Only escape:
+  dismount, walk away, remount. Need reverse/pivot. Screenshot: `docs/qa/mode-05-bike-pinned.jpg`.
+
+### MODE-06 · major (touch, landscape) · Fly ▲ Up button hidden under the top-right HUD
+- Touch context 844×390, tap 🛸 Fly: ▲ sits under the Maya pill and ?/gear buttons. Also a meaningless Jump button
+  is shown in fly mode. Screenshot: `docs/qa/mode-06-touch-fly.jpg`.
+
+### MODE-07 · major · Labels overlap the top bar in fly mode (= UI-L1 / WORLD-04)
+- "Curtis Lecture Halls" clipped at the top edge; "York University Plant Growth Facility", "Steacie…" under the
+  Maya pill and gear/? buttons.
+
+### MODE-08 · minor · "Skip flyover (Esc)" pill covers the Walk/Fly buttons during "Fly me there"
+- `?from=Ross&to=Scott`, "Fly me there". Screenshot: `docs/qa/mode-08-skip-pill.jpg`.
+
+### MODE-09 · minor · Esc inconsistent with panels open while flying
+- Classes panel open in fly + Esc → closes the panel AND exits fly. Help open + Esc → closes only Help. Also `V` is
+  ignored with Classes open, but E/Space still move the drone.
+
+### MODE-10 · minor · Bottom hint strip isn't mode-aware; no speed indicator
+- In fly it still says "Space jump · drag to look · B bike". Screenshot: `docs/qa/mode-10-hint-strip.jpg`.
+
+### MODE-11 · minor · `B` in overview (`O`) toggles the mode invisibly
+- Ride, `O`, `B`: mode flips to walk but the bike model stays visible until you leave overview. `V` in overview is
+  accepted too and takes effect on leaving overview.
+
+### MODE-12 · minor · Fly bounds too generous; beyond campus is a flat green void
+- Up to ±1900 m / 300 m; past ~±1000 m everything is flat green. Screenshot: `docs/qa/mode-12-fly-bounds.jpg`.
+
+### MODE-13 · minor · Dashed speckle artifacts near the horizon at 200–300 m (Low)
+- Probably far ground-layer/road geometry z-fighting. Screenshot: `docs/qa/mode-13-horizon-speckle.jpg`.
+
+### MODE-14 · polish · Rider pose / bike scale
+- Arms stick straight out sideways; one leg hangs stiffly; bike small next to the chibi rider (wheel top at knee);
+  from behind the bike reads as a thin black pole. Seat height OK, lean works. Screenshot:
+  `docs/qa/mode-14-rider-pose.jpg`.
+
+### MODE-15 · polish · `?debug` overlay partly covered by My classes / Quests / Progress (= WORLD-07).
+
+### MODE-16 · minor · Camera inside the character at the Bethune spawn
+- `?from=Bethune`: camera ~2.4 m from the player, a giant head fills the screen. Screenshot:
+  `docs/qa/mode-16-bethune-camera.jpg`.
+
+### MODE-17 · minor · Paths/routes lead into building walls
+- From the Vari Hall spawn, the footway north (-123,-16) ends at a closed door; the bike sticks there. The walking
+  route ribbon from Vari Hall also runs into the wall. Screenshot: `docs/qa/mode-17-route-into-wall.jpg`.
+
+### MODE-18 · minor · Route ribbon covers the lower third of the screen like a red slab
+- `?from=Ross&to=Vari%20Hall`, Go, bike mode. Screenshot: `docs/qa/mode-18-ribbon-slab.jpg`.
+
+**Character "invisible" in fly mode:** confirmed — no drone model (first-person view) and the camera launches up
+and away from the character, so it's out of frame (see WORLD-03). **Trees glitchy:** not reproduced by this tester
+(summer/daylight only).
+
+**Worked fine:** B toggle; bike cruise 5.5 / boost 8 m/s; turning radius 4.17 m (4.2 computed); wall hits don't
+clip; auto-dismount before Ross steps with message; biking time on card; following a route by bike; fly WASD/arrows,
+Shift ×2, E/Space up, Q/Ctrl down, 300 m ceiling and ground +3 m floor; Esc glides back exactly; no stuck keys on
+blur; rapid B/V switching; B/V ignored while typing, in Help, during intro and "Fly me there"; O during bike/fly;
+night bike on High; touch Fly/Land + bike mount.
