@@ -244,13 +244,12 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 - 2026-12-14: Web app (Three.js + React Three Fiber + TS + Vite). Keele campus only. Repo stays public.
 - 2026-12-14: Shared local coordinate frame — see "Coordinate frame" in CLAUDE.md.
 - 2026-12-14: User picked art style **C (Toon, ink outlines)**.
+- 2026-12-16: User confirmed `STC` = First Student Centre and `TC` (Tennis Canada) stays on the Sobeys Stadium outline.
 - 2026-12-16: No more perf work for v1 (Auto quality → Low under 40 fps is enough). Shadow caching is a post-launch idea.
 - 2026-12-16: Web app only — no PWA/installable phone app. No traffic sound / arterial-roads work (user: not needed).
 - 2026-12-14: Real-GPU FPS check is deferred to the end (Phase 8 perf pass). Don't ask the user before then;
   agents keep work cheap meanwhile (Iris Xe budget) and report draw calls/tris.
 
 ## Open questions for the user
-- Building codes now come from York's official list (PR #21). Still uncertain: `STC` assigned to First Student Centre
-  (York's list doesn't say which; Second Student Centre has no code); `TC` (Tennis Canada) mapped to the Sobeys
-  Stadium outline; Archives of Ontario and tennis courts not matched to an outline.
+- Archives of Ontario and tennis courts not matched to a building outline (low priority).
 - `?intro=1` currently overrides deep links (agent's choice) — OK?
