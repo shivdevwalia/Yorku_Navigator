@@ -22,8 +22,8 @@ switch does not work yet.
 | Search, routing, navigation | QA navigation | done |
 | Minimap, full map, 2D map | QA maps | done |
 | Classes, quests, game layer | QA game | running |
-| UI, intro, settings, accessibility | QA UI | running |
-| Phone, tablet, touch | QA mobile | queued |
+| UI, intro, settings, accessibility | QA UI | done |
+| Phone, tablet, touch | QA mobile | running |
 
 ## User's own reports (2026-12-16, real laptop, production build)
 
@@ -469,3 +469,64 @@ hotkeys off while typing; card distance/time, Floor ~N for 3-digit rooms, step-f
 Teleport (3 m from entrance); Fly me there; Start from (my position, stations, any building); deep links by code,
 name, alias, OSM id; `?class=` for common formats; HUD countdown; step icons; reroute after ~2 s at >25 m off route
 (chains); arrival banner/confetti/toast; ribbon visible at street level; phone layout of search/card/HUD.
+
+## UI, intro, settings, accessibility (QA UI tester)
+
+1280×720, 1600×900, 1920×1080 (+1024×768, 800×600), real GPU. Screenshots: `docs/qa/ui-*.jpg`. No uncaught or CSP
+errors.
+
+### UI-01 · major · Intro flyover fully black on High at dusk/night (= WORLD-01, user's first impression)
+- First-run load (no params) or `?intro=1&tutorial=0&sound=0&quality=high` at real Toronto dusk/night: ~98% of
+  pixels near-black for the whole flyover; only the title card, Skip, label pills show. Scene appears at hand-off.
+  Low fine; High at noon fine (60 fps). 3/3 runs. This is the very first thing a new user sees in the evening.
+  Screenshot: `docs/qa/ui-01-intro-black.jpg`.
+
+### UI-02 · major · "Large" text size doesn't enlarge the HUD, modals, tutorial or settings
+- Settings → Text size → Large: `<html>` goes 16 → 20 px, but the search input (16 px), pills/buttons (14 px), hint
+  strip (12 px), attribution (10 px) keep fixed px sizes; tutorial modal identical at Normal and Large. Only 3D
+  labels change. Use rem/em. Screenshot: `docs/qa/ui-02-large-text.jpg`.
+
+### UI-03 · minor · `H` / `?` doesn't close help (sheet says "? or H = This help")
+- `Modal.tsx` stops propagation of every key, so `HelpUI.tsx`'s toggle never sees it. Only Esc/✕/backdrop close.
+
+### UI-04 · minor · Game hotkeys act behind the open Settings dialog
+- With settings open, `b`/`o`/`v` toggle bike/overview/fly behind it; WASD would walk. Settings isn't a `Modal`
+  (only handles Tab/Esc). Screenshot: `docs/qa/ui-04-keys-behind-settings.jpg`.
+
+### UI-05 · minor · Character picker ignores Esc/outside click, isn't in the one-panel rule, covers ⚙ and ?
+- Picker + My classes can be open together. Screenshot: `docs/qa/ui-05-picker-plus-classes.jpg`.
+
+### UI-06 · minor · No feedback on WebGL context loss
+- Forced loss → empty sky-blue field, HUD live, no message/retry. Restores fine if the browser restores. Add a
+  "graphics reset — reloading / switch to Low / 2D" notice. Screenshot: `docs/qa/ui-06-context-lost.jpg`.
+
+### UI-07 · minor · Intro's final descent skims the Vari Hall rotunda dome
+- `?intro=1&tutorial=0&sound=0&time=12:00&quality=high`, ~9–10 s: teal rotunda roof fills ~70% of the screen right
+  at the camera. Screenshot: `docs/qa/ui-07-intro-dome.jpg`.
+
+### UI-08 · polish · Intro title card: "KEELE CAMPUS" pale pink on pale snow, nearly unreadable; title overlaps dimmed
+label pills; a label sits on the "work in progress" pill edge. Screenshot: `docs/qa/ui-08-intro-title.jpg`.
+
+### UI-09 · polish · Tab order doesn't follow layout (picker top-right first, right column split). Focus rings,
+settings/tutorial/help focus traps are good.
+
+### UI-10 · polish · Reduced motion forced On shows hint "Auto follows your device. Currently reduced motion."
+
+### UI-11 · polish · Attribution 10 px, hint strip 12 px — tiny and not scaled by Large (see UI-02).
+
+### UI-12 · polish · At 800×600 the hint strip touches the minimap. Screenshot: `docs/qa/ui-12-800x600.jpg`.
+
+### UI-13 · polish · Help sheet omits `,` (Settings) and `Tab`.
+
+### UI-14 · polish (unconfirmed) · Intro skip glide took 1.3–2.0 s instead of the documented 0.6 s (maybe GPU load).
+
+Also met: `?debug` overlay behind HUD buttons; the big map `M` stacks with panels opened by hotkey (= MAP-03);
+the "work in progress" pill has no z-index so labels draw over it. **Not tested:** mute button / `N` (sound off by rule).
+
+**Worked fine:** loading screen → intro → tutorial → HUD fade-in; load ~10 s with parallel testers; intro skips on
+every input; reduced-motion OS setting skips the intro; tutorial (3 steps, keys, focus trap, once only, `?tutorial=1`,
+replay); help, About, Replay intro; every setting applies live and persists (quality, reduced motion, large text
+attribute, high contrast, units, 2D toggle round-trip); Esc/backdrop/gear close settings with focus return; one-panel
+rule among help/classes/quests/progress/settings; picker persists choice and swaps model; HUD at 1024–1920 px wide
+with no overlap/off-screen/side-scroll incl. Large + High contrast; data-load failure shows "Try again" which
+recovers; context restore recovers the render.
