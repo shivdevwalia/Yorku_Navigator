@@ -160,6 +160,9 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 - **In flight:** URGENT render fix (`feat/p8-render-fix`, wave 23): user's first real-GPU run (Iris Xe, prod build) showed a
   black 3D canvas, glitches, very slow walking, 3D labels overlapping the top bar. Agent bisects #32/#33 (MSAA)/#34
   (React 19 / postprocessing 3) on the real GPU and fixes. Shadow-perf agent cancelled (user: not needed for v1).
+  Also in flight: QA swarm (8 read-only Sonnet testers, real-GPU headed Chrome against the prod build on
+  http://localhost:4317): walking/camera, bike+fly, search/routing, maps/2D, classes+game, UI/settings/a11y,
+  phone/touch, world visuals/life. They only record issues; the orchestrator compiles them into docs/QA_REPORT.md.
 - **Next up:** agent-doable work is exhausted. Remaining Phase 8 items need the user:
   real-GPU/phone FPS check (F3, Low vs High — now incl. MSAA cost at night and React 19), choosing a host and
   deploying (`docs/DEPLOY.md`), custom domain, analytics choice (e.g. Plausible), testing with first-year students,
