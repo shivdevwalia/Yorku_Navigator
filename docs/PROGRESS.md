@@ -167,6 +167,10 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   render fix + world tester; walking/modes testers cancelled. Remaining areas (walking, modes, navigation, maps, game,
   UI, mobile) still to re-test afterwards. Tester scratch work is in
   the session scratchpad `qa/<area>/`. The preview server on :4317 has a 2 h limit; restart with `npx vite preview --port 4317`.
+- **OVERNIGHT 2026-12-16 (user asleep): diagnosis only, no fixes merged.** Render-fix agent told to stop and write a
+  diagnosis in its draft PR (`feat/p8-render-fix`, leave unmerged). QA testers run 2 at a time (world → walking,
+  modes, navigation, maps, game, UI, mobile), resumed in their own threads. All findings go to **docs/QA_REPORT.md**;
+  the next session works from that file. The harness (step 2 below) is deferred to the fix session.
 - **Testing plan (agreed 2026-12-16):** (1) merge the render fix; (2) one agent builds a real-GPU QA harness
   (`npm run qa`: headed muted Chrome on the real GPU over a matrix of time/season/quality/mode; fails on black canvas
   via pixel sampling, context loss, console errors, FPS under budget; fixed-pose screenshots for before/after; a
