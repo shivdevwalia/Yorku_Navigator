@@ -157,7 +157,9 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   explicit `postprocessing` 6.39.6 peer; lockfile regenerated. Gzip 1024.7 → 1083.5 kB (vendor-react +20.8 kB, also
   on the 2D path; R3F+drei +16 kB; PostFx chunk +22 kB from `n8ao`, High bloom only). `?debug` draws/tris unchanged
   (Low 30 / 613k, High 34 / 758k). 621 unit tests, 39 e2e.
-- **In flight:** nothing (2026-12-16). Shadow-perf agent cancelled (user: not needed for v1).
+- **In flight:** URGENT render fix (`feat/p8-render-fix`, wave 23): user's first real-GPU run (Iris Xe, prod build) showed a
+  black 3D canvas, glitches, very slow walking, 3D labels overlapping the top bar. Agent bisects #32/#33 (MSAA)/#34
+  (React 19 / postprocessing 3) on the real GPU and fixes. Shadow-perf agent cancelled (user: not needed for v1).
 - **Next up:** agent-doable work is exhausted. Remaining Phase 8 items need the user:
   real-GPU/phone FPS check (F3, Low vs High — now incl. MSAA cost at night and React 19), choosing a host and
   deploying (`docs/DEPLOY.md`), custom domain, analytics choice (e.g. Plausible), testing with first-year students,
@@ -200,6 +202,7 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | 20 | Blob shadows + bus push-out fix | `feat/p8-life-followups` | [#32](https://github.com/shivdevwalia/Yorku_Navigator/pull/32) | merged |
 | 20 | Post-fx MSAA + seasonal tree shadows | `feat/p8-atmosphere-followups` | [#33](https://github.com/shivdevwalia/Yorku_Navigator/pull/33) | merged |
 | 21 | React 19 + R3F 9 + drei 10 + postprocessing 3 | `feat/p8-react19` | [#34](https://github.com/shivdevwalia/Yorku_Navigator/pull/34) | merged |
+| 23 | Fix black screen / slow walk / label overlap on real GPU | `feat/p8-render-fix` | — | in flight |
 | 22 | Shadow perf: reuse static shadow depth | `feat/p8-shadow-perf` | — | cancelled (not needed for v1) |
 | 7 | Deterministic test suite under load | `feat/p1-test-stability` | [#13](https://github.com/shivdevwalia/Yorku_Navigator/pull/13) | merged |
 
