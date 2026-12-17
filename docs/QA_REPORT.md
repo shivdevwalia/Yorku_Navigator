@@ -23,7 +23,7 @@ switch does not work yet.
 | Minimap, full map, 2D map | QA maps | done |
 | Classes, quests, game layer | QA game | running |
 | UI, intro, settings, accessibility | QA UI | done |
-| Phone, tablet, touch | QA mobile | running |
+| Phone, tablet, touch | QA mobile | done |
 
 ## User's own reports (2026-12-16, real laptop, production build)
 
@@ -530,3 +530,75 @@ attribute, high contrast, units, 2D toggle round-trip); Esc/backdrop/gear close 
 rule among help/classes/quests/progress/settings; picker persists choice and swaps model; HUD at 1024–1920 px wide
 with no overlap/off-screen/side-scroll incl. Large + High contrast; data-load failure shows "Try again" which
 recovers; context restore recovers the render.
+
+## Phone, tablet, touch (QA mobile tester)
+
+~28 scenarios: 360×740, 390×844, Pixel 7, iPad 768×1024, landscape 844×390; CDP multi-touch. Real GPU, 56–60 fps.
+Screenshots: `docs/qa/mob-*.jpg`. No console errors, no context loss. **Black canvas not reproduced** on phone
+viewports (High 21:30/18:30). Desktop-style keyboard hints are shown on touch in several places.
+
+### MOB-01 · major · Landscape phone: destination card shrinks to a 46 px strip — Go / Fly me there / Teleport / Cancel unreachable
+- 844×390 touch, search `ross`, tap the result: card `max-height: 46px; overflow: auto`; buttons scrolled out of
+  view, `elementFromPoint` at Go hits the joystick zone. Cause: the `calc()` max-height in `src/.../nav.css:334`
+  goes negative/hits its floor on short viewports (also a phone with the keyboard open).
+  Screenshot: `docs/qa/mob-01-landscape-card.jpg`.
+
+### MOB-02 · major · 2D map at 360×740: "To" suggestions hidden under the attribution footer (can't tap)
+- `?mode=2d`, type `ross` in To: list at y 669–811, footer covers y≥677. 390×844 barely fits.
+  Screenshot: `docs/qa/mob-02-2d-suggestions-hidden.jpg`.
+
+### MOB-03 · major · 2D map with the on-screen keyboard: header scrolls away, suggestions invisible; map ~305 px tall
+with the form crammed below. Screenshot: `docs/qa/mob-03-2d-keyboard.jpg`.
+
+### MOB-04 · major · Tapping the 🔍 icon or the pill's padding doesn't focus search (3D; likely 2D too)
+- Only the 24 px-tall `<input>` text area inside the 46 px pill works. Make the whole pill a focus target.
+
+### MOB-05 · major · Touch walking is very slow (= MODE-03)
+- Half-pushed stick ≈ 0.6–0.8 m/s; walk 1.4 m/s; run 4 m/s only at ≥80% of a 56 px stick radius, with no cue.
+  Default "Stong College" route 495 m ≈ 6 min. Suggest a faster walk and an easier run threshold / visual cue.
+
+### MOB-06 · major · Fly mode: no character or drone visible (= WORLD-03/MODE-F1); Jump button still shown in fly.
+
+### MOB-07 · major · Landscape: fly ▲ under the top-right HUD (= MODE-06) — tapping it opens the character picker
+- ▲ rect (768,−4)–(824,52), centre hit is `picker-toggle`; the picker list then covers ▼ and Jump.
+  Screenshot: `docs/qa/mob-07-landscape-fly.jpg`.
+
+### MOB-08 · minor · Character picker open: toggle jumps onto the Help button; first item ("Maya") under the search
+bar (z-index 30). Screenshot: `docs/qa/mob-08-picker.jpg`.
+
+### MOB-09 · minor · "Skip flyover (Esc)" pill covers the Fly button and minimap; shows "(Esc)" on touch.
+Screenshot: `docs/qa/mob-09-skip-pill.jpg`.
+
+### MOB-10 · minor · Tap targets under 44 px (measured)
+- Top-bar icons 40×40 (6 px apart); My classes/Quests/Progress 40×40; minimap compass/± 26×26; full-map
+  "Directions" 93×28; turn-HUD ✕ 34×34; settings options 36 px tall, ✕ 36×36, "High contrast" row 26 px; tutorial
+  Skip/Next 40 px; intro Skip 76×36; "Start quest"/"Reset progress" 95×32; Classes ✕ 36×36; quest/progress ✕ 30×30
+  on landscape/iPad; footer "About" 27×13; OSM link 138×14.
+
+### MOB-11 · minor · Desktop wording on touch: help says "Bottom-centre buttons switch mode" (they're bottom-left);
+full map "scroll … Esc to close"; 2D tip "click … right-click".
+
+### MOB-12 · minor · Bottom sheets (`aria-modal="true"`) don't close on tap outside; only ✕.
+
+### MOB-13 · minor · Landscape/iPad sheets start at 68 px and cover the search bar; placeholder bleeds through the
+Quests header; ✕ (30×30) overlaps the input. Screenshot: `docs/qa/mob-13-landscape-sheet.jpg`.
+
+### MOB-14 · minor · Attribution strip bleeds through the Classes sheet footer; Quests "Start quest" overlaps it.
+Screenshot: `docs/qa/mob-14-classes-footer.jpg`.
+
+### MOB-15 · polish · Full map hides the attribution strip and shows no OSM/OGL credit itself (licence requirement);
+its touch hint has a 0×0 rect.
+
+### MOB-16 · polish · Joystick base clipped off-screen when the thumb lands at the edge (base left at x=−57).
+
+### MOB-17 · polish · Two-finger pinch straddling the 45% boundary spawns a joystick, so the character walks while zooming.
+
+### MOB-18 · polish · First-load "You found Vari Hall" toast sits under the Jump button. Screenshot:
+`docs/qa/mob-18-toast-jump.jpg`.
+
+### MOB-19 · polish · Intro "KEELE CAMPUS" illegible (= UI-08). MOB-20 · polish · Full-map card name wraps at 390 wide.
+
+**Worked fine:** no side-scroll/off-screen at 360/390/768/844; two-row top bar fits at 360; joystick spawn/hint/
+deadzone/release; drag look + pinch zoom; Jump 76×76; search with keyboard at 390×520; route + Go + turn HUD on
+portrait; rotation mid-session; sheets open/scroll/close; tutorial and intro skip on touch; help and settings;
+Bike and Fly/Land toggles, ▲▼ on portrait; minimap compass, full map tap/pinch/pan/close.
