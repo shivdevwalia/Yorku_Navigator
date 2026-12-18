@@ -8,6 +8,8 @@ import { useViewStore } from './viewStore';
 export function DebugOverlay() {
   const debug = useViewStore((s) => s.debug);
   const quality = useQualityStore((s) => s.quality);
+  const pinned = useQualityStore((s) => s.pinned);
+  const note = useQualityStore((s) => s.autoNote);
   const [text, setText] = useState('');
   useEffect(() => {
     if (!debug) return;
@@ -17,12 +19,12 @@ export function DebugOverlay() {
         `${s.fps.toFixed(0)} fps  (${s.frameMs.toFixed(1)} ms)\n` +
           `draw calls  ${s.drawCalls}\n` +
           `triangles   ${(s.triangles / 1000).toFixed(0)}k\n` +
-          `geometries  ${s.geometries}   textures ${s.textures}
-` +
-          `quality     ${quality}`,
+          `geometries  ${s.geometries}   textures ${s.textures}\n` +
+          `canvas      ${s.canvas} @${s.dpr.toFixed(2)}\n` +
+          `quality     ${quality}${pinned ? ' (pinned)' : ' (auto)'}${note ? `\n${note}` : ''}`,
       );
     }, 400);
     return () => window.clearInterval(id);
-  }, [debug, quality]);
+  }, [debug, quality, pinned, note]);
   return debug ? <div className="debug-overlay">{text}</div> : null;
 }
