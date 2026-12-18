@@ -19,6 +19,8 @@ export const PASSAGE_CLEAR = 3;
 export const PASSAGE_MIN_LINTEL = 0.5;
 /** A passage end within this distance (m) of the outline, or outside it, opens through the wall. */
 export const PASSAGE_END_SNAP = 1.5;
+/** An inner passage end within this distance (m) of another passage's centre line is a junction. */
+export const PASSAGE_JOINT_SNAP = 0.5;
 
 export interface Passage {
   /** Source (OSM way `w123` or an override name), for logs. */
@@ -134,16 +136,33 @@ function segDistance(x: number, z: number, a: XZ, b: XZ): number {
  * The convex strips (quads, positive area) of a passage: one per segment of the centre line, half
  * the width to each side. Ends that open through the wall (outside `outline` or within
  * `PASSAGE_END_SNAP` of it; every end when no outline is given) run on by half the width + 1 m so
- * the strip clears the wall at any angle. Every other end (inner joints, ends deep inside where
- * several OSM ways meet, an inner door) runs on by half the width, so strips overlap round bends.
+ * the strip clears the wall at any angle. Inner joints and ends that meet another passage of the
+ * building (`others`, within `PASSAGE_JOINT_SNAP` of its centre line) run on by half the width, so
+ * strips overlap round bends and junctions. An inner end that meets nothing (an inner door, as OSM
+ * maps one at the end of the way, or a dead end) stops right there: its end wall carries the door.
  */
-export function passageStrips(p: Passage, outline?: readonly XZ[]): XZ[][] {
+export function passageStrips(
+  p: Passage,
+  outline?: readonly XZ[],
+  others: readonly Passage[] = [],
+): XZ[][] {
   const pts = p.points;
   const hw = p.width / 2;
   const opens = (q: XZ) =>
     !outline ||
     !pointInRing(q.x, q.z, outline) ||
     ringDistance(q.x, q.z, outline) <= PASSAGE_END_SNAP;
+  const meetsOther = (q: XZ) =>
+    others.some((o) => {
+      if (o === p) return false;
+      for (let k = 0; k + 1 < o.points.length; k++) {
+        if (segDistance(q.x, q.z, o.points[k]!, o.points[k + 1]!) <= PASSAGE_JOINT_SNAP)
+          return true;
+      }
+      return false;
+    });
+  /** Run-on past a first / last centre-line point. */
+  const endRun = (q: XZ) => (opens(q) ? hw + 1 : meetsOther(q) ? hw : 0);
   const out: XZ[][] = [];
   for (let i = 0; i + 1 < pts.length; i++) {
     const a = pts[i]!;
@@ -152,8 +171,8 @@ export function passageStrips(p: Passage, outline?: readonly XZ[]): XZ[][] {
     if (len < 1e-6) continue;
     const ux = (b.x - a.x) / len;
     const uz = (b.z - a.z) / len;
-    const ea = i === 0 && opens(a) ? hw + 1 : hw;
-    const eb = i + 2 === pts.length && opens(b) ? hw + 1 : hw;
+    const ea = i === 0 ? endRun(a) : hw;
+    const eb = i + 2 === pts.length ? endRun(b) : hw;
     const ax = a.x - ux * ea;
     const az = a.z - uz * ea;
     const bx = b.x + ux * eb;

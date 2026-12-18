@@ -50,11 +50,31 @@ describe('passage strips', () => {
     expect(b.maxZ).toBeCloseTo(13);
   });
 
-  it('an end deep inside (inner door, junction) runs on by half the width only', () => {
+  it('an end deep inside that meets another passage (a junction) runs on by half the width', () => {
     const p = { ...arch, points: [arch.points[0]!, { x: 10, z: 5 }] };
-    const b = bbox(passageStrips(p, sq(0, 0, 20, 20))[0]!);
+    const branch: Passage = {
+      ...arch,
+      points: [
+        { x: 10, z: 5 },
+        { x: 20, z: 5 },
+      ],
+    };
+    const b = bbox(passageStrips(p, sq(0, 0, 20, 20), [p, branch])[0]!);
     expect(b.minZ).toBeCloseTo(-3);
     expect(b.maxZ).toBeCloseTo(7);
+  });
+
+  it('an end deep inside that meets nothing (an inner door) stops there: no floor past the door', () => {
+    const p = { ...arch, points: [arch.points[0]!, { x: 10, z: 5 }] };
+    const strip = passageStrips(p, sq(0, 0, 20, 20), [p])[0]!;
+    expect(bbox(strip).maxZ).toBeCloseTo(5);
+    // The strip's end edge is a wall through the door point, facing into the passage.
+    const end = solidWalls(sq(0, 0, 20, 20), [], [strip]).filter(
+      (w) => w.cut === 0 && Math.abs(w.az - 5) < 1e-6 && Math.abs(w.bz - 5) < 1e-6,
+    );
+    expect(end).toHaveLength(1);
+    expect(Math.hypot(end[0]!.bx - end[0]!.ax, end[0]!.bz - end[0]!.az)).toBeCloseTo(4);
+    expect(end[0]!.nz).toBeCloseTo(-1);
   });
 
   it('a bent centre line gives overlapping strips round the bend', () => {

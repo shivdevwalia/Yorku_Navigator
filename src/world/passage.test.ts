@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Passage } from '../core/passage';
 import { buildingSolids } from '../core/walkable';
-import { buildBuildingsGeometry, PART_WALL } from './buildingMesh';
+import { buildBuildingsGeometry, PART_GABLE, PART_WALL } from './buildingMesh';
 import { RealWorld } from './RealWorld';
 import { Terrain } from './terrain';
 import type { WorldBuilding } from './worldData';
@@ -72,8 +72,8 @@ describe('walking and the camera through a passage', () => {
   });
 });
 
-/** Wall triangles (normal horizontal) with their vertices, from the merged geometry. */
-function walls(geo: ReturnType<typeof buildBuildingsGeometry>) {
+/** Wall triangles (normal horizontal) of one kind with their vertices, from the merged geometry. */
+function walls(geo: ReturnType<typeof buildBuildingsGeometry>, kind = PART_WALL) {
   const p = geo.getAttribute('position');
   const n = geo.getAttribute('normal');
   const info = geo.getAttribute('aInfo');
@@ -81,7 +81,7 @@ function walls(geo: ReturnType<typeof buildBuildingsGeometry>) {
   const out: { v: [number, number, number][]; nx: number; nz: number }[] = [];
   for (let i = 0; i < idx.count; i += 3) {
     const a = idx.getX(i);
-    if (Math.abs(n.getY(a)) > 0.01 || info.getW(a) !== PART_WALL) continue;
+    if (Math.abs(n.getY(a)) > 0.01 || info.getW(a) !== kind) continue;
     const v = [a, idx.getX(i + 1), idx.getX(i + 2)].map(
       (k) => [p.getX(k), p.getY(k), p.getZ(k)] as [number, number, number],
     );
@@ -119,8 +119,16 @@ describe('building mesh with a passage', () => {
     expect(at(10, 3.01)).toBe(true);
   });
 
-  it('the passage has side walls up to the clear height, facing into it', () => {
-    const sides = all.filter(
+  it('the passage has plain side walls (no window bands) up to the clear height, facing into it', () => {
+    // Window walls never run along the passage.
+    expect(
+      all.filter(
+        (w) =>
+          Math.abs(w.nz) < 1e-6 &&
+          w.v.every((q) => Math.abs(q[0] - 8) < 1e-6 || Math.abs(q[0] - 12) < 1e-6),
+      ),
+    ).toEqual([]);
+    const sides = walls(geo, PART_GABLE).filter(
       (w) =>
         Math.abs(w.nz) < 1e-6 &&
         w.v.every((q) => Math.abs(q[0] - 8) < 1e-6 || Math.abs(q[0] - 12) < 1e-6),
@@ -156,5 +164,36 @@ describe('building mesh with a passage', () => {
   it('a building without passages is unchanged', () => {
     const plain = buildBuildingsGeometry([hall([])]);
     expect(walls(plain).filter((w) => w.v.every((q) => Math.abs(q[2]) < 1e-6)).length).toBe(2);
+  });
+
+  it('a part rising over a passage starts its lintel face at its own wall start (no doubled wall)', () => {
+    // A tower inside the main outline, across the archway: its walls start at the main roof (12 m).
+    const b = hall();
+    b.parts = [
+      {
+        outline: [
+          { x: 5, z: 0 },
+          { x: 15, z: 0 },
+          { x: 15, z: 10 },
+          { x: 5, z: 10 },
+        ],
+        holes: [],
+        height: 20,
+        minHeight: 0,
+      },
+    ];
+    const front2 = walls(buildBuildingsGeometry([b])).filter((w) =>
+      w.v.every((q) => Math.abs(q[2]) < 1e-6),
+    );
+    const hits = (x: number, y: number) =>
+      front2.filter((w) =>
+        covers(
+          w.v.map((q) => [q[0], q[1], 0]),
+          x,
+          y,
+        ),
+      ).length;
+    expect(hits(10.3, 6.7)).toBe(1); // the main wall's lintel face only
+    expect(hits(10.3, 15.7)).toBe(1); // the tower above the main roof
   });
 });

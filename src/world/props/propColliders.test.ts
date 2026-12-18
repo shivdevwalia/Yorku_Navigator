@@ -137,7 +137,10 @@ describe('prop and tree colliders on the real campus', () => {
     // Passages are cut out of the building, so "inside a building" no longer keeps props out of them.
     const strips = built.flatMap((b) =>
       (b.passages ?? []).flatMap((p) =>
-        passageStrips(p, b.outline).map((ring) => ({ id: `${b.id}/${p.id ?? '?'}`, ring })),
+        passageStrips(p, b.outline, b.passages).map((ring) => ({
+          id: `${b.id}/${p.id ?? '?'}`,
+          ring,
+        })),
       ),
     );
     expect(strips.length).toBeGreaterThan(0);

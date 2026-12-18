@@ -63,7 +63,7 @@ function samples(): { x: number; z: number }[] {
   // Open passages (archways): 400 points round each strip, where the cut walls are.
   for (const b of buildings) {
     for (const p of b.passages ?? []) {
-      for (const strip of passageStrips(p, b.outline)) {
+      for (const strip of passageStrips(p, b.outline, b.passages)) {
         const xs = strip.map((q) => q.x);
         const zs = strip.map((q) => q.z);
         const x0 = Math.min(...xs) - 2;

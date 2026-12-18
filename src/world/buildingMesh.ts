@@ -309,7 +309,8 @@ export function buildBuildingsGeometry(
             wallQuad(at(t0), at(t1), bottom, wallTop, nx, nz, PART_WALL);
           }
           for (const [t0, t1] of open) {
-            const y0 = b.base + clearAt(at((t0 + t1) / 2));
+            // Never below the part's own wall start (a raised part over a passage).
+            const y0 = Math.max(bottom, b.base + clearAt(at((t0 + t1) / 2)));
             if (y0 < wallTop) wallQuad(at(t0), at(t1), y0, wallTop, nx, nz, PART_WALL);
           }
         }
@@ -324,13 +325,14 @@ export function buildBuildingsGeometry(
       };
       addWalls(part.outline, 1);
       for (const hole of part.holes) addWalls(hole, -1); // hole walls face into the courtyard
-      // The sides of each passage, from the ground to its clear height, facing into the passage.
+      // The sides (and dead-end walls) of each passage, from the ground to its clear height, facing
+      // into the passage. Plain wall (PART_GABLE): no window bands inside a tunnel.
       if (cuts.length > 0) {
         for (const w of solidWalls(part.outline, part.holes, cutRings)) {
           if (w.cut === undefined) continue;
           const top = Math.min(wallTop, b.base + cuts[w.cut]!.clear);
           if (top <= bottom) continue;
-          wallQuad({ x: w.ax, z: w.az }, { x: w.bx, z: w.bz }, bottom, top, w.nx, w.nz, PART_WALL);
+          wallQuad({ x: w.ax, z: w.az }, { x: w.bx, z: w.bz }, bottom, top, w.nx, w.nz, PART_GABLE);
         }
       }
 

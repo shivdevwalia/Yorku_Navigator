@@ -132,7 +132,7 @@ function addPassages<R extends readonly XZ[]>(
     for (const p of passages) {
       if (v.minHeight >= p.clear) continue;
       const clear = Math.min(p.clear, v.height - PASSAGE_MIN_LINTEL);
-      for (const strip of passageStrips(p, v.outline)) {
+      for (const strip of passageStrips(p, v.outline, passages)) {
         const piece = clipToConvex(v.outline, strip);
         if (piece.length < 3 || ringAreaAbs(piece) < 0.05) continue;
         (v.cuts ??= []).push({ ring: strip, clear });
