@@ -195,8 +195,13 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
     M–F 7–24 / weekend 9–17; Fine Arts M–F 6:30–23, weekend 8–20; Student Centre 24/7; Vari Hall/Ross unpublished.
     Report artefacts (scratch, may be cleared): `C:/Users/shivd/AppData/Local/Temp/claude/92ada6907e9be678/9ce441b8-d0ef-4b8c-8288-b02107dc7ba8/scratchpad/`.
     Steps 1+2 → agent e (below). Step 3 asked of the user (open question).
-  - e `feat/p9-passages` → **PR #47 ready, CI green (head d785018); independent Opus reviewer play-testing it before
-    merge** (collision `cuts` + mesh are risky). Step 1 `addEdges` `vari-hall-north-plaza` (spawn→R 167→90 m, 1.41×;
+  - e `feat/p9-passages` → **PR #47**: independent Opus reviewer (2026-12-18) verdict **merge** — 889 tests,
+    route-check all pass, walked/biked all passages both ways (never in walls, strafing stops at 1.05 m off-centre),
+    forecourt link checked against OSM (inside paved area r14479309), terrace drive-throughs unused by routes
+    (private). Minor: Goldfarb inner door n8099166934 floats in the passage (opening runs 1.5 m past entrance end,
+    `passage.ts:155`); `buildingMesh.ts:312` y0 not clamped to part `bottom` (latent); window bands inside tunnels.
+    Branch lacked #46 (props moved off navgraph lines at runtime; both edit spawnReal.test.ts) → **fix agent running**:
+    merge main, re-verify props vs new edges, fix the 3 minors, CI. Then merge. Step 1 `addEdges` `vari-hall-north-plaza` (spawn→R 167→90 m, 1.41×;
     BSB 1.37×) + **inferred** `vari-hall-forecourt-north` across Vari Hall's east forecourt (≥0.6 m from walls; fixed 32
     sim-stuck BSB routes; needs a ground check). Step 2 `passages: [{id, points, width, clearance, clear}]` on buildings
     from OSM `tunnel=building_passage` (Founders, 3 Goldfarb ways, 3 private terrace drive-throughs W of campus);
@@ -358,7 +363,7 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | 24 | QA fixes: search/classes/game | `feat/p9-search-game` | [#41](https://github.com/shivdevwalia/Yorku_Navigator/pull/41) | merged 2026-12-18 |
 | 24 | QA fixes: routes (NAV-01 & co) + review fixes | `feat/p9-routes` | [#43](https://github.com/shivdevwalia/Yorku_Navigator/pull/43) | merged 2026-12-18 |
 | 25 | Shared solid rules, route-check in CI, canopy underside | `feat/p9-solid-rules` | [#45](https://github.com/shivdevwalia/Yorku_Navigator/pull/45) | merged 2026-12-18 |
-| 25 | Vari Hall north link + open archways (NAV-09 steps 1–2) | `feat/p9-passages` | [#47](https://github.com/shivdevwalia/Yorku_Navigator/pull/47) | ready; independent review running |
+| 25 | Vari Hall north link + open archways (NAV-09 steps 1–2) | `feat/p9-passages` | [#47](https://github.com/shivdevwalia/Yorku_Navigator/pull/47) | review: merge; fix agent merging main + minors |
 | 25 | Bike crank/pedal animation synced to rider legs | `feat/p9-bike-cranks` | [#48](https://github.com/shivdevwalia/Yorku_Navigator/pull/48) | ready, awaiting CI |
 | 25 | Bike plans step-free | `feat/p9-bike-route` | [#44](https://github.com/shivdevwalia/Yorku_Navigator/pull/44) | merged 2026-12-18 |
 | 25 | Prop colliders, rider pose, Bethune spawn camera | `feat/p9-props-pose` | [#46](https://github.com/shivdevwalia/Yorku_Navigator/pull/46) | merged 2026-12-18 |
@@ -394,6 +399,7 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   PR head matches the agent's worktree before merging.
 - Roofs: ridges run along each footprint's long axis (terrace rows get ridges along the row); no domes in real data.
 - World known issues: generic buildings are extruded outlines + window shader (landmarks are custom).
+- Teleport while riding the bike ignores `teleportFacing` (PlayerController keeps the bike's own state) — pre-existing.
 - Bike (PR #48): cranks/pedals turn with the rider's leg phase (`src/modes/bikeCrank.ts`, `poseCranks` rewrites ~0.6k
   verts of the merged frame; same draws); crank moved up under the saddle (stylised high-crank frame); also fixed #46's
   rider pose accumulating every frame (CharacterModel). Feet aren't exactly on the pedals (one-bone legs, no knee) —
