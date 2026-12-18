@@ -589,6 +589,23 @@
         ]
       ],
       "note": "Keeps the Ross east entrance joined to the long interior footway w185940544 (layer 2) as before (the pipeline's automatic connector used to do this; it now snaps to the spur link instead)."
+    },
+    {
+      "id": "vari-hall-north-plaza",
+      "kind": "path",
+      "stepFree": true,
+      "snap": 3,
+      "points": [
+        [
+          43.7733367,
+          -79.5033656
+        ],
+        [
+          43.773338,
+          -79.5033253
+        ]
+      ],
+      "note": "Outdoor link, about 3 m. The covered footways w839671216 / w1545175791 run under the canopy to Vari Hall's north doors and end at node n10187458854 (43.7733367, -79.5033656); on the ground the paved way continues a few metres east onto the open plaza north of Vari Hall. The walkability step (#43) trimmed the last ~4 m of that footway because it grazes a Vari Hall outline corner, which left the canopy footway cut off from the plaza. The link runs outside every solid footprint (0 m inside walls). Cuts the default spawn -> Ross route from ~167 m to ~89 m."
     }
   ]
 }

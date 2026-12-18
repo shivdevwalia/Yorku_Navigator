@@ -99,7 +99,7 @@ describe('routes are walkable in the 3D world (real data)', { timeout: 180_000 }
           Math.floor(f * (far.length - 1))
         ]!;
       console.log(
-        `detour ratio p50 ${q(0.5).toFixed(2)} p90 ${q(0.9).toFixed(2)} p99 ${q(0.99).toFixed(2)} max ${q(1).toFixed(2)}; >3: ${far.filter((r) => r.length / r.crow > 3).length}/${far.length}`,
+        `detour ratio p50 ${q(0.5).toFixed(2)} p90 ${q(0.9).toFixed(2)} p99 ${q(0.99).toFixed(2)} max ${q(1).toFixed(2)}; >3: ${far.filter((r) => r.length / r.crow > 3).length}/${far.length}; >2: ${far.filter((r) => r.length / r.crow > 2).length}`,
       );
       console.log(
         `${rows.length} routes; through walls: ${through.length}; worst inside:`,
