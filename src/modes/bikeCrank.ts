@@ -13,10 +13,10 @@ import { crankAngle } from '../player/riderPose';
 /** Crank layout in the bike-model frame (metres before BIKE_MODEL_SCALE). */
 export const CRANK = {
   /** Bottom bracket (crank axle centre). */
-  bbY: 0.3,
-  bbZ: 0.05,
+  bbY: 0.63,
+  bbZ: -0.2,
   /** Bottom bracket to pedal axle. */
-  length: 0.112,
+  length: 0.1,
   /** Crank arm plane, either side of the frame. */
   armX: 0.15,
   /** Pedal centre, either side of the frame. */
