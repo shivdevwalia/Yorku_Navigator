@@ -5,7 +5,8 @@ import type { MutableRefObject } from 'react';
 import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { CHARACTERS, CHARACTER_SCALE, characterUrl } from './characters';
-import { RUN_SPEED, WALK_SPEED, dampFactor } from './movement';
+import { cameraState } from './cameraState';
+import { dampFactor } from './movement';
 import { usePlayerStore } from './playerStore';
 
 /** Per-frame animation inputs, written by the controller and read here. */
@@ -20,11 +21,41 @@ export interface AnimInput {
 type ClipName = 'idle' | 'walk' | 'sprint' | 'jump' | 'fall';
 const CLIPS: ClipName[] = ['idle', 'walk', 'sprint', 'jump', 'fall'];
 const BLEND_RATE = 10; // 1/s; ≈ 0.2 s crossfades
+/**
+ * Ground speeds (m/s) the clips look right at, unscaled: a 1.4 m/s walk and a 4 m/s sprint. The
+ * default jog (2.6 m/s) plays the sprint clip slowed down, so the feet keep pace with the ground.
+ */
+const WALK_CLIP_SPEED = 1.4;
+const SPRINT_CLIP_SPEED = 4;
+/** Speed at which the blend has fully moved from the walk clip to the (slowed) sprint clip. */
+const JOG_BLEND_END = 2.2;
 
 // Only the chosen character is fetched up front; the others load when picked (the picker warms the HTTP
 // cache when it opens, see `prefetchCharacters`).
 const chosen = CHARACTERS.find((c) => c.id === usePlayerStore.getState().characterId);
 if (chosen) useGLTF.preload(characterUrl(chosen));
+
+/** Set the character's opacity (switching the materials to blended only while it is faded). */
+function applyFade(
+  root: THREE.Object3D,
+  materials: readonly THREE.Material[],
+  st: { opacity: number },
+  op: number,
+): void {
+  if (Math.abs(op - st.opacity) <= 0.01 && !(op === 1 && st.opacity !== 1)) return;
+  const wasOpaque = st.opacity >= 1;
+  const opaque = op >= 1;
+  st.opacity = op;
+  for (const m of materials) {
+    m.opacity = op;
+    if (wasOpaque !== opaque) {
+      m.transparent = !opaque;
+      m.depthWrite = opaque;
+      m.needsUpdate = true;
+    }
+  }
+  root.visible = op > 0.02;
+}
 
 interface Props {
   characterId: string;
@@ -36,12 +67,21 @@ export function CharacterModel({ characterId, anim }: Props) {
   const info = CHARACTERS.find((c) => c.id === characterId) ?? CHARACTERS[0]!;
   const gltf = useGLTF(characterUrl(info));
 
-  const { root, mixer, actions } = useMemo(() => {
+  const { root, mixer, actions, materials } = useMemo(() => {
     const root = cloneSkinned(gltf.scene) as THREE.Object3D;
+    const materials: THREE.Material[] = [];
     root.traverse((o) => {
-      if ((o as THREE.Mesh).isMesh) {
+      const mesh = o as THREE.Mesh;
+      if (mesh.isMesh) {
         o.castShadow = true;
         o.frustumCulled = false; // skinned bounds don't follow the animation
+        // Own copies, so fading this character (camera pressed against it) leaves the cached model alone.
+        const own = (m: THREE.Material) => {
+          const c = m.clone();
+          materials.push(c);
+          return c;
+        };
+        mesh.material = Array.isArray(mesh.material) ? mesh.material.map(own) : own(mesh.material);
       }
     });
     const mixer = new THREE.AnimationMixer(root);
@@ -58,18 +98,20 @@ export function CharacterModel({ characterId, anim }: Props) {
       actions.jump.setLoop(THREE.LoopOnce, 1);
       actions.jump.clampWhenFinished = true;
     }
-    return { root, mixer, actions };
+    return { root, mixer, actions, materials };
   }, [gltf]);
 
   useEffect(() => () => void mixer.stopAllAction(), [mixer]);
+  useEffect(() => () => materials.forEach((m) => m.dispose()), [materials]);
 
   const state = useRef({
     weights: { idle: 1, walk: 0, sprint: 0, jump: 0, fall: 0 },
     jumpCount: 0,
+    opacity: 1,
   });
 
   useFrame((_, delta) => {
-    const dt = Math.min(delta, 0.1);
+    const dt = Math.min(delta, 0.25);
     const a = anim.current;
     const st = state.current;
     const w = st.weights;
@@ -88,12 +130,12 @@ export function CharacterModel({ characterId, anim }: Props) {
       else target.fall = 1;
     } else if (a.speed < 0.15) {
       target.idle = 1;
-    } else if (a.speed <= WALK_SPEED) {
-      const t = a.speed / WALK_SPEED;
+    } else if (a.speed <= WALK_CLIP_SPEED) {
+      const t = a.speed / WALK_CLIP_SPEED;
       target.idle = 1 - t;
       target.walk = t;
-    } else if (a.speed < RUN_SPEED) {
-      const t = (a.speed - WALK_SPEED) / (RUN_SPEED - WALK_SPEED);
+    } else if (a.speed < JOG_BLEND_END) {
+      const t = (a.speed - WALK_CLIP_SPEED) / (JOG_BLEND_END - WALK_CLIP_SPEED);
       target.walk = 1 - t;
       target.sprint = t;
     } else {
@@ -106,8 +148,13 @@ export function CharacterModel({ characterId, anim }: Props) {
       actions[name]?.setEffectiveWeight(Math.max(0, w[name]));
     }
     // Keep foot speed roughly matched to ground speed.
-    actions.walk?.setEffectiveTimeScale(Math.min(1.5, Math.max(0.6, a.speed / WALK_SPEED)));
-    actions.sprint?.setEffectiveTimeScale(Math.min(1.6, Math.max(0.8, a.speed / RUN_SPEED)));
+    actions.walk?.setEffectiveTimeScale(Math.min(1.6, Math.max(0.6, a.speed / WALK_CLIP_SPEED)));
+    actions.sprint?.setEffectiveTimeScale(
+      Math.min(1.4, Math.max(0.55, a.speed / SPRINT_CLIP_SPEED)),
+    );
+
+    // Fade out when the camera is squeezed right up against the character (never fill the screen).
+    applyFade(root, materials, st, cameraState.characterOpacity);
 
     mixer.update(dt);
   });

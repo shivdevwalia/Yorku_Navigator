@@ -36,3 +36,43 @@ export function limitDistance(desired: number, hit: number | null): number {
   if (hit === null) return desired;
   return clamp(hit - CAMERA_OBSTRUCTION_MARGIN, Math.min(CAMERA_MIN_PULL_IN, desired), desired);
 }
+
+/** Extra pitch (radians) the camera may add to see over walls, roofs, awnings and tree canopies. */
+export const CAMERA_LIFT_STEPS: readonly number[] = [0, 0.2, 0.4, 0.6, 0.85];
+/** The camera never lifts above this pitch. */
+export const CAMERA_MAX_LIFT_PITCH = 1.35;
+/** A view at least this far back (or the wanted distance, if closer) needs no lift. */
+export const CAMERA_COMFORT_DISTANCE = 4.5;
+/** Closer than this the character fades out so it never fills the screen. */
+export const CAMERA_FADE_NEAR = 1.4;
+export const CAMERA_FADE_FAR = 2.6;
+
+/**
+ * Choose how far to lift the camera above the player's chosen pitch. `allowedAt(pitch)` returns
+ * how far back the camera may sit at that pitch (obstructions accounted for). The first lift that
+ * gives a comfortable view wins; if none does, the one that lets the camera sit farthest back
+ * (smallest lift on ties).
+ */
+export function chooseCameraLift(
+  basePitch: number,
+  wanted: number,
+  allowedAt: (pitch: number) => number,
+): { lift: number; distance: number } {
+  const good = Math.min(wanted, CAMERA_COMFORT_DISTANCE) - 1e-6;
+  let best = { lift: 0, distance: -Infinity };
+  let lastPitch = Number.NaN;
+  for (const step of CAMERA_LIFT_STEPS) {
+    const pitch = Math.max(basePitch, Math.min(CAMERA_MAX_LIFT_PITCH, basePitch + step));
+    if (pitch === lastPitch) continue;
+    lastPitch = pitch;
+    const d = allowedAt(pitch);
+    if (d >= good) return { lift: pitch - basePitch, distance: d };
+    if (d > best.distance + 0.05) best = { lift: pitch - basePitch, distance: d };
+  }
+  return best;
+}
+
+/** Character opacity for a camera at `distance` from the pivot: 1 far away, 0 when very close. */
+export function characterOpacity(distance: number): number {
+  return clamp((distance - CAMERA_FADE_NEAR) / (CAMERA_FADE_FAR - CAMERA_FADE_NEAR), 0, 1);
+}

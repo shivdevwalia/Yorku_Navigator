@@ -26,7 +26,7 @@ describe('wrapAngle / dampAngle', () => {
 });
 
 describe('targetVelocity', () => {
-  it('walks at 1.4 m/s and runs at 4 m/s', () => {
+  it('jogs at WALK_SPEED and runs at RUN_SPEED', () => {
     const w = targetVelocity({ moveX: 0, moveY: 1, run: false }, 0);
     expect(Math.hypot(w.x, w.z)).toBeCloseTo(WALK_SPEED, 9);
     const r = targetVelocity({ moveX: 0, moveY: 1, run: true }, 0);

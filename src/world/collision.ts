@@ -249,3 +249,53 @@ export function segmentSolidIntervals(a: Vec2, b: Vec2, ob: Obstacle): [number, 
   }
   return out;
 }
+
+/** True if a circle (centre `p`, radius `r`) overlaps any of the obstacles. */
+export function circleOverlaps(p: Vec2, r: number, obstacles: readonly Obstacle[]): boolean {
+  for (const ob of obstacles) if (pushOutOfObstacle(p, r, ob) !== null) return true;
+  return false;
+}
+
+/**
+ * If a circle at `p` overlaps an obstacle (e.g. it was teleported inside a building), the nearest
+ * spot where it is clear of all of them; `null` if it is already clear. First tries the push-out
+ * through the nearest wall; when that lands in a neighbouring footprint, searches rings of growing
+ * radius (step `step`, up to `maxRadius`) for the closest free point.
+ */
+export function nearestFreePoint(
+  p: Vec2,
+  r: number,
+  obstacles: readonly Obstacle[],
+  maxRadius = 80,
+  step = 0.5,
+): Vec2 | null {
+  if (!circleOverlaps(p, r, obstacles)) return null;
+  const margin = 0.02; // land a hair clear of the wall, not exactly on it
+  const pushed = resolvePenetration(p, r + margin, obstacles, 8);
+  if (!circleOverlaps(pushed, r, obstacles)) return pushed;
+  for (let d = step; d <= maxRadius; d += step) {
+    const n = Math.min(64, Math.max(8, Math.ceil((2 * Math.PI * d) / step)));
+    let best: Vec2 | null = null;
+    let bestD = Infinity;
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * Math.PI * 2;
+      const q = { x: p.x + Math.cos(a) * d, z: p.z + Math.sin(a) * d };
+      if (circleOverlaps(q, r + margin, obstacles)) continue;
+      // Refine: pull the candidate back towards p while it stays free (closest point on this ray).
+      let lo = Math.max(0, d - step);
+      let hi = d;
+      for (let it = 0; it < 6; it++) {
+        const mid = (lo + hi) / 2;
+        const m = { x: p.x + Math.cos(a) * mid, z: p.z + Math.sin(a) * mid };
+        if (circleOverlaps(m, r + margin, obstacles)) lo = mid;
+        else hi = mid;
+      }
+      if (hi < bestD) {
+        bestD = hi;
+        best = { x: p.x + Math.cos(a) * hi, z: p.z + Math.sin(a) * hi };
+      }
+    }
+    if (best) return best;
+  }
+  return null;
+}

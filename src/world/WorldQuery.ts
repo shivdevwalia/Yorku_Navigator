@@ -32,4 +32,16 @@ export interface WorldQuery {
    * if the segment is clear. Used by the camera to avoid clipping into buildings.
    */
   cameraObstruction(from: Vec3, to: Vec3): number | null;
+
+  /**
+   * Optional: if a circle at `p` overlaps a solid footprint (a bad teleport target), the nearest
+   * free position; `null` if `p` is already clear.
+   */
+  nearestFree?(p: Vec2, radius: number): Vec2 | null;
+
+  /**
+   * Optional: distance along `from` → `to` to the first soft camera obstruction (tree canopies),
+   * or `null`. The camera avoids these by rising rather than treating them as walls.
+   */
+  canopyObstruction?(from: Vec3, to: Vec3): number | null;
 }

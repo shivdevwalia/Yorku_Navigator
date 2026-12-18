@@ -70,7 +70,7 @@ export function FlyCamera({ world }: { world: WorldQuery }) {
     }
     if (!flying && st.phase === 'fly') st.phase = 'return';
 
-    const dt = Math.min(delta, 0.1);
+    const dt = Math.min(delta, 0.25); // real-time down to 4 fps
     const cam = three.camera;
     const pos = desiredPos.current;
     const look = desiredLook.current;

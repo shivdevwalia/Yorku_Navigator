@@ -72,7 +72,7 @@ export function IntroCamera({ world, buildings }: Props) {
     const store = useIntroStore.getState();
     const phase = store.phase;
     if (phase === 'off' || phase === 'done') return;
-    const dt = Math.min(delta, 0.1);
+    const dt = Math.min(delta, 0.25); // real-time down to 4 fps
 
     const finish = (snapToPlayer: boolean) => {
       if (snapToPlayer) apply(followPose(world));
