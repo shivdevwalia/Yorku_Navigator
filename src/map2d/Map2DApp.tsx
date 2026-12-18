@@ -676,9 +676,11 @@ export function Map2DApp() {
                 {geoMsg}
               </p>
             )}
-            <p className="m2-geo m2-tip" role="status">
-              {pickMsg || linkMsg || tip}
-            </p>
+            {(pickMsg || linkMsg || !plan) && (
+              <p className="m2-geo m2-tip" role="status">
+                {pickMsg || linkMsg || tip}
+              </p>
+            )}
             <div aria-live="polite" className="m2-live">
               {result && 'error' in result && <p className="m2-error">{result.error}</p>}
               {already && <p className="m2-sum">You're already there: {fromBuildingName}.</p>}
