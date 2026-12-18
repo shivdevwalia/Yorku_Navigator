@@ -19,6 +19,7 @@ export function DestinationCard() {
   const approximate = useRouteStore((s) => s.approximateEntrance);
   const flying = useRouteStore((s) => s.flying);
   const startPlace = useRouteStore((s) => s.startPlace);
+  const here = useRouteStore((s) => s.here);
   const mode = useModeStore((s) => s.mode);
   const store = useRouteStore.getState();
 
@@ -42,7 +43,12 @@ export function DestinationCard() {
 
       {status === 'routing' && <p className="nav-card-sub">Planning your route…</p>}
       {noRoute && <p className="nav-card-warn">{message ?? 'No route found.'}</p>}
-      {route && !noRoute && (
+      {here && !noRoute && (
+        <p className="nav-card-sub">
+          <strong>You're here</strong> — the entrance is right next to you.
+        </p>
+      )}
+      {route && !noRoute && !here && (
         <p className="nav-card-sub">
           <strong>{routeSummary(route.length, travelDuration(route, mode), units)}</strong>{' '}
           {travelVerb(mode)}
@@ -65,7 +71,7 @@ export function DestinationCard() {
       <div className="nav-actions">
         {route && !noRoute && (
           <button className="nav-btn primary" onClick={() => store.start()}>
-            {startPlace ? 'Go (take me there)' : 'Go'}
+            {startPlace ? 'Go (take me there)' : here ? "I'm here" : 'Go'}
           </button>
         )}
         {route && !noRoute && (

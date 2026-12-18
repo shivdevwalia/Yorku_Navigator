@@ -6,20 +6,33 @@
  *  - `progress`: live numbers while a route exists (updated about 4 times a second).
  */
 import { create } from 'zustand';
+import { useModeStore } from '../modes/modeStore';
 import { usePlayerStore } from '../player/playerStore';
 import { highlightBuilding, useWorldStore } from '../world/worldStore';
 import type { WorldBuilding } from '../world/worldData';
 import { parseRoom } from '../core/room';
 import { resolveBuildingCode } from './classResolve';
-import { buildDeepLinkSearch, findBuildingByQuery, parseDeepLink } from './deeplink';
+import {
+  blankLinkParams,
+  buildDeepLinkSearch,
+  findBuildingByQuery,
+  notFoundMessage,
+  parseDeepLink,
+  removeLinkParams,
+} from './deeplink';
+import type { LinkParam } from './deeplink';
 import {
   buildNavContextFromWorld,
   failureMessage,
+  isFreeFor,
   planToBuilding,
   toStoreRoute,
 } from './navContext';
+import { arrivalStandPoint, routeHeading, startStandPoint } from './standPoint';
+import type { FreeFn, StandPoint } from './standPoint';
 import type { NavContext, StoreRoute } from './navContext';
-import { routeRuntime, teleport, flight } from './runtime';
+import { cameraYawBehind, routeRuntime, teleport, flight } from './runtime';
+import { isHere } from './tracking';
 import { loadStations } from './startPoint';
 import type { StartPlace } from './startPoint';
 
@@ -65,6 +78,11 @@ interface RouteState {
   flying: boolean;
   /** True when the destination had no entrance and its centre is used. */
   approximateEntrance: boolean;
+  /**
+   * The player was already at the destination's door when it was chosen ("You're here"): the card
+   * stays up instead of an instant arrival; Go (or walking away and back) arrives.
+   */
+  here: boolean;
   /** Where the route starts when it is not the player (a station or a building); null = my position. */
   startPlace: StartPlace | null;
   /** Subway stations for the "Start from" menu (loaded once from pois.json). */
@@ -107,6 +125,34 @@ export function playerStart(): { x: number; z: number } {
   if (!w.rendered) return { x: w.spawn.x, z: w.spawn.z };
   const p = usePlayerStore.getState().position;
   return { x: p.x, z: p.z };
+}
+
+/**
+ * Where the player can stand: outside every wall with room around them (the routing footprints,
+ * plus the live world's colliders such as lamp posts and shelter walls when it is loaded).
+ */
+export function freeSpot(): FreeFn {
+  const solidsFree = getNavContext() ? isFreeFor(getNavContext()!.solids) : () => true;
+  const world = useWorldStore.getState().world;
+  return (x, z) => {
+    if (!solidsFree(x, z)) return false;
+    if (!world) return true;
+    if (world.buildingAt(x, z) !== null) return false;
+    const p = { x, z };
+    const out = world.resolveCollision(p, p, 0.5);
+    return Math.hypot(out.x - x, out.z - z) < 0.05;
+  };
+}
+
+/**
+ * Moves the player to `p` facing `p.heading`, with the follow camera behind them. Movement is
+ * camera-relative, so without turning the camera "forward" would still point at the old view (a
+ * wall, after "Go" from a building: GAME-11). The yaw travels with the request and the follow
+ * camera applies it when it snaps to the new spot, so the drone (fly mode) and the overview camera
+ * are never turned (they used to swing by the same angle when the turn went through the look input).
+ */
+export function teleportFacing(p: StandPoint): void {
+  teleport.request = { x: p.x, z: p.z, heading: p.heading, cameraYaw: cameraYawBehind(p.heading) };
 }
 
 /** True once we have written `?from=` ourselves, so that clearing it is ours to do. */
@@ -185,6 +231,7 @@ const idle = {
   progress: null,
   flying: false,
   approximateEntrance: false,
+  here: false,
 };
 
 export const useRouteStore = create<RouteState>((set, get) => ({
@@ -214,7 +261,12 @@ export const useRouteStore = create<RouteState>((set, get) => ({
     const planned = plan(b, stepFree, startPlace);
     routeRuntime.routeVersion++;
     routeRuntime.along = 0;
-    set({ ...planned, progress: null });
+    const end = planned.route?.polyline.at(-1);
+    const here =
+      !startPlace &&
+      !!end &&
+      isHere(playerStart(), { x: end[0], z: end[1] }, planned.route?.length ?? Infinity);
+    set({ ...planned, progress: null, here });
     syncUrl(dest, stepFree, startPlace);
   },
 
@@ -239,9 +291,8 @@ export const useRouteStore = create<RouteState>((set, get) => ({
     if (!route) return;
     if (startPlace && route.polyline.length >= 2) {
       // The walk begins at the start place: move the player there first, then it is "my position".
-      const a = route.polyline[0]!;
-      const b = route.polyline[1]!;
-      teleport.request = { x: a[0], z: a[1], heading: Math.atan2(b[0] - a[0], b[1] - a[1]) };
+      // The route starts on the door (in the wall): stand a little way along it, facing the way to go.
+      teleportFacing(startStandPoint(route.polyline, freeSpot()));
       set({ started: true, startPlace: null });
       if (destination) {
         syncUrl({ ...destination }, stepFree, null);
@@ -249,6 +300,7 @@ export const useRouteStore = create<RouteState>((set, get) => ({
       return;
     }
     set({ started: true });
+    if (get().here) get().arrive(); // Go while standing at the door
   },
 
   cancel: () => get().setDestination(null),
@@ -271,27 +323,8 @@ export const useRouteStore = create<RouteState>((set, get) => ({
     let z = destination.centroid.z;
     let heading = Math.PI;
     if (route && route.polyline.length >= 2) {
-      const pl = route.polyline;
-      const end = pl[pl.length - 1]!;
-      // Stand a few metres before the entrance, on the path, looking at the door.
-      let acc = 0;
-      let stand = end;
-      for (let i = pl.length - 1; i > 0 && acc < 3; i--) {
-        const a = pl[i - 1]!;
-        const b = pl[i]!;
-        const seg = Math.hypot(b[0] - a[0], b[1] - a[1]);
-        if (acc + seg >= 3) {
-          const t = (3 - acc) / seg;
-          stand = [b[0] + (a[0] - b[0]) * t, b[1] + (a[1] - b[1]) * t];
-          acc = 3;
-        } else {
-          stand = a;
-          acc += seg;
-        }
-      }
-      x = stand[0];
-      z = stand[1];
-      heading = Math.atan2(end[0] - x, end[1] - z);
+      // Stand a few metres before the entrance, on the path and out of the walls, facing the door.
+      ({ x, z, heading } = arrivalStandPoint(route.polyline, freeSpot()));
     } else {
       const b = getNavContext()?.byId.get(destination.id);
       const e = b?.entrances[0];
@@ -302,7 +335,7 @@ export const useRouteStore = create<RouteState>((set, get) => ({
     }
     flight.active = false;
     set({ flying: false });
-    teleport.request = { x, z, heading };
+    teleportFacing({ x, z, heading });
   },
 
   startFlight() {
@@ -328,48 +361,75 @@ export const useRouteStore = create<RouteState>((set, get) => ({
   },
 }));
 
-/** Search results for the search bar (named buildings; best match first). */
-export function searchDestinations(query: string, limit = 8): WorldBuilding[] {
-  const c = getNavContext();
-  if (!c) return [];
-  const q = query.trim();
-  if (!q) {
-    // Suggestions: the biggest named, coded buildings.
-    return c.buildings
-      .filter((b) => b.named && b.code)
-      .sort((a, b) => b.area - a.area)
-      .slice(0, limit);
-  }
-  return c.search
-    .search(q, { limit })
-    .map((r) => r.item.data)
-    .filter((b): b is WorldBuilding => !!b);
-}
-
 let deepLinkApplied = false;
 
-/** Applies `?to=` once the world is drawn. Returns true if a destination was set. */
+/**
+ * Applies `?to=` / `?class=` once the world is drawn. Returns true if a destination was set.
+ * Links that match nothing (`?to=zzzz`, `?class=garbage`, `?from=ZZZ`) or are blank show a short
+ * "Couldn't find …" notice and are removed from the URL (NAV-12, GAME-14).
+ */
 export function applyDeepLink(): boolean {
   if (deepLinkApplied) return false;
   const c = getNavContext();
   if (!c) return false;
   deepLinkApplied = true;
-  const link = parseDeepLink(window.location.search);
+  const search = window.location.search;
+  const link = parseDeepLink(search);
+  const drop: LinkParam[] = blankLinkParams(search);
+  const missing: string[] = [];
+  const fromMissing = useWorldStore.getState().fromMissing;
+  if (fromMissing) {
+    drop.push('from');
+    missing.push(fromMissing);
+  }
+  let target: { id: string; room?: string } | null = null;
   if (link.class && !link.to) {
     const p = parseRoom(link.class, (code) => resolveBuildingCode(c, code));
-    if (!p.building) return false;
-    useRouteStore.setState({ stepFree: link.stepFree });
-    useRouteStore.getState().setDestination(p.building.id, p.room || undefined);
-    return true;
+    if (p.building) target = { id: p.building.id, ...(p.room ? { room: p.room } : {}) };
+    else {
+      drop.push('class');
+      missing.push(link.class);
+    }
+  } else if (link.to) {
+    // A room ("?to=CLH 110", "?to=R S137"): a known building code followed by a room with a number.
+    const room = parseRoom(link.to, (code) => resolveBuildingCode(c, code));
+    const b =
+      (room.building && /\d/.test(room.room) ? room.building : null) ??
+      findBuildingByQuery(c.buildings, link.to) ??
+      c.search.search(link.to, { limit: 1 })[0]?.item.data ??
+      null;
+    if (b)
+      target = {
+        id: b.id,
+        ...(b === room.building && /\d/.test(room.room) ? { room: room.room } : {}),
+      };
+    else {
+      drop.push('to');
+      missing.push(link.to);
+    }
   }
-  if (!link.to) return false;
-  const b =
-    findBuildingByQuery(c.buildings, link.to) ??
-    c.search.search(link.to, { limit: 1 })[0]?.item.data ??
-    null;
-  if (!b) return false;
+  if (drop.length > 0) {
+    try {
+      const next = window.location.pathname + removeLinkParams(search, drop) + window.location.hash;
+      window.history.replaceState(null, '', next);
+    } catch {
+      // history unavailable: the URL is a convenience only.
+    }
+  }
+  if (missing.length > 0) useModeStore.getState().setNotice(notFoundMessage(missing));
+  if (!target) return false;
   useRouteStore.setState({ stepFree: link.stepFree });
-  useRouteStore.getState().setDestination(b.id);
+  useRouteStore.getState().setDestination(target.id, target.room);
+  // Opened with a route: turn the player (and camera) to set off along it instead of facing the
+  // building they start at (GAME-11), unless they are already at the destination.
+  const { route, here } = useRouteStore.getState();
+  if (route && route.polyline.length >= 2 && !here) {
+    const p = usePlayerStore.getState().position;
+    const start = route.polyline[0]!;
+    if (Math.hypot(p.x - start[0], p.z - start[1]) < 1) {
+      teleportFacing({ x: p.x, z: p.z, heading: routeHeading(route.polyline) });
+    }
+  }
   return true;
 }
 

@@ -6,7 +6,75 @@
  * Edges are undirected.
  */
 
-import { parseNavGraph, type NavGraphData, type ParseResult } from './data';
+import {
+  parseNavGraph,
+  type NavEdgeData,
+  type NavGraphData,
+  type NavNodeData,
+  type ParseResult,
+} from './data';
+
+/** Id prefix of the nodes `expandEdgeCurves` inserts at the curve vertices of an edge. */
+export const CURVE_NODE_PREFIX = '~';
+
+/**
+ * Splits every edge that has curve vertices (`pts`) into straight pieces, inserting a node at each
+ * vertex (id `~<edge>.<k>`, appended after the data's own nodes so their indices do not change).
+ * The edge's length is shared out in proportion to the pieces' straight lengths; heights are
+ * interpolated. Without this, a route along a curved path would cut the chord (often straight
+ * through a building).
+ */
+export function expandEdgeCurves(data: NavGraphData): NavGraphData {
+  if (!data.edges.some((e) => e.pts && e.pts.length >= 2)) return data;
+  const byId = new Map<string, NavNodeData>();
+  for (const n of data.nodes) byId.set(n.id, n);
+  const nodes: NavNodeData[] = [...data.nodes];
+  const edges: NavEdgeData[] = [];
+  data.edges.forEach((e, ei) => {
+    const na = byId.get(e.a);
+    const nb = byId.get(e.b);
+    if (!e.pts || e.pts.length < 2 || !na || !nb) {
+      edges.push(e);
+      return;
+    }
+    const chain: NavNodeData[] = [na];
+    for (let k = 0; k + 1 < e.pts.length; k += 2) {
+      chain.push({ id: `${CURVE_NODE_PREFIX}${ei}.${k / 2}`, x: e.pts[k]!, z: e.pts[k + 1]! });
+    }
+    chain.push(nb);
+    const seg: number[] = [];
+    let total = 0;
+    for (let i = 1; i < chain.length; i++) {
+      const d = Math.hypot(chain[i]!.x - chain[i - 1]!.x, chain[i]!.z - chain[i - 1]!.z);
+      seg.push(d);
+      total += d;
+    }
+    const scale = total > 0 ? Math.max(1, e.length / total) : 1;
+    let acc = 0;
+    for (let i = 1; i < chain.length - 1; i++) {
+      acc += seg[i - 1]!;
+      const n = chain[i]!;
+      if (na.y !== undefined && nb.y !== undefined) {
+        const f = total > 0 ? acc / total : 0;
+        n.y = na.y + f * (nb.y - na.y);
+      }
+      nodes.push(n);
+    }
+    for (let i = 1; i < chain.length; i++) {
+      const piece: NavEdgeData = {
+        a: chain[i - 1]!.id,
+        b: chain[i]!.id,
+        length: seg[i - 1]! * scale,
+        kind: e.kind,
+        stepFree: e.stepFree,
+      };
+      if (e.layer !== undefined) piece.layer = e.layer;
+      if (piece.a !== piece.b && piece.length > 0) edges.push(piece);
+      else if (piece.a !== piece.b) edges.push({ ...piece, length: 1e-6 });
+    }
+  });
+  return { nodes, edges };
+}
 
 export interface NodeSnap {
   node: number;
@@ -86,7 +154,8 @@ export class NavGraph {
   private readonly edgeCellStart: Int32Array;
   private readonly edgeCellItems: Int32Array;
 
-  constructor(data: NavGraphData, options: BuildNavGraphOptions = {}) {
+  constructor(input: NavGraphData, options: BuildNavGraphOptions = {}) {
+    const data = expandEdgeCurves(input);
     const n = data.nodes.length;
     const m = data.edges.length;
     this.nodeCount = n;

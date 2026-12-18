@@ -59,6 +59,8 @@ interface WorldState {
   spawn: Spawn;
   /** Set once the first frame of the real world has been drawn (hides the loading screen). */
   rendered: boolean;
+  /** A `?from=` value that matched no place (the player starts at the default spawn). */
+  fromMissing: string | null;
   /** OSM id of the building to glow (e.g. the route destination), or null. */
   highlightedId: string | null;
   load: () => Promise<void>;
@@ -74,6 +76,7 @@ export const useWorldStore = create<WorldState>((set, get) => ({
   world: null,
   spawn: { x: 0, z: 0, heading: Math.PI },
   rendered: false,
+  fromMissing: null,
   highlightedId: null,
   async load() {
     if (get().status === 'loading' || get().status === 'ready') return;
@@ -132,6 +135,8 @@ export const useWorldStore = create<WorldState>((set, get) => ({
       // `?from=` (a code, name, nickname or station) starts the player at that place (default: Vari Hall).
       const fromQuery = parseDeepLink(window.location.search).from;
       const fromPlace = fromQuery ? await resolveFrom(fromQuery, data.buildings) : null;
+      // An unknown `?from=` is reported (and removed from the URL) by the route deep-link handler.
+      if (fromQuery && !fromPlace) set({ fromMissing: fromQuery });
       const spawn = fromPlace
         ? findSpawn(
             [startAsBuilding(fromPlace)],

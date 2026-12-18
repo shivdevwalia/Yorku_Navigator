@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { buildDeepLinkSearch, findBuildingByQuery, parseDeepLink } from './deeplink';
+import {
+  blankLinkParams,
+  buildDeepLinkSearch,
+  findBuildingByQuery,
+  notFoundMessage,
+  parseDeepLink,
+  removeLinkParams,
+} from './deeplink';
 
 describe('parseDeepLink', () => {
   it('reads to / from / stepfree', () => {
@@ -62,5 +69,24 @@ describe('findBuildingByQuery', () => {
     expect(findBuildingByQuery(list, 'W2')?.id).toBe('w2');
     expect(findBuildingByQuery(list, 'scott  library')?.id).toBe('w2');
     expect(findBuildingByQuery(list, 'nope')).toBeNull();
+  });
+});
+
+describe('invalid deep links (NAV-12)', () => {
+  it('finds blank link parameters', () => {
+    expect(blankLinkParams('?to=&class=%20&from=VH&debug')).toEqual(['to', 'class']);
+    expect(blankLinkParams('?to=VH')).toEqual([]);
+  });
+
+  it('removes the bad parameters and keeps the rest', () => {
+    expect(removeLinkParams('?to=zzzz&debug=1', ['to'])).toBe('?debug=1');
+    expect(removeLinkParams('?to=zzzz&stepfree=1', ['to'])).toBe('');
+    expect(removeLinkParams('?from=ZZZ&to=VH&stepfree=1', ['from'])).toBe('?to=VH&stepfree=1');
+  });
+
+  it('words the notice', () => {
+    expect(notFoundMessage(['zzzz'])).toBe("Couldn't find “zzzz”.");
+    expect(notFoundMessage(['zzzz', 'ZZZ'])).toBe("Couldn't find “zzzz” or “ZZZ”.");
+    expect(notFoundMessage(['x'.repeat(100)]).length).toBeLessThan(60);
   });
 });

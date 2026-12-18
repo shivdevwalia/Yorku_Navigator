@@ -39,7 +39,7 @@ The app never calls an outside map service at runtime; it only loads these files
 | `heightSource` | string | `massing`, `osm-height`, `osm-levels`, `osm-parts`, `massing-block`, `override`, `default` (below) |
 | `parts` | Part[] (optional) | `building:part` volumes that rise above `height` (towers, rotundas) or hang above the ground (overhangs). See below. Absent for most buildings. Old readers can ignore it |
 | `levels` | number \| null | OSM `building:levels` |
-| `buildingType` | string | OSM `building=*` value (`university`, `dormitory`, `apartments`, `house`, `train_station`, ...); bus shelters are `shelter` |
+| `buildingType` | string | OSM `building=*` value (`university`, `dormitory`, `apartments`, `house`, `train_station`, ...); bus shelters are `shelter`. `roof` is a canopy: the app draws and collides it as a slab raised on `canopyUnderside(height)` (top 1 m, underside ≥ 3 m; see `src/core/walkable.ts`), so people walk under it |
 | `roofShape` | string \| null | OSM `roof:shape` if present (rarely: 6 of 1,146 buildings). Raw value (`flat`, `gabled`, `hipped`, `pyramidal`, `skillion`, `round`, ...); the app maps it to a drawn shape and infers one for houses when absent |
 | `roofHeight` | number (optional) | OSM `roof:height` in metres, else `roof:levels × 1.5 m`. How far the roof rises above the walls |
 | `roofLevels` | number (optional) | OSM `roof:levels` |
@@ -92,9 +92,10 @@ the building's `height`, or that have a `minHeight` (overhangs), are listed.
 | `synthetic` | boolean | `true` if generated: the outline point closest to the walkable graph (only for buildings without any OSM entrance, and not for houses/garages/sheds/roofs/shelters) |
 | `osm` | number (optional) | OSM node id of a real entrance |
 | `wheelchair` | string (optional) | OSM `wheelchair` tag |
-| `node` | number (optional) | id of the navgraph node for this entrance. Missing if it is `emergency`/`exit` only, or no path is within 80 m |
+| `node` | number (optional) | id of the navgraph node for this entrance. Missing if it is `emergency`/`exit` only, no path is within 80 m, or the door cannot be reached from outside (a connecting door inside a neighbour's walls, see *Walkability* below) |
 
-Routing to a building = route to one of its entrances' `node`s.
+Routing to a building = route to one of its entrances' `node`s. Entrances without a `node` are skipped by the
+router whenever the building has at least one entrance with a `node`.
 
 ## `navgraph.json`
 
@@ -129,6 +130,30 @@ keep the curve in `pts`. Edges outside the campus bbox are dropped. Edges are op
 Entrances are snapped onto the nearest path within 80 m: the path edge is split at the snap point and a
 `connector` edge joins it to a new entrance node (if the entrance is within 0.3 m of the path, or is itself a path
 node, no connector is added).
+
+### Walkability (post-processing step `data-pipeline/src/walkable.ts`)
+
+The 3D world has no interiors: building walls are solid (`src/world/RealWorld.ts`). After the build, `npm run
+walkable` (also run by `npm run build`; it needs only `public/data`, not `raw/`) makes the graph match that world.
+Logic: `src/core/navClean.ts`; solid footprints: `src/core/walkable.ts` (same rules as the app's collision: every
+building volume and `parts` entry at least 2.2 m tall, courtyard holes open, overhangs higher than 2.2 m and
+`roof` canopies walkable underneath, bus shelters ignored).
+
+1. Edge pieces (each straight stretch of `pts`) running more than 0.25 m deeper than 0.5 m inside a solid footprint
+   are removed (OSM indoor corridors, passages through buildings).
+2. Pieces of network cut off by that are joined back by straight `connector` links of up to 25 m that stay out of
+   the walls; whatever still cannot be joined is dropped (the graph stays one component).
+3. Doors whose node was removed are snapped again by a clear straight `connector` (≤ 80 m). Doors that cannot be
+   (inside a neighbour's walls) lose their `node`. A building that loses every door gets a `synthetic` entrance on
+   its outline (the point with the shortest clear link), appended to its `entrances`.
+4. **Gap links:** `connector` edges of up to 25 m across open ground (≥ 0.8 m from every wall, crossing no other
+   edge, not touching bridge/tunnel nodes) where the network way round is longer than both 3× the link and the
+   link + 40 m. They stand for walking across a lawn or plaza OSM has no path over.
+5. Pieces are merged back into curved edges (`pts`), nodes renumbered, edges stored with `a < b` and sorted, so
+   running the step again changes nothing.
+
+Readers (`src/core/navgraph.ts`) split every curved edge at its `pts` internally (nodes `~<edge>.<k>` appended after
+the data's own nodes), so routes follow the curve instead of the chord between the end nodes.
 
 ## `landuse.json`
 

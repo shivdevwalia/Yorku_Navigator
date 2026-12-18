@@ -12,7 +12,8 @@ npm run all        # fetch -> build -> validate
 | script | what it does |
 |---|---|
 | `npm run fetch` | downloads raw data into `raw/` (gitignored). Cache-aware: anything already there is skipped. Delete a file or folder in `raw/` to refresh it |
-| `npm run build` | `raw/` + `overrides.json` → `../public/data/*` (deterministic) |
+| `npm run build` | `raw/` + `overrides.json` → `../public/data/*` (deterministic), then `walkable` |
+| `npm run walkable` | post-processing over the committed `public/data` only (no `raw/` needed): removes navgraph edges inside solid buildings, re-joins doors and pieces, adds gap links (see `docs/DATA_FORMAT.md` → *Walkability*). Idempotent |
 | `npm run validate` | prints the validation report, checks invariants (exits non-zero on failure) and renders the 2D preview into `out/` (`preview.svg`, `preview-*.png`; gitignored) |
 | `npm run typecheck` | `tsc --noEmit` |
 
@@ -36,6 +37,7 @@ src/massing.ts    Toronto massing loader and spatial index
 src/navgraph.ts   walkable graph, largest component, plaza links, entrance snapping, synthetic entrances
 src/features.ts   landuse, trees, POIs
 src/terrain.ts    heightmap
+src/walkable.ts   walkability post-processing (logic in ../src/core/navClean.ts + walkable.ts)
 src/validate.ts   report, src/preview.ts  2D preview
 src/lib/          projection (CLAUDE.md formula), OSM loader, raster/PNG, http
 overrides.json    manual fixes (codes, nicknames, heights, extra entrances, missing walkway links `addEdges`)

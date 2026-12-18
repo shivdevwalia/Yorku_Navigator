@@ -76,10 +76,13 @@ describe('resolveStartQuery', () => {
 });
 
 describe('buildingPlace', () => {
-  it('prefers real entrances and uses the code as the URL ref', () => {
+  it('prefers real entrances reachable from outside and uses the code as the URL ref', () => {
     const vh = buildings.find((b) => b.code === 'VH')!;
     const place = buildingPlace(vh);
     expect(place.ref).toBe('VH');
-    expect(place.points.length).toBe(vh.entrances.filter((e) => !e.synthetic).length);
+    // Connecting doors inside a neighbour's walls (no navgraph node) are not start points.
+    const outside = vh.entrances.filter((e) => !e.synthetic && e.node !== undefined);
+    expect(outside.length).toBeGreaterThan(0);
+    expect(place.points.length).toBe(outside.length);
   });
 });

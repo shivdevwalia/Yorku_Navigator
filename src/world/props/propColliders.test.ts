@@ -82,7 +82,6 @@ describe('prop and tree colliders on the real campus', () => {
     }
     // Walkway centrelines.
     for (const path of nav.paths) {
-      if (path.layer !== 0 || path.kind === 'plaza') continue;
       for (let i = 0; i + 3 < path.pts.length; i += 2) {
         const a = { x: path.pts[i]!, z: path.pts[i + 1]! };
         const b = { x: path.pts[i + 2]!, z: path.pts[i + 3]! };

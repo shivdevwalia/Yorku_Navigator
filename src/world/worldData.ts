@@ -7,6 +7,7 @@
  * as a future `parts` array on buildings) are ignored.
  */
 import { parseBuildings } from '../core/data';
+import { canopyUnderside } from '../core/walkable';
 import type { Entrance } from '../core/data';
 import { parseProps } from './props/propsData';
 import type { PropsData } from './props/propsData';
@@ -165,12 +166,16 @@ export function footprintBase(outline: readonly Vec2[], terrain: Terrain): numbe
 /**
  * The volumes to draw / collide for a building: the main outline (with courtyard holes) up to
  * `height`, flagged `main`, then each `parts` entry from its `minHeight` to its own height.
+ * A `building=roof` (a canopy over a walkway) is a slab raised on `canopyUnderside`, so people
+ * walk under it instead of into a solid block (the routes' walkability rules in core/walkable.ts
+ * use the same function).
  */
 export function buildingVolumes(
-  b: Pick<WorldBuilding, 'outline' | 'holes' | 'height' | 'parts'>,
+  b: Pick<WorldBuilding, 'outline' | 'holes' | 'height' | 'parts'> & { buildingType?: string },
 ): BuildingPart[] {
+  const minHeight = b.buildingType === 'roof' ? canopyUnderside(b.height) : 0;
   return [
-    { outline: b.outline, holes: b.holes, height: b.height, minHeight: 0, main: true },
+    { outline: b.outline, holes: b.holes, height: b.height, minHeight, main: true },
     ...b.parts,
   ];
 }
