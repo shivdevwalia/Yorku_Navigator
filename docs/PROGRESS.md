@@ -172,6 +172,11 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   Routes (B, PR #43) is the last open PR. User wants it to work properly over fast: no time-box; when B reports, an
   independent fresh Opus reviewer reviews the diff and plays many routes on the real GPU (spawn, both stations, Scott,
   Lassonde, Ross, Teleport/Go) before merge; fixes go back to B or a fix agent.
+  2026-12-18: advisory panel (3 Opus, read-only) unanimously: keep B's approach (offline navgraph clean against the same
+  solid rules as collision), freeze scope, independent review, merge; no handoff/split. B finished (PR #43 ready,
+  head d75ba7a: 0 of 4,851 routes stuck in walker sim, start facing 0° off). Independent reviewer running. Known
+  follow-ups: DB teleport lands 28.5 m out; walkable.ts duplicates RealWorld solid rules (share one predicate);
+  146 connectors >15 m only checked against buildings; route-check.mjs not in CI; NAV-09 detours (spawn→Ross 2.63×).
   Merge order plan: A and B first (blockers), then others; agents merge origin/main before finishing.
 - **Wave 24 merged so far:** Fly + bike (PR #36): drone drag/touch look + wheel/pinch dolly (MODE-01); launch glides
   ~16 m behind / 14 m above the player looking down, red map-pin beacon over the player while flying (1 draw); drone
