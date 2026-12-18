@@ -1,12 +1,12 @@
 import buildingsRaw from '../../public/data/buildings.json?raw';
 import navgraphRaw from '../../public/data/navgraph.json?raw';
 import { Terrain } from '../world/terrain';
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { usePlayerStore } from '../player/playerStore';
 import { parseNavGeometry, parseWorldBuildings } from '../world/worldData';
 import type { WorldBuilding, WorldData } from '../world/worldData';
 import { useWorldStore } from '../world/worldStore';
-import { searchDestinations, useRouteStore } from './routeStore';
+import { applyDeepLink, useRouteStore } from './routeStore';
 import { flight, routeRuntime, teleport } from './runtime';
 import { buildingPlace, stationsFromPois } from './startPoint';
 import poisRaw from '../../public/data/pois.json?raw';
@@ -43,7 +43,7 @@ beforeAll(() => {
   const vh = buildings.find((b) => b.code === 'VH')!;
   allBuildings = buildings;
   vhEntrance = { x: vh.entrances[0]!.x, z: vh.entrances[0]!.z };
-  scottId = searchDestinations('Scott Library', 1)[0]!.id;
+  scottId = buildings.find((b) => b.code === 'SCL')!.id;
 });
 
 beforeEach(() => {
@@ -232,5 +232,24 @@ describe('start places', () => {
     useRouteStore.getState().setDestination(scottId);
     useRouteStore.getState().cancel();
     expect(useRouteStore.getState().startPlace).toBeNull();
+  });
+});
+
+describe('deep links', () => {
+  it('opens a room link (?to=CLH 110) at the building, keeping the room', () => {
+    const urls: string[] = [];
+    vi.stubGlobal('window', {
+      location: { search: '?to=CLH%20110', pathname: '/', hash: '' },
+      history: { replaceState: (_s: unknown, _t: string, url: string) => urls.push(url) },
+    });
+    try {
+      setPlayer(-112, 37);
+      expect(applyDeepLink()).toBe(true);
+      const d = useRouteStore.getState().destination;
+      expect(d?.code).toBe('CLH');
+      expect(d?.room).toBe('110');
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

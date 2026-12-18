@@ -361,24 +361,6 @@ export const useRouteStore = create<RouteState>((set, get) => ({
   },
 }));
 
-/** Search results for the search bar (named buildings; best match first). */
-export function searchDestinations(query: string, limit = 8): WorldBuilding[] {
-  const c = getNavContext();
-  if (!c) return [];
-  const q = query.trim();
-  if (!q) {
-    // Suggestions: the biggest named, coded buildings.
-    return c.buildings
-      .filter((b) => b.named && b.code)
-      .sort((a, b) => b.area - a.area)
-      .slice(0, limit);
-  }
-  return c.search
-    .search(q, { limit })
-    .map((r) => r.item.data)
-    .filter((b): b is WorldBuilding => !!b);
-}
-
 let deepLinkApplied = false;
 
 /**
@@ -409,11 +391,18 @@ export function applyDeepLink(): boolean {
       missing.push(link.class);
     }
   } else if (link.to) {
+    // A room ("?to=CLH 110", "?to=R S137"): a known building code followed by a room with a number.
+    const room = parseRoom(link.to, (code) => resolveBuildingCode(c, code));
     const b =
+      (room.building && /\d/.test(room.room) ? room.building : null) ??
       findBuildingByQuery(c.buildings, link.to) ??
       c.search.search(link.to, { limit: 1 })[0]?.item.data ??
       null;
-    if (b) target = { id: b.id };
+    if (b)
+      target = {
+        id: b.id,
+        ...(b === room.building && /\d/.test(room.room) ? { room: room.room } : {}),
+      };
     else {
       drop.push('to');
       missing.push(link.to);

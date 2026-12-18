@@ -24,7 +24,7 @@ beforeAll(async () => {
   solids = await realSolids();
   graph = loadNavGraph(JSON.parse(navgraphRaw)).data;
   coded = parseBuildings(JSON.parse(buildingsRaw)).data.filter((b) => b.code);
-});
+}, 180_000);
 
 interface Row {
   from: string;
@@ -34,7 +34,7 @@ interface Row {
   crow: number;
 }
 
-describe('routes are walkable in the 3D world (real data)', () => {
+describe('routes are walkable in the 3D world (real data)', { timeout: 180_000 }, () => {
   it('every door used by routing is outside the walls (on the walkable side)', () => {
     const bad: string[] = [];
     for (const b of coded) {

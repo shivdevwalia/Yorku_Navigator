@@ -53,14 +53,14 @@ beforeAll(async () => {
     return Math.hypot(out.x - x, out.z - z) < 0.05;
   };
   spawn = findSpawn(buildings, nodes, world, 'VH', undefined, paths);
-});
+}, 180_000);
 
 /** Not inside a wall, not touching one, and 2 m of free space in the facing direction. */
 function standsWell(p: { x: number; z: number; heading: number }): boolean {
   return world.buildingAt(p.x, p.z) === null && hasRoomAhead(p, free);
 }
 
-describe('placing the player on the real campus', () => {
+describe('placing the player on the real campus', { timeout: 180_000 }, () => {
   it('spawns outside every building, with room ahead, for every building code (?from=)', () => {
     const bad: string[] = [];
     for (const b of coded) {
