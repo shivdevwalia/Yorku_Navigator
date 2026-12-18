@@ -191,6 +191,13 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   (racks by Vari Hall at (−114,11)…(−96,73) walk-through); canopy underside face; route-check headless in CI; DB door
   connector hugs the wall (navClean door re-snap needs ~0.6 m clearance).
   Merge order plan: A and B first (blockers), then others; agents merge origin/main before finishing.
+  2026-12-18 (new orchestrator session; user overrides: Opus subagents, max 4–5 agents at once, `--mute-audio` +
+  `sound=0`, headless preferred): **fix agent launched on `feat/p9-routes`** (T3 thread "#43 review fixes") for
+  review items (1), (2), (3), (5), (6) + DB door 0.6 m clearance, each with a test; then merge main, route-check,
+  push. Orchestrator verifies, then merges #43. Next wave (≤4 parallel, after #43): a. walkable.ts ↔ RealWorld
+  solid rules + route-check in CI + canopy underside; b. bike plans step-free; c. restore 34 prop colliders (shift
+  props off lines), rider pose, Bethune spawn camera; d. NAV-09 detour investigation (report first). Then alone:
+  real-GPU perf re-measure with `scripts/gpu-check.mjs`.
 - **Wave 24 merged so far:** Fly + bike (PR #36): drone drag/touch look + wheel/pinch dolly (MODE-01); launch glides
   ~16 m behind / 14 m above the player looking down, red map-pin beacon over the player while flying (1 draw); drone
   sub-stepped (≤1/30 s, real-time to ~4 fps); bike S brakes then reverses ≤1.5 m/s, A/D pivot when stopped/pinned;
