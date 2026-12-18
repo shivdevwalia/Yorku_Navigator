@@ -22,11 +22,19 @@
   bottom: 0;
   transform: scaleY(-1);
 }
+/* A dark glass plate behind the title: readable over bright snow and over the 3D label pills (UI-08). */
 .intro-card {
   position: absolute;
   left: 50%;
   top: 18%;
   translate: -50% 0;
+  max-width: calc(100vw - 32px);
+  box-sizing: border-box;
+  padding: 14px 28px 16px;
+  border-radius: 22px;
+  background: rgba(20, 8, 12, 0.55);
+  box-shadow: 0 6px 30px rgba(0, 0, 0, 0.3);
+  backdrop-filter: blur(6px);
   text-align: center;
   color: #fff;
   opacity: 0;
@@ -45,13 +53,15 @@
   font-weight: 600;
   letter-spacing: 0.32em;
   text-transform: uppercase;
-  color: #ffd5db;
+  color: #ffc72c; /* York gold: strong contrast on the dark plate */
 }
 .intro-skip {
   position: absolute;
   right: max(16px, env(safe-area-inset-right));
   bottom: max(16px, env(safe-area-inset-bottom));
   pointer-events: auto;
+  min-width: 88px;
+  min-height: 44px;
   padding: 9px 18px;
   border: 1px solid rgba(255, 255, 255, 0.7);
   border-radius: 999px;

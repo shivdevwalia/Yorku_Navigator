@@ -1,11 +1,11 @@
 /* Help button, tutorial / help / About modals, attribution links. Toon look: white cards, red accents. */
 .hlp-fab {
   position: fixed;
-  top: calc(var(--m-t) + 138px); /* below the settings gear (38 px at +92) */
+  top: calc(var(--m-t) + 3 * (var(--tap) + var(--tap-gap))); /* below the settings gear */
   right: var(--m-r);
   z-index: 9;
-  width: 36px;
-  height: 36px;
+  width: var(--tap);
+  height: var(--tap);
   border: 2px solid #1d1d1f;
   border-radius: 50%;
   background: #fff;
@@ -35,6 +35,22 @@
   border: none;
   padding: 0;
   font: inherit;
+}
+/* Touch: the footer links get a 44 px tall hit area without making the strip itself taller (MOB-10). */
+@media (pointer: coarse) {
+  .hlp-attr a,
+  .hlp-attr button {
+    display: inline-block;
+    padding: 14px 6px;
+    margin: -14px -6px;
+  }
+}
+/* A phone bottom sheet covers the strip: hide it there instead of letting it show through (MOB-14).
+   The licence credit stays one tap away (the sheet's ✕), and the sheet has the whole bottom edge. */
+@media (max-width: 600px) {
+  body:has(.cls-panel, .game-panel) .hlp-attr {
+    visibility: hidden;
+  }
 }
 
 .hlp-backdrop {
@@ -156,7 +172,7 @@
   flex: 1;
 }
 .hlp-btn {
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 16px;
   border: 2px solid #1d1d1f;
   border-radius: 999px;
@@ -177,8 +193,9 @@
   box-shadow: none;
 }
 .hlp-x {
-  width: 36px;
-  height: 36px;
+  flex: none;
+  width: 44px;
+  height: 44px;
   border: 2px solid #1d1d1f;
   border-radius: 50%;
   background: #fff;
@@ -255,8 +272,6 @@
 @media (max-width: 900px) {
   .hlp-fab {
     top: var(--row-icons);
-    right: calc(var(--m-r) + 46px);
-    width: 40px;
-    height: 40px;
+    right: calc(var(--m-r) + var(--tap) + var(--tap-gap));
   }
 }

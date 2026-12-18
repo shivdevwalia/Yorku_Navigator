@@ -12,6 +12,7 @@ import { ClassesPanel } from './ui/classes/ClassesPanel';
 import { GameUI } from './ui/game/GameUI';
 import { SettingsPanel } from './ui/settings/SettingsPanel';
 import { HelpUI } from './ui/help/HelpUI';
+import { useCloseSheetsOnOutsideTap } from './ui/help/outsideTap';
 import { NavigationUI } from './ui/search/NavigationUI';
 import { DebugOverlay } from './world/DebugOverlay';
 import { LabelLayer } from './world/LabelLayer';
@@ -40,6 +41,7 @@ export function App() {
   );
   useKeyboard();
   useWorldKeys();
+  useCloseSheetsOnOutsideTap();
 
   useEffect(() => {
     void useWorldStore.getState().load();
@@ -58,12 +60,15 @@ export function App() {
       </div>
       {/* The HUD stays hidden during the intro flyover and fades in at the hand-off. */}
       <div className={`hud-fade${introActive ? ' hidden' : ''}`}>
-        <CharacterPicker />
+        {/* DOM order = Tab order, following the layout (UI-09): search and card, the top-right icons
+            (sound, settings, help, character), the left column, then the bottom controls. */}
         <NavigationUI />
-        <ClassesPanel />
-        <GameUI />
         <SoundSystem />
         <SettingsPanel appMode="3d" soundAvailable={!soundDisabled()} />
+        <HelpUI />
+        <CharacterPicker />
+        <ClassesPanel />
+        <GameUI />
         <ModeControls />
         {isTouch ? (
           <TouchControls />
@@ -74,7 +79,6 @@ export function App() {
               : 'WASD / arrows move · Shift run · Space jump · B bike · V fly · drag to look · wheel zoom · O overview · F3 stats'}
           </div>
         )}
-        <HelpUI />
         <Minimap />
       </div>
       <DebugOverlay />

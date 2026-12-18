@@ -23,6 +23,7 @@
 }
 
 .nav-search-field {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -40,9 +41,18 @@
   width: 20px;
   height: 20px;
   flex: none;
+  pointer-events: none;
 }
+/* The input covers the whole pill (icon and hint show through), so a tap anywhere on it focuses search
+   (MOB-04): the icon, the padding and the hint are all part of the input's box. */
 .nav-search input {
-  flex: 1;
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: 0 46px 0 44px;
+  border-radius: inherit;
   min-width: 0;
   border: none;
   outline: none;
@@ -56,6 +66,8 @@
   color: #5f6166;
 }
 .nav-search-hint {
+  margin-left: auto;
+  pointer-events: none;
   flex: none;
   min-width: 20px;
   padding: 1px 6px;
@@ -71,6 +83,9 @@
 @media (pointer: coarse) {
   .nav-search-hint {
     display: none;
+  }
+  .nav-search input {
+    padding-right: 16px;
   }
 }
 
@@ -104,6 +119,8 @@
   white-space: nowrap;
 }
 .nav-empty {
+  overflow-wrap: anywhere; /* a very long query wraps instead of scrolling sideways (NAV-14) */
+  overflow-x: hidden;
   padding: 14px 16px;
   color: #555;
   font-size: 0.875rem;
@@ -175,9 +192,24 @@
   gap: 8px;
   margin-top: 10px;
 }
+/* When the card has to scroll (short screens, keyboard open) the actions stay pinned to its bottom edge,
+   so Go / Fly me there / Teleport / Cancel are always reachable (MOB-01). */
+.nav-card .nav-actions {
+  position: sticky;
+  bottom: -14px;
+  z-index: 1;
+  margin: 10px -16px -14px;
+  padding: 8px 16px 14px;
+  border-radius: 0 0 18px 18px;
+  background: #fff;
+}
+.nav-card-times {
+  color: #666;
+  font-size: 0.8125rem;
+}
 .nav-btn {
   flex: 1 1 auto;
-  min-height: 42px;
+  min-height: 44px;
   padding: 0 14px;
   border: 2px solid #e31837;
   border-radius: 999px;
@@ -244,8 +276,8 @@
 }
 .nav-hud-end {
   flex: none;
-  width: 34px;
-  height: 34px;
+  width: 44px;
+  height: 44px;
   border: none;
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.18);
@@ -254,13 +286,17 @@
   cursor: pointer;
 }
 
+/* Fly-over skip: top centre, where the (hidden) destination card sits, clear of the mode buttons and the
+   minimap at the bottom (MODE-08, MOB-09). */
 .nav-skip {
   position: fixed;
   left: 50%;
-  bottom: max(28px, env(safe-area-inset-bottom));
+  top: calc(var(--m-t) + 60px);
   transform: translateX(-50%);
   z-index: 30;
-  padding: 12px 22px;
+  min-height: 44px;
+  padding: 10px 22px;
+  white-space: nowrap;
   border: none;
   border-radius: 999px;
   background: rgba(0, 0, 0, 0.65);
@@ -313,6 +349,12 @@
   .nav-hud {
     width: min(520px, calc(100vw - 280px));
   }
+  /* Short windows: scroll inside the card (actions pinned) rather than run under the mode buttons. */
+  .nav-card {
+    max-height: max(150px, calc(100dvh - var(--m-t) - 54px - var(--hud-bottom) - 60px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
 }
 
 /* Tablets and phones: row 1 = pill + icon buttons, row 2 = search, row 3 = left strip, then the card / HUD. */
@@ -326,15 +368,48 @@
     top: var(--row-search);
   }
   .nav-card,
-  .nav-hud {
+  .nav-hud,
+  .nav-skip {
     top: var(--row-card);
   }
-  /* Taller than the room left above the minimap: scroll inside the card instead of running under it. */
+  /* Taller than the room left above the minimap: scroll inside the card instead of running under it
+     (the actions stay pinned). Never shorter than header + actions, even on a short screen. */
   .nav-card {
-    max-height: calc(100dvh - var(--row-card) - var(--hud-bottom) - 150px);
+    max-height: max(150px, calc(100dvh - var(--row-card) - var(--hud-bottom) - 150px));
     overflow-y: auto;
     overscroll-behavior: contain;
     touch-action: pan-y;
+  }
+}
+
+/* Short landscape screens (phones on their side, ~390 px tall): the three-row top bar would leave the
+   card a sliver (MOB-01). Search moves into row 1 between the pill and the icons, the strip sits in row 2
+   on the left, and the card / turn HUD use the middle column from row 2 down to the attribution strip:
+   clear of the strip and the mode buttons (left) and of Jump and the minimap (right). */
+@media (max-height: 500px) and (min-width: 560px) {
+  /* (the row variables for this layout are set in index.css) */
+  .nav-search {
+    width: min(460px, calc(100vw - 2 * (var(--m-r) + 4 * (var(--tap) + var(--tap-gap)) + 4px)));
+  }
+  .nav-card,
+  .nav-hud {
+    width: min(480px, calc(100vw - 2 * (var(--m-l) + 3 * var(--side) + 30px)));
+  }
+  .nav-card {
+    max-height: calc(100dvh - var(--row-card) - var(--hud-bottom) - 8px);
+    padding: 10px 14px;
+  }
+  .nav-card .nav-actions {
+    bottom: -10px;
+    margin: 6px -14px -10px;
+    padding: 6px 14px 10px;
+    flex-wrap: nowrap;
+  }
+  .nav-card .nav-btn {
+    padding: 0 10px;
+  }
+  .nav-results {
+    max-height: calc(100dvh - var(--m-t) - 46px - 16px);
   }
 }
 
@@ -358,7 +433,7 @@ body:has(.cls-panel, .game-panel) .nav-card {
   align-items: center;
   gap: 8px;
   width: 100%;
-  min-height: 38px;
+  min-height: 44px;
   padding: 0 12px;
   border: 1px solid #d6d6db;
   border-radius: 12px;
@@ -397,7 +472,7 @@ body:has(.cls-panel, .game-panel) .nav-card {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  min-height: 38px;
+  min-height: 44px;
   padding: 0 10px;
   border: none;
   border-radius: 8px;
@@ -415,7 +490,7 @@ body:has(.cls-panel, .game-panel) .nav-card {
 }
 .nav-start-input {
   box-sizing: border-box;
-  min-height: 38px;
+  min-height: 44px;
   margin: 4px 0 2px;
   padding: 0 10px;
   border: 1px solid #d6d6db;

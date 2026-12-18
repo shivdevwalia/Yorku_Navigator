@@ -4,6 +4,7 @@ import { useRouteStore } from '../../route/routeStore';
 import { routeSummary } from '../settings/settings';
 import { useSettingsStore } from '../settings/settingsStore';
 import { floorLabel } from '../../core/room';
+import { otherModeTime } from './cardText';
 import { StartPicker } from './StartPicker';
 
 /** Preview card for the chosen destination: distance, time, and the Go / Fly / Teleport actions. */
@@ -45,6 +46,7 @@ export function DestinationCard() {
         <p className="nav-card-sub">
           <strong>{routeSummary(route.length, travelDuration(route, mode), units)}</strong>{' '}
           {travelVerb(mode)}
+          <span className="nav-card-times"> · {otherModeTime(route, mode)}</span>
           {approximate && ' · approximate entrance'}
         </p>
       )}
