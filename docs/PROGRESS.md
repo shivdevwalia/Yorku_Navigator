@@ -157,7 +157,8 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   explicit `postprocessing` 6.39.6 peer; lockfile regenerated. Gzip 1024.7 → 1083.5 kB (vendor-react +20.8 kB, also
   on the 2D path; R3F+drei +16 kB; PostFx chunk +22 kB from `n8ao`, High bloom only). `?debug` draws/tris unchanged
   (Low 30 / 613k, High 34 / 758k). 621 unit tests, 39 e2e.
-- **Nothing in flight.** Wave 25 (2026-12-18) all merged (#44–#49): follow-ups after #43; Opus agents in T3 worktrees, user caps 4–5 at
+- **In flight:** agent g `feat/p9-bike-polish` (launched 2026-12-18): rider feet track the pedals (leg stretch, like the
+  arms) + Teleport/Go while riding applies position + facing to the bike. Wave 25 (2026-12-18) all merged (#44–#49): follow-ups after #43; Opus agents in T3 worktrees, user caps 4–5 at
   once; browsers headless + `--mute-audio` + `sound=0`):**
   - a: **merged (#45)** — solid/walkable rules live only in `src/core/walkable.ts` (`isSolidVolume`, `blocksWalking`,
     `buildingVolumes`, `buildingSolids`, `footprintBase`), used by routing, RealWorld collision and the building mesh;
@@ -194,7 +195,7 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
     fade transition ("Through Vari Hall · 42 m"), dashed ribbon on roof; hollow interiors rejected. Hours: York Lanes
     M–F 7–24 / weekend 9–17; Fine Arts M–F 6:30–23, weekend 8–20; Student Centre 24/7; Vari Hall/Ross unpublished.
     Report artefacts (scratch, may be cleared): `C:/Users/shivd/AppData/Local/Temp/claude/92ada6907e9be678/9ce441b8-d0ef-4b8c-8288-b02107dc7ba8/scratchpad/`.
-    Steps 1+2 → agent e (below). Step 3 asked of the user (open question).
+    Steps 1+2 → agent e (below). Step 3 (indoor routes): **user declined** 2026-12-18.
   - e: **merged (#47, 2026-12-18, head 313b21a)** — Vari Hall north link + inferred forecourt link; open archways
     (`passages` from OSM `tunnel=building_passage`: Founders, Goldfarb ×3, 3 private terrace drive-throughs) in
     `src/core/passage.ts` / walkable.ts / collision `cuts` / building mesh (opening, lintel, plain side walls, ceiling,
@@ -318,7 +319,7 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   mobile) → `docs/QA_REPORT.md`; (4) user checks feel/sound, then 3–5 students on their own devices.
   Testers must always launch browsers with `--mute-audio` and `?sound=0` (game audio beeped through the user's speakers).
 - **Next up:** agent-doable work is exhausted (wave 25 done 2026-12-18). Remaining Phase 8 items need the user:
-  NAV-09 step 3 decision (indoor routes, see open questions); phone FPS check + a quick look on the user's own
+  phone FPS check + a quick look on the user's own
   screen (laptop real-GPU numbers are fine, `docs/perf/2026-12-remeasure.md`); ground-check the inferred Vari Hall
   forecourt link; choosing a host and
   deploying (`docs/DEPLOY.md`), custom domain, analytics choice (e.g. Plausible), testing with first-year students,
@@ -374,6 +375,7 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | 25 | Shared solid rules, route-check in CI, canopy underside | `feat/p9-solid-rules` | [#45](https://github.com/shivdevwalia/Yorku_Navigator/pull/45) | merged 2026-12-18 |
 | 25 | Vari Hall north link + open archways (NAV-09 steps 1–2) | `feat/p9-passages` | [#47](https://github.com/shivdevwalia/Yorku_Navigator/pull/47) | merged 2026-12-18 |
 | 25 | Real-GPU perf re-measure (report only) | `feat/p9-perf-remeasure` | [#49](https://github.com/shivdevwalia/Yorku_Navigator/pull/49) | merged 2026-12-18 |
+| 26 | Bike polish: feet on pedals, teleport facing on bike | `feat/p9-bike-polish` | — | in progress |
 | 25 | Bike crank/pedal animation synced to rider legs | `feat/p9-bike-cranks` | [#48](https://github.com/shivdevwalia/Yorku_Navigator/pull/48) | merged 2026-12-18 |
 | 25 | Bike plans step-free | `feat/p9-bike-route` | [#44](https://github.com/shivdevwalia/Yorku_Navigator/pull/44) | merged 2026-12-18 |
 | 25 | Prop colliders, rider pose, Bethune spawn camera | `feat/p9-props-pose` | [#46](https://github.com/shivdevwalia/Yorku_Navigator/pull/46) | merged 2026-12-18 |
@@ -437,12 +439,13 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 - 2026-12-17: User asked for **Opus** subagents (`claude-opus-5-5`) for the QA-fix wave, as many as useful (8 used).
 - 2026-12-17 (orchestrator, per QA MODE-03/MOB-05 + user's "walking super slow"): default walk ≈2.6 m/s, run ≈5 m/s;
   route card/HUD times stay realistic walking times.
+- 2026-12-18: **No routes through buildings** (NAV-09 step 3 / indoor `indoor` edges + door-to-door transition):
+  user declined. Buildings stay solid; detours handled by outdoor links + open archways only (#47).
+- 2026-12-18: User overrides for agents: Opus subagents, at most 4–5 at once, browsers `--mute-audio` + `sound=0`,
+  headless preferred; independent reviewer agent (plays the game) before merging risky PRs.
 - 2026-12-14: Real-GPU FPS check is deferred to the end (Phase 8 perf pass). Don't ask the user before then;
   agents keep work cheap meanwhile (Iris Xe budget) and report draw calls/tris.
 
 ## Open questions for the user
 - Archives of Ontario and tennis courts not matched to a building outline (low priority).
 - `?intro=1` currently overrides deep links (agent's choice) — OK?
-- NAV-09 step 3: real routes through buildings (Vari Hall, York Lanes, Student Centre, Fine Arts, Ross/Central Square)
-  as a door-to-door fade transition during opening hours (~2–3 agent-days; Ross/CSQ links are inferred, ideally
-  checked on the ground). Do it for v1, or stop at the Vari Hall link + archways?
