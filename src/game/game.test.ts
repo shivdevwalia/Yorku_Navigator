@@ -1,8 +1,9 @@
 import buildingsRaw from '../../public/data/buildings.json?raw';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { Terrain } from '../world/terrain';
 import { parseWorldBuildings } from '../world/worldData';
-import { ACHIEVEMENTS, newlyUnlocked } from './achievements';
+import { ACHIEVEMENTS, isNight, newlyUnlocked } from './achievements';
+import { MAX_TOASTS, TOAST_MS, pushToast } from './gameStore';
 import { byCode, countedBuildings, isStation } from './catalog';
 import { blockedByBuilding, collectNear, placeCollectibles } from './collectibles';
 import { pointInBuilding } from './geometry';
@@ -223,5 +224,36 @@ describe('completion and save', () => {
       distance: 0,
       flags: { y: true },
     });
+  });
+});
+
+describe('Night Owl uses Toronto time (GAME-08)', () => {
+  it('ignores the browser time zone', () => {
+    vi.stubEnv('TZ', 'Asia/Tokyo');
+    try {
+      // Toronto noon = 02:00 in Tokyo: not night.
+      const noon = new Date('2026-12-14T17:00:00Z');
+      expect(noon.getHours()).toBe(2);
+      expect(isNight(noon)).toBe(false);
+      // Toronto 22:00 = noon next day in Tokyo: night.
+      expect(isNight(new Date('2026-12-15T03:00:00Z'))).toBe(true);
+      // Toronto 04:59 night, 05:00 not (summer time too).
+      expect(isNight(new Date('2026-07-01T08:59:00Z'))).toBe(true);
+      expect(isNight(new Date('2026-07-01T09:00:00Z'))).toBe(false);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+});
+
+describe('toasts (GAME-06)', () => {
+  const t = (id: number) => ({ id, icon: '', title: `t${id}`, text: '' });
+  it('keeps at most two, newest last, and drops old ones for good', () => {
+    let list = pushToast([], t(1));
+    list = pushToast(list, t(2));
+    list = pushToast(list, t(3));
+    expect(list.map((x) => x.id)).toEqual([2, 3]);
+    expect(MAX_TOASTS).toBe(2);
+    expect(TOAST_MS).toBe(4200);
   });
 });

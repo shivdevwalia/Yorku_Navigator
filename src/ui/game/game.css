@@ -209,17 +209,31 @@
   font-size: 22px;
 }
 
+/* Toasts: top-right under the icon buttons on desktop, top-centre under the strip on narrow
+   screens; never at the bottom centre over the character (WALK-09, MOB-18). */
 .game-toasts {
   position: fixed;
-  left: 50%;
-  bottom: calc(var(--hud-bottom) + 150px);
-  transform: translateX(-50%);
+  right: var(--m-r);
+  top: calc(var(--m-t) + 160px);
   z-index: 50;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  width: min(340px, calc(100vw - 24px));
+  width: min(300px, calc(100vw - 24px));
   pointer-events: none;
+}
+@media (max-width: 900px) {
+  .game-toasts {
+    right: auto;
+    left: 50%;
+    transform: translateX(-50%);
+    top: var(--row-card);
+    width: min(340px, calc(100vw - 24px));
+  }
+  /* the turn HUD sits at --row-card while navigating */
+  .game-toasts.below-hud {
+    top: calc(var(--row-card) + 84px);
+  }
 }
 .game-toast {
   pointer-events: auto;
@@ -246,7 +260,7 @@
 @keyframes game-toast-in {
   from {
     opacity: 0;
-    transform: translateY(12px);
+    transform: translateY(-12px);
   }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { ensureStations, searchDestinations, useRouteStore } from '../../route/routeStore';
+import { ensureStations, useRouteStore } from '../../route/routeStore';
+import { placeRows } from './placeSearch';
 import { buildingPlace } from '../../route/startPoint';
 
 /**
@@ -16,7 +17,10 @@ export function StartPicker() {
   const results = useMemo(
     () =>
       open && query.trim()
-        ? searchDestinations(query, 5).filter((b) => b.id !== destinationId)
+        ? placeRows(query, 6, null)
+            .filter((r) => r.kind === 'building' && r.building.id !== destinationId)
+            .map((r) => r.building)
+            .slice(0, 5)
         : [],
     [open, query, destinationId],
   );
