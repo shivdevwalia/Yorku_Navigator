@@ -14,6 +14,12 @@ export const REROUTE_COOLDOWN_MS = 3000;
  * happen together (GAME-09). The spawn point is about 8 m from Vari Hall's door, outside it.
  */
 export const ARRIVAL_RADIUS = 6;
+/**
+ * Choosing a building while standing this close to its door (m) says "You're here" on the card
+ * instead of planning a walk (NAV-05): the default spawn, ~8 m from Vari Hall's door, counts.
+ * "Go" then arrives; walking more than `HERE_RADIUS + 3` away turns it into a normal route.
+ */
+export const HERE_RADIUS = 12;
 /** No progress along the route for this long (ms) while trying to move means stuck: reroute. */
 export const NO_PROGRESS_MS = 4000;
 /** Moving less than this (m) along the route or on the ground counts as no progress. */

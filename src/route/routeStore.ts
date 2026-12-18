@@ -34,7 +34,7 @@ import { arrivalStandPoint, routeHeading, startStandPoint } from './standPoint';
 import type { FreeFn, StandPoint } from './standPoint';
 import type { NavContext, StoreRoute } from './navContext';
 import { routeRuntime, teleport, flight } from './runtime';
-import { hasArrived } from './tracking';
+import { HERE_RADIUS, hasArrived } from './tracking';
 import { loadStations } from './startPoint';
 import type { StartPlace } from './startPoint';
 
@@ -265,7 +265,8 @@ export const useRouteStore = create<RouteState>((set, get) => ({
     routeRuntime.routeVersion++;
     routeRuntime.along = 0;
     const end = planned.route?.polyline.at(-1);
-    const here = !startPlace && !!end && hasArrived(playerStart(), { x: end[0], z: end[1] });
+    const here =
+      !startPlace && !!end && hasArrived(playerStart(), { x: end[0], z: end[1] }, HERE_RADIUS);
     set({ ...planned, progress: null, here });
     syncUrl(dest, stepFree, startPlace);
   },

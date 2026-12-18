@@ -218,6 +218,21 @@ describe('start places', () => {
     expect(useRouteStore.getState().status).toBe('arrived');
   });
 
+  it('a few metres from the door (the spawn is ~8 m from Vari Hall) is still "here" (NAV-05)', () => {
+    useRouteStore.getState().setDestination(scottId);
+    const end = useRouteStore.getState().route!.polyline.at(-1)!;
+    setPlayer(end[0] + 9, end[1]);
+    useRouteStore.getState().setDestination(scottId);
+    expect(useRouteStore.getState().here).toBe(true);
+    // Walking away turns it into a normal route, which then arrives at the door as usual.
+    setPlayer(end[0] + 40, end[1]);
+    tickTracker(3000);
+    expect(useRouteStore.getState().here).toBe(false);
+    setPlayer(end[0] + 2, end[1]);
+    tickTracker(4000);
+    expect(useRouteStore.getState().status).toBe('arrived');
+  });
+
   it('starts from a building and ignores a start that is the destination', () => {
     const vh = getBuilding('VH');
     useRouteStore.getState().setStartPlace(buildingPlace(vh));

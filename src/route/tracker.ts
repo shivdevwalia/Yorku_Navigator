@@ -8,7 +8,7 @@ import { indexPolyline, nextStepIndex, projectOnPolyline, remainingPolyline } fr
 import type { PolylineIndex } from './polyline';
 import { playerStart, useRouteStore } from './routeStore';
 import { routeRuntime } from './runtime';
-import { ARRIVAL_RADIUS, NoProgressDetector, OffRouteDetector, hasArrived } from './tracking';
+import { HERE_RADIUS, NoProgressDetector, OffRouteDetector, hasArrived } from './tracking';
 import { useWorldStore } from '../world/worldStore';
 
 const detector = new OffRouteDetector();
@@ -73,7 +73,7 @@ export function tickTracker(now: number): void {
   const entrance = { x: end[0], z: end[1] };
   if (s.here) {
     // Planned while already at the door: arrive only after Go, or after leaving and coming back.
-    if (!hasArrived(pos, entrance, ARRIVAL_RADIUS + 3)) useRouteStore.setState({ here: false });
+    if (!hasArrived(pos, entrance, HERE_RADIUS + 3)) useRouteStore.setState({ here: false });
   } else if (hasArrived(pos, entrance)) {
     s.arrive();
     return;
