@@ -251,3 +251,33 @@
     display: none;
   }
 }
+
+/* Long course names wrap instead of scrolling the panel sideways (GAME-13). */
+.cls-panel {
+  overflow-x: hidden;
+}
+.cls-main,
+.cls-next > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cls-hint {
+  margin: 0;
+  color: #b45309;
+  font-size: 0.8125rem;
+}
+.cls-import-msg {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.cls-undo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 6px 0;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: #f1f1f4;
+  font-size: 0.875rem;
+}

@@ -10,6 +10,24 @@ export interface GroundMaterialOptions {
   pathEdge?: boolean;
   /** Add colour noise on green surfaces. */
   grassNoise?: boolean;
+  /**
+   * The geometry has an `aLayer` attribute (lift above the terrain, m; see `TriBuilder`): pull the
+   * layer towards the camera by a share of its view distance, so stacked ground layers keep their
+   * order far away where depth precision runs out (MODE-13 horizon speckle). Defaults to true for
+   * layers drawn with a negative polygon offset (land use, walkways, marks).
+   */
+  layered?: boolean;
+}
+
+/**
+ * Relative depth pull per metre of layer lift: a 0.2 m mark layer is drawn 0.6 % of its distance
+ * closer (6 cm at 10 m, 9 m at 1.5 km). Screen position is unchanged (scaling towards the eye).
+ */
+export const LAYER_PULL = 0.03;
+
+/** TS mirror of the shader's depth pull: view distance a layer of `lift` metres is drawn at. */
+export function pulledDistance(distance: number, lift: number): number {
+  return distance * (1 - lift * LAYER_PULL);
 }
 
 /**
@@ -25,6 +43,7 @@ export function createGroundMaterial(opts: GroundMaterialOptions = {}): THREE.Ma
     uPathEdge: { value: opts.pathEdge ? STYLE.ground.pathEdge : 0 },
   };
   const edge = opts.pathEdge === true;
+  const layered = opts.layered ?? (opts.polygonOffset ?? 0) < 0;
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms, seasonUniforms);
     shader.vertexShader = shader.vertexShader
@@ -32,7 +51,13 @@ export function createGroundMaterial(opts: GroundMaterialOptions = {}): THREE.Ma
         '#include <common>',
         `#include <common>
 varying vec3 vGPos;
-${edge ? 'attribute float aEdge;\nvarying float vGEdge;' : ''}`,
+${edge ? 'attribute float aEdge;\nvarying float vGEdge;' : ''}
+${layered ? 'attribute float aLayer;' : ''}`,
+      )
+      .replace(
+        '#include <project_vertex>',
+        `#include <project_vertex>
+${layered ? `gl_Position = projectionMatrix * vec4(mvPosition.xyz * (1.0 - clamp(aLayer, 0.0, 1.0) * ${LAYER_PULL.toFixed(4)}), 1.0);` : ''}`,
       )
       .replace(
         '#include <begin_vertex>',
@@ -73,7 +98,9 @@ ${edge ? 'diffuseColor.rgb *= 1.0 - uPathEdge * smoothstep(0.6, 1.0, abs(vGEdge)
   diffuseColor.rgb *= mix(vec3(1.0), uGrassTint, g0);
   if (uSnow > 0.0) {
     float luma = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
-    float dark = 1.0 - smoothstep(0.28, 0.45, luma);
+    // Only paved surfaces (dark and not green) stay partly clear; dark greens (wood, scrub, pitch)
+    // get the full snow cover, otherwise they show as grey-green patches.
+    float dark = (1.0 - smoothstep(0.28, 0.45, luma)) * (1.0 - g0);
     float sn = gNoise(vGPos.xz * 0.9) * 0.5 + gNoise(vGPos.xz * 3.7) * 0.5;
     vec3 snowCol = mix(vec3(0.88, 0.95, 1.08), vec3(1.0, 1.04, 1.1), sn);
     diffuseColor.rgb = mix(diffuseColor.rgb, snowCol, uSnow * mix(0.94, 0.38, dark));
@@ -82,6 +109,6 @@ ${edge ? 'diffuseColor.rgb *= 1.0 - uPathEdge * smoothstep(0.6, 1.0, abs(vGEdge)
       );
   };
   material.customProgramCacheKey = () =>
-    `yorku-ground-v3-${edge ? 'e' : 'n'}-${opts.grassNoise ? 'g' : 'n'}`;
+    `yorku-ground-v4-${edge ? 'e' : 'n'}-${opts.grassNoise ? 'g' : 'n'}-${layered ? 'l' : 'n'}`;
   return material;
 }

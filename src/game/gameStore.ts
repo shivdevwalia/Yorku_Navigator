@@ -25,7 +25,13 @@ interface GameState {
   buildings: GameBuilding[];
   collectibles: Collectible[];
   panel: 'none' | 'quests' | 'progress';
+  /** At most `MAX_TOASTS`, oldest first; each is removed for good when dismissed. */
   toasts: Toast[];
+  /**
+   * Things on screen that toasts must not cover (the big map, …), by name. Toasts wait (their
+   * timers don't run) while any is set. Panels of this layer are checked by the UI directly.
+   */
+  toastBlockers: Record<string, true>;
   /** Bumped at each pickup so the 3D layer can show a sparkle. */
   lastPickup: { id: string; x: number; z: number; n: number } | null;
 
@@ -33,6 +39,8 @@ interface GameState {
   setPanel: (p: GameState['panel']) => void;
   togglePanel: (p: 'quests' | 'progress') => void;
   dismissToast: (id: number) => void;
+  /** Marks something that toasts must not cover as open/closed (e.g. `('bigmap', true)`). */
+  setToastBlocker: (name: string, on: boolean) => void;
   visit: (b: GameBuilding) => void;
   collect: (t: Collectible) => void;
   addDistance: (metres: number, winter: boolean, night: boolean) => void;
@@ -46,11 +54,20 @@ interface GameState {
 }
 
 let toastId = 1;
+/** Toasts visible at once (GAME-06 / WALK-09); a new one pushes the oldest out for good. */
+export const MAX_TOASTS = 2;
+/** How long each toast stays once it is on screen (ms). */
+export const TOAST_MS = 4200;
+
+/** Adds a toast, keeping at most `max` (the newest). Pure. */
+export function pushToast(list: readonly Toast[], t: Toast, max = MAX_TOASTS): Toast[] {
+  return [...list, t].slice(-max);
+}
 
 export const useGameStore = create<GameState>((set, get) => {
   const toast = (icon: string, title: string, text: string) => {
     const t: Toast = { id: toastId++, icon, title, text };
-    set((s) => ({ toasts: [...s.toasts.slice(-2), t] }));
+    set((s) => ({ toasts: pushToast(s.toasts, t) }));
     onToast?.(t);
   };
 
@@ -77,6 +94,7 @@ export const useGameStore = create<GameState>((set, get) => {
     collectibles: [],
     panel: 'none',
     toasts: [],
+    toastBlockers: {},
     lastPickup: null,
 
     init(buildings) {
@@ -100,6 +118,14 @@ export const useGameStore = create<GameState>((set, get) => {
     setPanel: (panel) => set({ panel }),
     togglePanel: (p) => set((s) => ({ panel: s.panel === p ? 'none' : p })),
     dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
+    setToastBlocker: (name, on) =>
+      set((s) => {
+        if (!!s.toastBlockers[name] === on) return s;
+        const toastBlockers = { ...s.toastBlockers };
+        if (on) toastBlockers[name] = true;
+        else delete toastBlockers[name];
+        return { toastBlockers };
+      }),
 
     visit(b) {
       let save = get().save;

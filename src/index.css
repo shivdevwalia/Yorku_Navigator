@@ -53,14 +53,11 @@ body,
   --row-search: calc(var(--m-t) + var(--tap) + 8px); /* row 2: search bar (46 px) */
   --row-strip: calc(var(--row-search) + 52px); /* row 3: classes / quests / progress strip */
   --row-card: calc(var(--row-strip) + var(--side) + 8px); /* destination card and turn HUD */
-  /* Where game toasts stack from (bottom edge): clear of the mode buttons; on touch above Jump (MOB-18). */
-  --toast-bottom: calc(var(--hud-bottom) + 150px);
 }
 @media (pointer: coarse) {
   :root {
     --tap: 44px;
     --side: 44px;
-    --toast-bottom: calc(var(--hud-bottom) + var(--mm-size, 130px) + 14px + 76px + 12px);
   }
 }
 @media (max-width: 900px) {

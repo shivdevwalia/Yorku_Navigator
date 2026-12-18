@@ -17,12 +17,22 @@ export const KEYBOARD_CONTROLS: ControlGroup[] = [
     ],
   },
   {
+    title: 'Bike (B)',
+    rows: [
+      ['W', 'Pedal'],
+      ['S', 'Brake, then reverse'],
+      ['A / D', 'Steer'],
+      ['Shift', 'Boost'],
+    ],
+  },
+  {
     title: 'Fly mode (V)',
     rows: [
       ['W A S D', 'Fly'],
       ['E / Space', 'Up'],
       ['Q / Ctrl', 'Down'],
       ['Drag', 'Look'],
+      ['Wheel', 'Forward / back'],
       ['Shift', 'Faster'],
       ['Esc', 'Land'],
     ],
@@ -61,6 +71,8 @@ export const TOUCH_CONTROLS: ControlGroup[] = [
       ['Pinch', 'Zoom'],
       ['🚲 Bike / 🛸 Fly', 'Mode buttons at the bottom of the screen'],
       ['▲ ▼', 'Fly up / down (while flying)'],
+      ['Pinch (flying)', 'Fly forward / back'],
+      ['Pull joystick back (bike)', 'Brake, then reverse'],
     ],
   },
   {
