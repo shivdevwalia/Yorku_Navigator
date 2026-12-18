@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { createSurfaceMaterial } from '../world/style/styleMaterials';
 import { WHEEL_RADIUS } from './bike';
 import { buildFrameGeometry, buildWheelGeometry, WHEEL_Z } from './bikeGeometry';
-import { bikeView } from './bikeView';
+import { BIKE_MODEL_SCALE, bikeView } from './bikeView';
 
 /**
  * Stylized low-poly bike (procedural, toon-lit, vertex colours): two draw calls — the static frame
@@ -51,7 +51,7 @@ export function BikeModel() {
     if (!w) return;
     for (let i = 0; i < 2; i++) {
       const front = i === 1;
-      tmp.e.set(bikeView.pedal, front ? bikeView.steer * 0.35 : 0, 0, 'YXZ');
+      tmp.e.set(bikeView.pedal / BIKE_MODEL_SCALE, front ? bikeView.steer * 0.35 : 0, 0, 'YXZ');
       tmp.q.setFromEuler(tmp.e);
       tmp.p.set(0, WHEEL_RADIUS, front ? WHEEL_Z : -WHEEL_Z);
       tmp.m.compose(tmp.p, tmp.q, tmp.s);
@@ -61,7 +61,7 @@ export function BikeModel() {
   });
 
   return (
-    <group ref={root} visible={false}>
+    <group ref={root} visible={false} scale={BIKE_MODEL_SCALE}>
       <mesh geometry={frameGeo} material={material} castShadow frustumCulled={false} />
       <instancedMesh ref={wheels} args={[wheelGeo, material, 2]} castShadow frustumCulled={false} />
     </group>

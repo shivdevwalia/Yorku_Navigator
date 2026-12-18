@@ -5,8 +5,8 @@ export const OVERVIEW_HINT = 'Overview: drag to orbit · wheel zoom · O back to
 
 export const MODE_HINTS: Record<Mode, string> = {
   walk: 'WASD / arrows move · Shift run · Space jump · B bike · V fly · drag to look · wheel zoom · O overview · F3 stats',
-  bike: 'W pedal · S brake / reverse · A D steer · Shift boost · B get off · V fly · drag to look · O overview',
-  fly: 'WASD fly · E / Space up · Q / Ctrl down · Shift fast · drag to look · wheel forward/back · V or Esc land',
+  bike: 'W pedal · S brake/reverse · A/D steer · Shift boost · B get off · V fly · drag to look · O overview',
+  fly: 'WASD fly · E/Space up · Q/Ctrl down · Shift fast · drag to look · wheel fwd/back · V/Esc land',
 };
 
 export function modeHint(mode: Mode, overview: boolean): string {

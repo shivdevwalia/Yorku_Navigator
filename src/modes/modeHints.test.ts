@@ -8,7 +8,7 @@ describe('mode-aware hint strip (MODE-10)', () => {
     expect(modeHint('bike', false)).not.toContain('jump');
     expect(modeHint('fly', false)).toContain('up');
     expect(modeHint('fly', false)).not.toContain('jump');
-    expect(modeHint('fly', false)).toContain('land');
+    expect(modeHint('fly', false)).toContain('Esc land');
     expect(modeHint('fly', true)).toBe(OVERVIEW_HINT);
     for (const m of Object.values(MODE_HINTS)) expect(m).toContain('drag to look');
   });
