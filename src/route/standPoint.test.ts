@@ -7,6 +7,7 @@ import {
   startStandPoint,
 } from './standPoint';
 import type { FreeFn, Pt } from './standPoint';
+import { ARRIVAL_RADIUS, hasArrived } from './tracking';
 
 /** A building filling x in [0, 10], z in [-10, 0]; everything else is free. */
 const free: FreeFn = (x, z) => !(x >= -0.5 && x <= 10.5 && z >= -10.5 && z <= 0.5);
@@ -58,6 +59,33 @@ describe('stand points', () => {
     const p = arrivalStandPoint(into, free);
     expect(free(p.x, p.z)).toBe(true);
     expect(p.z).toBeGreaterThan(0.5);
+  });
+
+  it('lands within the arrival radius when the door link runs along a wall (DB, TFC)', () => {
+    // A long building at x in [-20, 30], z in [-10, 0]. The route's last 35 m run 0.1 m from its
+    // south wall to the door at (5, 0): no point on the line itself is free.
+    const wall: FreeFn = (x, z) => !(x >= -20.5 && x <= 30.5 && z >= -10.5 && z <= 0.5);
+    const hug: Pt[] = [
+      [40, 3],
+      [40, 0.1],
+      [5, 0.1],
+      [5, 0],
+    ];
+    const p = arrivalStandPoint(hug, wall);
+    expect(wall(p.x, p.z)).toBe(true);
+    const fromDoor = Math.hypot(p.x - 5, p.z);
+    expect(fromDoor).toBeLessThanOrEqual(ARRIVAL_RADIUS - 0.5);
+    expect(hasArrived(p, { x: 5, z: 0 })).toBe(true);
+    expect(fromDoor).toBeGreaterThan(2); // still a few metres out, not on the door
+    // Facing the door (west-ish: heading -π/2).
+    expect(Math.abs(p.heading + Math.PI / 2)).toBeLessThan(0.6);
+  });
+
+  it('never lands further out than the arrival radius; falls back to 3 m before the door', () => {
+    const p = arrivalStandPoint(route.slice().reverse(), () => false);
+    expect(Math.hypot(p.x - 5, p.z)).toBeCloseTo(3, 6);
+    const q = arrivalStandPoint(route.slice().reverse(), (x, z) => Math.hypot(x - 5, z) > 7);
+    expect(Math.hypot(q.x - 5, q.z)).toBeCloseTo(3, 6); // nothing free within 5.5 m: same fallback
   });
 
   it('falls back to the route start when nothing is free', () => {

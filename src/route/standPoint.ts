@@ -7,6 +7,8 @@
  * camera would end up inside it (WALK-01).
  */
 
+import { ARRIVAL_RADIUS } from './tracking';
+
 export type Pt = readonly [number, number, number?];
 
 /** True when a player can stand at (x, z): outside every wall with room around them. */
@@ -99,20 +101,43 @@ export function startStandPoint(pl: readonly Pt[], isFree: FreeFn, minAlong = 2)
   return { x, z, heading: routeHeading(pl, 0) };
 }
 
+/** Sideways offsets (m) tried when the route itself hugs a wall, nearest first. */
+const LATERAL_OFFSETS = [0.6, -0.6, 1, -1, 1.5, -1.5];
+
 /**
- * Teleport target in front of the destination: the free point about `back` metres before the end of
- * the route (walking back up to 30 m if that spot is in a wall), facing the door.
+ * Teleport target in front of the destination: a free point about `back` metres before the end of
+ * the route (the door), facing it, and always within `maxFromDoor` of the door so the arrival fires
+ * on landing. Tries points on the route from `back` towards `maxFromDoor`, each also shifted up to
+ * 1.5 m sideways (a door link that runs along a wall has no free point on the line itself). Falls
+ * back to the point `back` metres before the door (the controller then steps out to free space).
  */
-export function arrivalStandPoint(pl: readonly Pt[], isFree: FreeFn, back = 3): StandPoint {
+export function arrivalStandPoint(
+  pl: readonly Pt[],
+  isFree: FreeFn,
+  back = 3,
+  maxFromDoor = ARRIVAL_RADIUS - 0.5,
+): StandPoint {
   const total = polylineLength(pl);
   const end = pl[pl.length - 1] ?? ([0, 0] as const);
   const facing = (x: number, z: number): number =>
     Math.hypot(end[0] - x, end[1] - z) > 0.5
       ? headingOf(x, z, end[0], end[1])
       : routeHeading(pl, Math.max(0, total - 1));
-  for (let d = Math.min(back, total); d <= Math.min(total, 30) + 1e-9; d += 0.5) {
+  const near = (x: number, z: number): boolean =>
+    Math.hypot(end[0] - x, end[1] - z) <= maxFromDoor + 1e-9;
+  const first = Math.min(back, total);
+  for (let d = first; d <= Math.min(total, maxFromDoor) + 1e-9; d += 0.5) {
     const [x, z] = pointAlong(pl, total - d);
-    if (isFree(x, z)) return { x, z, heading: facing(x, z) };
+    if (near(x, z) && isFree(x, z)) return { x, z, heading: facing(x, z) };
+    // Sideways from the route, across its direction here.
+    const h = routeHeading(pl, Math.max(0, total - d - 1), 2);
+    const nx = Math.cos(h);
+    const nz = -Math.sin(h);
+    for (const o of LATERAL_OFFSETS) {
+      const lx = x + nx * o;
+      const lz = z + nz * o;
+      if (near(lx, lz) && isFree(lx, lz)) return { x: lx, z: lz, heading: facing(lx, lz) };
+    }
   }
   const [x, z] = pointAlong(pl, Math.max(0, total - back));
   return { x, z, heading: facing(x, z) };

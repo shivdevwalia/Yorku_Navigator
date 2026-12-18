@@ -12,6 +12,7 @@ import type { NavContext } from '../route/navContext';
 import { arrivalStandPoint, hasRoomAhead, startStandPoint } from '../route/standPoint';
 import type { FreeFn } from '../route/standPoint';
 import { buildingPlace } from '../route/startPoint';
+import { hasArrived } from '../route/tracking';
 import { RealWorld } from './RealWorld';
 import type { SolidBuilding } from './RealWorld';
 import { findSpawn } from './spawn';
@@ -82,6 +83,27 @@ describe('placing the player on the real campus', { timeout: 180_000 }, () => {
       if (world.buildingAt(p.x, p.z) !== null || !free(p.x, p.z))
         bad.push(`${b.code} (${p.x.toFixed(1)}, ${p.z.toFixed(1)})`);
     }
+    expect(bad).toEqual([]);
+  });
+
+  it('Teleport arrives at every destination: within the arrival radius, on free ground', () => {
+    // Teleport stands you before the door; the tracker must then fire the arrival (it did not for
+    // DB and TFC, whose door links run along a wall: 28.5 m and 19.5 m out).
+    const bad: string[] = [];
+    let checked = 0;
+    for (const stepFree of [false, true]) {
+      for (const b of coded) {
+        const r = planToBuilding(ctx, spawn, b, { stepFree });
+        if (!r.ok) continue;
+        checked++;
+        const p = arrivalStandPoint(r.polyline, free);
+        const door = r.polyline[r.polyline.length - 1]!;
+        const d = Math.hypot(p.x - door[0], p.z - door[1]);
+        if (!hasArrived(p, { x: door[0], z: door[1] }) || !free(p.x, p.z))
+          bad.push(`${b.code}${stepFree ? ' (step-free)' : ''}: ${d.toFixed(1)} m`);
+      }
+    }
+    expect(checked).toBeGreaterThan(coded.length);
     expect(bad).toEqual([]);
   });
 
