@@ -1,26 +1,44 @@
 import { useFrame } from '@react-three/fiber';
-import { useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
+import * as THREE from 'three';
 import type { PerspectiveCamera } from 'three';
-import { Vector3 } from 'three';
 import { followPose } from '../intro/followPose';
 import { blendPose } from '../intro/introPath';
 import type { Waypoint } from '../intro/introPath';
 import { nearForAltitude, smoothstep } from '../intro/introTimeline';
+import { cameraState } from '../player/cameraState';
 import { consumeLook, input } from '../player/input';
+import { usePlayerStore } from '../player/playerStore';
 import { reducedMotionNow } from '../ui/settings/settingsStore';
 import { PLAYER_FAR, PLAYER_NEAR } from '../world/OverviewCamera';
 import { useViewStore } from '../world/viewStore';
 import type { WorldQuery } from '../world/WorldQuery';
-import { DRONE_MIN_AGL, applyLook, clampDroneY, droneDelta, droneForward } from './drone';
+import { buildBeaconGeometry } from './beaconGeometry';
+import {
+  DRONE_MIN_AGL,
+  FLY_BOUNDS,
+  FLY_SOFT_BAND,
+  LAUNCH_CANDIDATES,
+  applyLook,
+  beaconOpacity,
+  beaconScale,
+  clampDroneY,
+  droneDelta,
+  droneForward,
+  droneInputBlocked,
+  droneSpeed,
+  droneSubsteps,
+  launchPose,
+  softBoundAxis,
+} from './drone';
 import type { DroneState } from './drone';
 import { drone, verticalIntent } from './droneRuntime';
 import { useModeStore } from './modeStore';
 
-const ENTER_SECONDS = 0.7;
+const ENTER_SECONDS = 0.9;
 const EXIT_SECONDS = 1.0;
-const START_AGL = 18; // the camera rises to at least this above the ground when the drone launches
-const BOUNDS = 1900; // m from the origin
 const OBSTRUCTION_MARGIN = 0.8;
+const NO_INPUT = { right: 0, forward: 0, up: 0, fast: false };
 
 type Phase = 'off' | 'enter' | 'free' | 'exit';
 
@@ -32,10 +50,13 @@ function poseOf(s: DroneState): Waypoint {
   };
 }
 
+const damp = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
+
 /**
- * Drone / fly mode (key V): a free camera above campus. The character waits on the ground. Entering
- * glides from the follow camera up into the drone pose; leaving glides back to the exact pose the
- * follow camera (`CameraRig`) starts from, the same hand-off the intro uses (`followPose`).
+ * Drone / fly mode (key V): a free camera above campus. The character waits on the ground, marked
+ * by a beacon. Entering glides from the follow camera up and back into a pose that looks down at
+ * the character; leaving glides back to the exact pose the follow camera (`CameraRig`) starts
+ * from, the same hand-off the intro uses (`followPose`).
  */
 export function DroneCamera({ world }: { world: WorldQuery }) {
   const phase = useRef<Phase>('off');
@@ -43,11 +64,38 @@ export function DroneCamera({ world }: { world: WorldQuery }) {
   const s = useRef<DroneState>({ x: 0, y: 30, z: 0, yaw: 0, pitch: -0.3 });
   const from = useRef<Waypoint | null>(null);
   const last = useRef<Waypoint | null>(null);
-  const dir = useRef(new Vector3());
+  const dir = useRef(new THREE.Vector3());
+  /** Wheel / pinch dolly still to apply along the view, metres (eased over a few frames). */
+  const dolly = useRef(0);
+  const beacon = useRef<THREE.Mesh>(null);
+
+  const { geo, mat } = useMemo(
+    () => ({
+      geo: buildBeaconGeometry(),
+      mat: new THREE.MeshBasicMaterial({
+        color: '#e31837',
+        transparent: true,
+        opacity: 0.9,
+        depthTest: false,
+        depthWrite: false,
+        fog: false,
+        toneMapped: false,
+      }),
+    }),
+    [],
+  );
+  useEffect(
+    () => () => {
+      geo.dispose();
+      mat.dispose();
+    },
+    [geo, mat],
+  );
 
   useFrame((three, delta) => {
     const camera = three.camera as PerspectiveCamera;
-    const dt = Math.min(delta, 0.1);
+    const steps = droneSubsteps(delta);
+    const frameDt = steps.n * steps.h;
     const wantFly = useModeStore.getState().mode === 'fly';
     const overview = useViewStore.getState().mode === 'overview';
     let ph = phase.current;
@@ -67,9 +115,27 @@ export function DroneCamera({ world }: { world: WorldQuery }) {
       phase.current = 'off';
       drone.active = false;
       drone.keyUp = drone.touchUp = 0;
+      drone.speed = 0;
       camera.near = PLAYER_NEAR;
       camera.far = PLAYER_FAR;
       camera.updateProjectionMatrix();
+    };
+    const showBeacon = (on: boolean) => {
+      const b = beacon.current;
+      if (!b) return;
+      b.visible = on;
+      if (!on) return;
+      const p = usePlayerStore.getState().position;
+      const dist = Math.hypot(
+        camera.position.x - p.x,
+        camera.position.y - p.y,
+        camera.position.z - p.z,
+      );
+      const k = beaconScale(dist);
+      b.scale.setScalar(k);
+      b.position.set(p.x, p.y + 2.6 + 0.4 * k, p.z);
+      b.rotation.y += frameDt * 1.5;
+      (b.material as THREE.MeshBasicMaterial).opacity = beaconOpacity(dist);
     };
 
     if (overview) {
@@ -77,22 +143,27 @@ export function DroneCamera({ world }: { world: WorldQuery }) {
       if (ph !== 'off') {
         phase.current = 'off';
         drone.active = false;
+        drone.speed = 0;
         useModeStore.getState().dispatch('exitFly');
       }
+      showBeacon(false);
       return;
     }
 
     if (wantFly && (ph === 'off' || ph === 'exit')) {
-      // Launch from wherever the camera is now (mid-glide back if V is pressed twice quickly).
+      // Launch from wherever the camera is now (mid-glide back if V is pressed twice quickly),
+      // gliding up and back to a spot that looks down at the character.
       camera.getWorldDirection(dir.current);
-      const g = world.groundHeight(camera.position.x, camera.position.z);
-      s.current = {
-        x: camera.position.x,
-        y: Math.max(camera.position.y + START_AGL * 0.6, g + START_AGL),
-        z: camera.position.z,
-        yaw: Math.atan2(-dir.current.x, -dir.current.z),
-        pitch: Math.max(-0.5, Math.min(0.2, Math.asin(dir.current.y) - 0.1)),
-      };
+      const p = usePlayerStore.getState().position;
+      const chest = { x: p.x, y: p.y + 1.2, z: p.z };
+      let target: DroneState | null = null;
+      for (const c of LAUNCH_CANDIDATES) {
+        target = launchPose(p, cameraState.yaw, c.back, c.up);
+        if (world.cameraObstruction(chest, target) === null) break;
+      }
+      target = target!;
+      target.y = clampDroneY(target.y, world.groundHeight(target.x, target.z));
+      s.current = target;
       from.current = {
         pos: { x: camera.position.x, y: camera.position.y, z: camera.position.z },
         look: {
@@ -102,6 +173,7 @@ export function DroneCamera({ world }: { world: WorldQuery }) {
         },
       };
       t.current = 0;
+      dolly.current = 0;
       phase.current = ph = 'enter';
       drone.active = true;
     } else if (!wantFly && (ph === 'enter' || ph === 'free')) {
@@ -109,14 +181,24 @@ export function DroneCamera({ world }: { world: WorldQuery }) {
       t.current = 0;
       phase.current = ph = 'exit';
     }
-    if (ph === 'off') return;
+    if (ph === 'off') {
+      showBeacon(false);
+      return;
+    }
 
-    // Look: mouse / touch drag. Wheel zoom is unused in fly mode.
+    // Look: mouse / touch drag turns the drone; wheel / pinch dollies along the view. A modal
+    // panel (classes, settings, help…) blocks all drone input.
     const look = consumeLook();
-    s.current = applyLook(s.current, look.yaw, -look.pitch);
+    const blocked = droneInputBlocked(typeof document === 'undefined' ? undefined : document);
+    if (!blocked) {
+      s.current = applyLook(s.current, look.yaw, look.pitch);
+      const agl0 = s.current.y - world.groundHeight(s.current.x, s.current.z);
+      dolly.current += -look.zoom * droneSpeed(agl0) * 1.2;
+    }
 
     if (ph === 'exit') {
-      t.current += dt;
+      t.current += frameDt;
+      showBeacon(false);
       if (t.current >= EXIT_SECONDS || reducedMotionNow()) {
         finishExit();
         return;
@@ -125,48 +207,81 @@ export function DroneCamera({ world }: { world: WorldQuery }) {
       return;
     }
 
-    // Fly: move relative to the view, never into a building, never below the minimum height.
-    const cur = s.current;
-    const agl = cur.y - world.groundHeight(cur.x, cur.z);
-    const d = droneDelta(
-      cur,
-      { right: input.moveX, forward: input.moveY, up: verticalIntent(), fast: input.run },
-      agl,
-      dt,
-    );
-    let nx = Math.max(-BOUNDS, Math.min(BOUNDS, cur.x + d.x));
-    let nz = Math.max(-BOUNDS, Math.min(BOUNDS, cur.z + d.z));
-    let ny = cur.y + d.y;
-    const hit = world.cameraObstruction({ x: cur.x, y: cur.y, z: cur.z }, { x: nx, y: ny, z: nz });
-    if (hit !== null) {
-      const len = Math.hypot(nx - cur.x, ny - cur.y, nz - cur.z) || 1;
-      const k = Math.max(0, hit - OBSTRUCTION_MARGIN) / len;
-      nx = cur.x + (nx - cur.x) * k;
-      ny = cur.y + (ny - cur.y) * k;
-      nz = cur.z + (nz - cur.z) * k;
+    // Fly: move relative to the view, never into a building, never below the minimum height,
+    // softly stopped at the edge of the campus. Sub-stepped so it stays real-time at low fps.
+    const x0 = s.current.x;
+    const z0 = s.current.z;
+    const B = FLY_BOUNDS;
+    for (let i = 0; i < steps.n; i++) {
+      const h = steps.h;
+      const cur = s.current;
+      const agl = cur.y - world.groundHeight(cur.x, cur.z);
+      const d = droneDelta(
+        cur,
+        blocked
+          ? NO_INPUT
+          : { right: input.moveX, forward: input.moveY, up: verticalIntent(), fast: input.run },
+        agl,
+        h,
+      );
+      const take = dolly.current * damp(10, h);
+      dolly.current -= take;
+      const f = droneForward(cur);
+      d.x += f.x * take;
+      d.y += f.y * take;
+      d.z += f.z * take;
+      if (d.x === 0 && d.y === 0 && d.z === 0) continue;
+      let nx = softBoundAxis(cur.x, d.x, B.minX, B.maxX, FLY_SOFT_BAND);
+      let nz = softBoundAxis(cur.z, d.z, B.minZ, B.maxZ, FLY_SOFT_BAND);
+      let ny = cur.y + d.y;
+      const hit = world.cameraObstruction(
+        { x: cur.x, y: cur.y, z: cur.z },
+        { x: nx, y: ny, z: nz },
+      );
+      if (hit !== null) {
+        const len = Math.hypot(nx - cur.x, ny - cur.y, nz - cur.z) || 1;
+        const k = Math.max(0, hit - OBSTRUCTION_MARGIN) / len;
+        nx = cur.x + (nx - cur.x) * k;
+        ny = cur.y + (ny - cur.y) * k;
+        nz = cur.z + (nz - cur.z) * k;
+        dolly.current = 0;
+      }
+      // Rising terrain pushes the drone up instead of letting it clip through.
+      const g = world.groundHeight(nx, nz);
+      s.current = { ...cur, x: nx, y: Math.max(clampDroneY(ny, g), g + DRONE_MIN_AGL), z: nz };
     }
-    // Rising terrain pushes the drone up instead of letting it clip through.
-    ny = clampDroneY(ny, world.groundHeight(nx, nz));
-    s.current = {
-      ...cur,
-      x: nx,
-      y: Math.max(ny, world.groundHeight(nx, nz) + DRONE_MIN_AGL),
-      z: nz,
-    };
+    if (Math.abs(dolly.current) < 0.01) dolly.current = 0;
 
-    const pose = poseOf(s.current);
+    const cur = s.current;
+    drone.x = cur.x;
+    drone.y = cur.y;
+    drone.z = cur.z;
+    drone.yaw = cur.yaw;
+    drone.speed = frameDt > 0 ? Math.hypot(cur.x - x0, cur.z - z0) / frameDt : 0;
+
+    const pose = poseOf(cur);
     if (ph === 'enter') {
-      t.current += dt;
+      t.current += frameDt;
       if (t.current >= ENTER_SECONDS || reducedMotionNow()) phase.current = 'free';
       setCam(
         reducedMotionNow()
           ? pose
-          : blendPose(from.current!, pose, smoothstep(t.current / ENTER_SECONDS)),
+          : blendPose(from.current!, pose, smoothstep(Math.min(1, t.current / ENTER_SECONDS))),
       );
     } else {
       setCam(pose);
     }
+    showBeacon(true);
   });
 
-  return null;
+  return (
+    <mesh
+      ref={beacon}
+      geometry={geo}
+      material={mat}
+      visible={false}
+      renderOrder={999}
+      frustumCulled={false}
+    />
+  );
 }

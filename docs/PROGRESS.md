@@ -157,7 +157,35 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   explicit `postprocessing` 6.39.6 peer; lockfile regenerated. Gzip 1024.7 → 1083.5 kB (vendor-react +20.8 kB, also
   on the 2D path; R3F+drei +16 kB; PostFx chunk +22 kB from `n8ao`, High bloom only). `?debug` draws/tris unchanged
   (Low 30 / 613k, High 34 / 758k). 621 unit tests, 39 e2e.
-- **In flight:** nothing (2026-12-17). Was: URGENT render fix (`feat/p8-render-fix`, wave 23): user's first real-GPU run (Iris Xe, prod build) showed a
+- **In flight (2026-12-17, wave 24 — QA fixes, 8 parallel Opus agents in T3 worktrees, PRs to main):** each owns a
+  slice of [QA_REPORT.md](QA_REPORT.md) and its files (ownership list is in each brief; brief preamble kept in the
+  orchestrator session). PR #35 (gpu-check harness) merged first.
+  - A `feat/p9-render-perf`: black screen on High at night (WORLD-01/UI-01/PERF-01), pixel cap + adaptive DPR, no
+    MSAA/half-res bloom, shader prewarm, Auto sampler, context-loss/black-frame watchdog, F3 overlay, THREE.Clock,
+    darker night, MAP-05 WebGL detection in main.tsx.
+  - B `feat/p9-routes`: navgraph edges through solid buildings (NAV-01/09, MODE-17), no-progress reroute,
+    teleport/Go/`?from=` placement (NAV-02, GAME-11, WALK-01), arrival radius unify (NAV-05, GAME-09/10), NAV-06/12/13.
+  - C `feat/p9-walking`: dt sub-stepping (PERF-02), faster walk, prop/tree colliders (WALK-02), push-out (WALK-03),
+    camera too close / canopy / awning / roof (NAV-03, MODE-16, WALK-04, WORLD-05/06), WALK-07/10/11/12, MOB-16/17.
+  - M: **merged (#36)**.
+  - D `feat/p9-world-visuals`: trees (WORLD-02/T1, WALK-05), 3D labels avoid HUD (UI-L1/WORLD-04), ribbon slab
+    (MODE-18), seasonal grass/winter patches, crosswalks, horizon speckle, plaques.
+  - E `feat/p9-hud`: px→rem Large text (UI-02), landscape card (MOB-01), tap targets, skip pill, Settings/Help/picker
+    modals, sheets, intro dome/title, help wording.
+  - P `feat/p9-maps`: minimap follows drone (MAP-01), big map Esc/hotkeys/labels/pan, 2D deep links + phone layout
+    (MAP-04, MOB-02/03), map credits.
+  - F `feat/p9-search-game`: room search (NAV-04), search recall/ranking/dedupe (NAV-07/08), floors, schedule am/pm
+    (GAME-01) + parsing/validation, quests stop/route, toasts, Night Owl Toronto time.
+  Merge order plan: A and B first (blockers), then others; agents merge origin/main before finishing.
+- **Wave 24 merged so far:** Fly + bike (PR #36): drone drag/touch look + wheel/pinch dolly (MODE-01); launch glides
+  ~16 m behind / 14 m above the player looking down, red map-pin beacon over the player while flying (1 draw); drone
+  sub-stepped (≤1/30 s, real-time to ~4 fps); bike S brakes then reverses ≤1.5 m/s, A/D pivot when stopped/pinned;
+  fly ▲▼ where Jump was (Jump hidden in fly); panels open → drone keys/B/V ignored, Esc closes panel only; mode-aware
+  hint strip `src/modes/ModeHint.tsx` with km/h; B/V ignored in overview; fly bounds = data bbox + 200 m, ceiling
+  220 m. Drone pose readable from `src/modes/droneRuntime.ts`. Follow-ups: rider pose (CharacterModel.tsx), legs
+  frozen while reversing (needs `Math.abs` speed in PlayerController), Help lacks bike reverse / fly wheel; far
+  beacon only unit-tested.
+- **Was in flight before:** URGENT render fix (`feat/p8-render-fix`, wave 23): user's first real-GPU run (Iris Xe, prod build) showed a
   black 3D canvas, glitches, very slow walking, 3D labels overlapping the top bar. Agent bisects #32/#33 (MSAA)/#34
   (React 19 / postprocessing 3) on the real GPU and fixes. Shadow-perf agent cancelled (user: not needed for v1).
   Also in flight: QA swarm (8 read-only Sonnet testers, real-GPU headed Chrome against the prod build on
@@ -169,7 +197,7 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   the session scratchpad `qa/<area>/`. The preview server on :4317 has a 2 h limit; restart with `npx vite preview --port 4317`.
 - **QA DONE 2026-12-17 → next session: work from [docs/QA_REPORT.md](QA_REPORT.md)** (summary + fix order at the
   top; ~120 findings incl. 3 blockers: black screen on High at night, routes through buildings, fly drag-to-look).
-  Screenshots in `docs/qa/`. Draft PR #35 has the render diagnosis + `scripts/gpu-check.mjs` (unmerged). Nothing in
+  Screenshots in `docs/qa/`. PR #35 (render diagnosis + `scripts/gpu-check.mjs`) merged 2026-12-17. Nothing in
   flight; preview server stopped.
 - **OVERNIGHT 2026-12-16 (user asleep): diagnosis only, no fixes merged.** Render-fix agent told to stop and write a
   diagnosis in its draft PR (`feat/p8-render-fix`, leave unmerged). QA testers run 2 at a time (world → walking,
@@ -224,7 +252,15 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | 20 | Blob shadows + bus push-out fix | `feat/p8-life-followups` | [#32](https://github.com/shivdevwalia/Yorku_Navigator/pull/32) | merged |
 | 20 | Post-fx MSAA + seasonal tree shadows | `feat/p8-atmosphere-followups` | [#33](https://github.com/shivdevwalia/Yorku_Navigator/pull/33) | merged |
 | 21 | React 19 + R3F 9 + drei 10 + postprocessing 3 | `feat/p8-react19` | [#34](https://github.com/shivdevwalia/Yorku_Navigator/pull/34) | merged |
-| 23 | Diagnose black screen / slow walk / label overlap on real GPU | `feat/p8-render-fix` | [#35](https://github.com/shivdevwalia/Yorku_Navigator/pull/35) | draft, unmerged (diagnosis + `scripts/gpu-check.mjs`; findings in QA_REPORT.md) |
+| 23 | Diagnose black screen / slow walk / label overlap on real GPU | `feat/p8-render-fix` | [#35](https://github.com/shivdevwalia/Yorku_Navigator/pull/35) | merged 2026-12-17 (`scripts/gpu-check.mjs` only; diagnosis in PR body + QA_REPORT.md) |
+| 24 | QA fixes: render/perf | `feat/p9-render-perf` | — | in progress |
+| 24 | QA fixes: routes through buildings | `feat/p9-routes` | — | in progress |
+| 24 | QA fixes: walking/camera/collision | `feat/p9-walking` | — | in progress |
+| 24 | QA fixes: fly + bike | `t3/fly-bike-mode-fixes` | [#36](https://github.com/shivdevwalia/Yorku_Navigator/pull/36) | merged 2026-12-18 |
+| 24 | QA fixes: trees, labels, world visuals | `feat/p9-world-visuals` | — | in progress |
+| 24 | QA fixes: HUD/UI/phone | `feat/p9-hud` | — | in progress |
+| 24 | QA fixes: minimap/big map/2D | `feat/p9-maps` | — | in progress |
+| 24 | QA fixes: search/classes/game | `feat/p9-search-game` | — | in progress |
 | 22 | Shadow perf: reuse static shadow depth | `feat/p8-shadow-perf` | — | cancelled (not needed for v1) |
 | 7 | Deterministic test suite under load | `feat/p1-test-stability` | [#13](https://github.com/shivdevwalia/Yorku_Navigator/pull/13) | merged |
 
@@ -272,6 +308,9 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 - 2026-12-16: User confirmed `STC` = First Student Centre and `TC` (Tennis Canada) stays on the Sobeys Stadium outline.
 - 2026-12-16: No more perf work for v1 (Auto quality → Low under 40 fps is enough). Shadow caching is a post-launch idea.
 - 2026-12-16: Web app only — no PWA/installable phone app. No traffic sound / arterial-roads work (user: not needed).
+- 2026-12-17: User asked for **Opus** subagents (`claude-opus-5-5`) for the QA-fix wave, as many as useful (8 used).
+- 2026-12-17 (orchestrator, per QA MODE-03/MOB-05 + user's "walking super slow"): default walk ≈2.6 m/s, run ≈5 m/s;
+  route card/HUD times stay realistic walking times.
 - 2026-12-14: Real-GPU FPS check is deferred to the end (Phase 8 perf pass). Don't ask the user before then;
   agents keep work cheap meanwhile (Iris Xe budget) and report draw calls/tris.
 
