@@ -3,16 +3,20 @@ import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { createSurfaceMaterial } from '../world/style/styleMaterials';
 import { WHEEL_RADIUS } from './bike';
-import { buildFrameGeometry, buildWheelGeometry, WHEEL_Z } from './bikeGeometry';
+import { bikeCrankAngle } from './bikeCrank';
+import { buildFrameGeometry, buildWheelGeometry, poseCranks, WHEEL_Z } from './bikeGeometry';
 import { BIKE_MODEL_SCALE, bikeView } from './bikeView';
 
 /**
  * Stylized low-poly bike (procedural, toon-lit, vertex colours): two draw calls — the static frame
  * and an InstancedMesh with both wheels. Lives inside the player group (faces +z), leans into turns.
+ * The cranks and pedals are part of the frame mesh: their vertices are re-posed each frame from the
+ * same crank angle as the rider's legs (`bikeCrankAngle`), so they add no draw call.
  */
 export function BikeModel() {
   const root = useRef<THREE.Group>(null);
   const wheels = useRef<THREE.InstancedMesh>(null);
+  const lastCrank = useRef(0);
   const { frameGeo, wheelGeo, material } = useMemo(
     () => ({
       frameGeo: buildFrameGeometry(),
@@ -47,6 +51,11 @@ export function BikeModel() {
     g.visible = bikeView.visible;
     if (!bikeView.visible) return;
     g.rotation.z = -bikeView.lean;
+    const crank = bikeCrankAngle(bikeView.pedal);
+    if (crank !== lastCrank.current) {
+      lastCrank.current = crank;
+      poseCranks(frameGeo, crank);
+    }
     const w = wheels.current;
     if (!w) return;
     for (let i = 0; i < 2; i++) {

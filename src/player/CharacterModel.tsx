@@ -141,6 +141,8 @@ export function CharacterModel({ characterId, anim }: Props) {
     jumpCount: 0,
     opacity: 1,
     ride: 0,
+    /** Each posed bone's rotation before the riding offset was added (restored next frame). */
+    unposed: {} as Partial<Record<LimbName, THREE.Quaternion>>,
   });
 
   useFrame((_, delta) => {
@@ -192,13 +194,28 @@ export function CharacterModel({ characterId, anim }: Props) {
     // Fade out when the camera is squeezed right up against the character (never fill the screen).
     applyFade(root, materials, st, cameraState.characterOpacity);
 
+    // Undo last frame's riding offsets first. The mixer only writes a bone whose blended value
+    // changed, and the idle clip has no leg channels, so without this the offsets would stack up
+    // every frame (the legs spun round while riding at a steady crank angle).
+    for (const limb of LIMBS) {
+      const saved = st.unposed[limb];
+      if (saved) bones[limb]?.quaternion.copy(saved);
+    }
+
     mixer.update(dt);
 
     // Riding pose on top of the idle clip, blended in and out as the rider gets on and off.
     st.ride += ((a.riding ? 1 : 0) - st.ride) * dampFactor(RIDE_BLEND_RATE, dt);
-    if (st.ride > 0.001) {
-      const pose = riderPose(crankAngle(a.wheelAngle ?? 0), st.ride);
-      for (const limb of LIMBS) addPose(bones[limb], pose[limb]);
+    const pose = st.ride > 0.001 ? riderPose(crankAngle(a.wheelAngle ?? 0), st.ride) : null;
+    for (const limb of LIMBS) {
+      const bone = bones[limb];
+      if (!bone) continue;
+      if (pose) {
+        (st.unposed[limb] ??= new THREE.Quaternion()).copy(bone.quaternion);
+        addPose(bone, pose[limb]);
+      } else {
+        delete st.unposed[limb];
+      }
     }
     // Shorter arms while seated, so the hands end on the grips (the clips never scale the arms).
     const armScale = 1 + (RIDE.armScale - 1) * st.ride;
