@@ -5,8 +5,11 @@ import { fixtureNavGraphJson } from '../core/test-fixtures';
 import {
   BIKE_BOOST,
   BIKE_CRUISE,
+  BIKE_PIVOT_RATE,
+  BIKE_REVERSE,
   applyCollisionLoss,
   initialBike,
+  pivotRate,
   stepBike,
   steerLock,
   turningRadius,
@@ -52,16 +55,59 @@ describe('bike kinematics', () => {
     const braked = run(1, { steer: 0, throttle: -1, boost: false }, fast);
     const coasted = run(1, { steer: 0, throttle: 0, boost: false }, fast);
     expect(braked.speed).toBeLessThan(coasted.speed);
-    expect(run(3, { steer: 0, throttle: -1, boost: false }, fast).speed).toBe(0);
+    // Holding S after stopping backs up, slowly.
+    expect(run(3, { steer: 0, throttle: -1, boost: false }, fast).speed).toBeLessThanOrEqual(0);
   });
 
-  it('cannot spin on the spot: heading changes need forward motion and have a radius', () => {
-    const still = run(1, { steer: 1, throttle: 0, boost: false });
-    expect(Math.abs(still.heading)).toBeLessThan(0.05);
+  it('turns tightly when moving and has a radius; steering lock shrinks with speed', () => {
     const r = turningRadius(BIKE_CRUISE, 1);
     expect(r).toBeGreaterThan(3);
     expect(turningRadius(BIKE_CRUISE, 0)).toBe(Infinity);
     expect(steerLock(BIKE_BOOST)).toBeLessThan(steerLock(0));
+  });
+
+  it('pivots on the spot when stopped (MODE-05) but not once rolling', () => {
+    const still = run(1, { steer: 1, throttle: 0, boost: false });
+    expect(still.heading).toBeGreaterThan(1); // ~90° a second
+    expect(Math.hypot(still.x, still.z)).toBeLessThan(1e-6); // without moving
+    expect(pivotRate(0, -1)).toBeCloseTo(-BIKE_PIVOT_RATE);
+    expect(pivotRate(BIKE_CRUISE, 1)).toBe(0);
+    // Right (negative steer) pivots the other way.
+    expect(run(1, { steer: -1, throttle: 0, boost: false }).heading).toBeLessThan(-1);
+  });
+
+  it('a bike pinned against a wall can turn away (W + A with collision stopping it each frame)', () => {
+    let s = initialBike(0, 0, 0);
+    const dt = 1 / 60;
+    for (let t = 0; t < 1.5; t += dt) {
+      const n = stepBike(s, { steer: 1, throttle: 1, boost: false }, dt);
+      // Wall: the bike cannot move at all; collision loss kills the speed.
+      s = { ...n, x: s.x, z: s.z, speed: applyCollisionLoss(n.speed, Math.abs(n.speed * dt), 0) };
+    }
+    expect(s.heading).toBeGreaterThan(1.5); // turned well away (the QA run got 0.13 rad in 3 s)
+  });
+
+  it('reverses slowly with S once stopped, and stops when S is released', () => {
+    const fast = run(8, { steer: 0, throttle: 1, boost: false });
+    // Braking first, then backing up.
+    const braking = run(0.3, { steer: 0, throttle: -1, boost: false }, fast);
+    expect(braking.speed).toBeGreaterThan(0);
+    const back = run(3, { steer: 0, throttle: -1, boost: false });
+    expect(back.speed).toBeCloseTo(-BIKE_REVERSE, 5);
+    expect(back.z).toBeLessThan(-2); // heading 0 faces +z, so reversing goes to −z
+    expect(back.z).toBeGreaterThan(-BIKE_REVERSE * 3);
+    const released = run(1.5, { steer: 0, throttle: 0, boost: false }, back);
+    expect(released.speed).toBe(0);
+    const forwardAgain = run(1, { steer: 0, throttle: 1, boost: false }, back);
+    expect(forwardAgain.speed).toBeGreaterThan(0);
+    // Steering while reversing turns the bike the other way (like a real bike).
+    const revTurn = run(1, { steer: 1, throttle: -1, boost: false }, back);
+    expect(revTurn.heading).toBeLessThan(0);
+  });
+
+  it('does not roll backwards on a hill without input', () => {
+    const s = stepBike(initialBike(0, 0, 0, 0.2), { steer: 0, throttle: 0, boost: false }, 1, 0.3);
+    expect(s.speed).toBe(0);
   });
 
   it('follows a circle of about the predicted radius and leans into the turn', () => {

@@ -85,7 +85,12 @@ export function CameraRig({ world }: Props) {
       effective.current.initialised = false; // snap back behind the player when returning
       return;
     }
-    if (flight.active || isIntroActive() || drone.active) {
+    if (drone.active) {
+      // Fly mode: leave the drag / wheel input for DroneCamera, which reads it after this rig.
+      effective.current.initialised = false;
+      return;
+    }
+    if (flight.active || isIntroActive()) {
       consumeLook();
       effective.current.initialised = false;
       return; // the fly-over / intro camera owns the camera
