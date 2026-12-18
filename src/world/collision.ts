@@ -2,7 +2,12 @@
  * Pure 2D collision math (circle vs polygon, segment vs polygon). No Three.js, no React.
  * Works in the horizontal plane: Vec2 `{x, z}` with x = east, z = south.
  */
-import { inCuts, segmentInCuts, solidWalls, subtractIntervals as cutIntervals } from '../core/passage';
+import {
+  inCuts,
+  segmentInCuts,
+  solidWalls,
+  subtractIntervals as cutIntervals,
+} from '../core/passage';
 import type { Wall } from '../core/passage';
 import type { Vec2 } from './WorldQuery';
 

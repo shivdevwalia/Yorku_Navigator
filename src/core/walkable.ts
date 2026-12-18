@@ -297,7 +297,6 @@ export function walkBlockingFootprints(
   return out;
 }
 
-
 /** Inside the outline and outside every hole. */
 export function inFootprint(x: number, z: number, f: Footprint): boolean {
   if (x < f.minX || x > f.maxX || z < f.minZ || z > f.maxZ) return false;

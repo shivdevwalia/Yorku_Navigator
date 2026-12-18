@@ -7,8 +7,13 @@
  *              style code = facade style (0 concrete / 1 brick / 2 glass) + 4 × building class
  *              part = 0 wall, 1 roof, 2 parapet cap, 3 inside of the parapet, 4 gable wall (no windows),
  *              5 roof in its own vertex colour (tiles, OSM roof colour), 6 rooftop box
+ *
+ * Open passages (archways, see core/passage.ts) are cut into a volume: its walls open across the
+ * passage up to the clear height (the wall above is the lintel's face), the passage gets side walls
+ * and a ceiling (the lintel volume's underside). Same merged geometry, no extra draw calls.
  */
 import * as THREE from 'three';
+import { pointInRing, segmentInCuts, solidWalls, subtractIntervals } from '../core/passage';
 import { closestPointOnSegment, pointInPolygon } from './collision';
 import { hashString } from './hash';
 import {
@@ -197,9 +202,78 @@ export function buildBuildingsGeometry(
     const volumes = buildingVolumes(b);
     // Parts that stand on the ground (not overhangs): rooftop boxes of the main roof must avoid them.
     const standing = b.parts.filter((p) => p.minHeight <= 0);
+    const push = (
+      x: number,
+      y: number,
+      z: number,
+      nx: number,
+      ny: number,
+      nz: number,
+      kind = PART_WALL,
+      c: THREE.Color = color,
+    ) => {
+      pos.push(x, y, z);
+      nor.push(nx, ny, nz);
+      col.push(c.r, c.g, c.b);
+      info.push(bi, b.base, styleCode, kind);
+      return pos.length / 3 - 1;
+    };
+    /** Triangle wound so that its geometric normal agrees with (nx, ny, nz). */
+    const tri = (a: number, b2: number, c: number, nx: number, ny: number, nz: number) => {
+      const ux = pos[b2 * 3]! - pos[a * 3]!;
+      const uy = pos[b2 * 3 + 1]! - pos[a * 3 + 1]!;
+      const uz = pos[b2 * 3 + 2]! - pos[a * 3 + 2]!;
+      const vx = pos[c * 3]! - pos[a * 3]!;
+      const vy = pos[c * 3 + 1]! - pos[a * 3 + 1]!;
+      const vz = pos[c * 3 + 2]! - pos[a * 3 + 2]!;
+      const dot = (uy * vz - uz * vy) * nx + (uz * vx - ux * vz) * ny + (ux * vy - uy * vx) * nz;
+      if (dot >= 0) idx.push(a, b2, c);
+      else idx.push(a, c, b2);
+    };
+    /** A vertical quad p→q from y0 to y1 facing (nx, nz). */
+    const wallQuad = (
+      p: Vec2,
+      q: Vec2,
+      y0: number,
+      y1: number,
+      nx: number,
+      nz: number,
+      kind: number,
+    ) => {
+      const a0 = push(p.x, y0, p.z, nx, 0, nz, kind);
+      const a1 = push(q.x, y0, q.z, nx, 0, nz, kind);
+      const a2 = push(q.x, y1, q.z, nx, 0, nz, kind);
+      const a3 = push(p.x, y1, p.z, nx, 0, nz, kind);
+      tri(a0, a1, a2, nx, 0, nz);
+      tri(a0, a2, a3, nx, 0, nz);
+    };
+    /** A downward-facing horizontal face (canopy / overhang underside, passage ceiling) at y. */
+    const emitUnderside = (
+      outline: readonly Vec2[],
+      holes: readonly (readonly Vec2[])[],
+      y: number,
+    ) => {
+      const contour = outline.map((p) => new THREE.Vector2(p.x, p.z));
+      const holeV = holes.map((h) => h.map((p) => new THREE.Vector2(p.x, p.z)));
+      let faces: number[][];
+      try {
+        faces = THREE.ShapeUtils.triangulateShape(contour, holeV);
+      } catch {
+        faces = [];
+      }
+      const first = pos.length / 3;
+      for (const v of [...contour, ...holeV.flat()]) push(v.x, y, v.y, 0, -1, 0, PART_GABLE);
+      for (const f of faces) tri(first + f[0]!, first + f[1]!, first + f[2]!, 0, -1, 0);
+    };
+
     for (const part of volumes) {
       if (part.outline.length < 3) continue;
       const isMain = part.main === true;
+      if (part.lintel) {
+        // Over a passage: the walls and roof belong to the volume it is cut from; draw the ceiling.
+        emitUnderside(part.outline, [], b.base + part.minHeight);
+        continue;
+      }
       // A part inside the main outline repeats its walls up to the main roof: start it there (or
       // skip it when it does not rise above) to avoid coplanar walls and wasted triangles.
       let from = part.minHeight > 0 ? b.base + part.minHeight : b.base - SKIRT;
@@ -210,35 +284,6 @@ export function buildBuildingsGeometry(
       const bottom = from;
       const wallTop = b.base + part.height - (pitched ? roofSpec.height : 0);
       const roofY = part.height > 4 && !pitched ? wallTop - PARAPET : wallTop;
-
-      const push = (
-        x: number,
-        y: number,
-        z: number,
-        nx: number,
-        ny: number,
-        nz: number,
-        kind = PART_WALL,
-        c: THREE.Color = color,
-      ) => {
-        pos.push(x, y, z);
-        nor.push(nx, ny, nz);
-        col.push(c.r, c.g, c.b);
-        info.push(bi, b.base, styleCode, kind);
-        return pos.length / 3 - 1;
-      };
-      /** Triangle wound so that its geometric normal agrees with (nx, ny, nz). */
-      const tri = (a: number, b2: number, c: number, nx: number, ny: number, nz: number) => {
-        const ux = pos[b2 * 3]! - pos[a * 3]!;
-        const uy = pos[b2 * 3 + 1]! - pos[a * 3 + 1]!;
-        const uz = pos[b2 * 3 + 2]! - pos[a * 3 + 2]!;
-        const vx = pos[c * 3]! - pos[a * 3]!;
-        const vy = pos[c * 3 + 1]! - pos[a * 3 + 1]!;
-        const vz = pos[c * 3 + 2]! - pos[a * 3 + 2]!;
-        const dot = (uy * vz - uz * vy) * nx + (uz * vx - ux * vz) * ny + (ux * vy - uy * vx) * nz;
-        if (dot >= 0) idx.push(a, b2, c);
-        else idx.push(a, c, b2);
-      };
 
       const addWalls = (ring: readonly Vec2[], outward: 1 | -1) => {
         const area2 = ringArea(ring);
@@ -253,33 +298,45 @@ export function buildBuildingsGeometry(
           // Outward normal for a positively wound ring is (dz, −dx) / len.
           const nx = (s * dz) / len;
           const nz = (-s * dx) / len;
-          const a0 = push(p.x, bottom, p.z, nx, 0, nz);
-          const a1 = push(q.x, bottom, q.z, nx, 0, nz);
-          const a2 = push(q.x, wallTop, q.z, nx, 0, nz);
-          const a3 = push(p.x, wallTop, p.z, nx, 0, nz);
-          // (a1−a0) × (a2−a0) = (−dz, 0, dx)·h: choose the winding whose normal matches (nx, nz).
-          if (nx * -dz + nz * dx > 0) idx.push(a0, a1, a2, a0, a2, a3);
-          else idx.push(a0, a2, a1, a0, a3, a2);
+          if (cutRings.length === 0) {
+            wallQuad(p, q, bottom, wallTop, nx, nz, PART_WALL);
+            continue;
+          }
+          // A passage crosses this wall: open below its clear height, lintel face above.
+          const open = segmentInCuts(p, q, cutRings);
+          const at = (t: number) => ({ x: p.x + dx * t, z: p.z + dz * t });
+          for (const [t0, t1] of subtractIntervals([[0, 1]], open)) {
+            wallQuad(at(t0), at(t1), bottom, wallTop, nx, nz, PART_WALL);
+          }
+          for (const [t0, t1] of open) {
+            const y0 = b.base + clearAt(at((t0 + t1) / 2));
+            if (y0 < wallTop) wallQuad(at(t0), at(t1), y0, wallTop, nx, nz, PART_WALL);
+          }
         }
+      };
+      const cuts = part.cuts ?? [];
+      const cutRings = cuts.map((c) => c.ring);
+      /** Clear height (above the base) of the passage at a point: the lowest cut covering it. */
+      const clearAt = (pt: Vec2) => {
+        let c = Infinity;
+        for (const cut of cuts) if (pointInRing(pt.x, pt.z, cut.ring)) c = Math.min(c, cut.clear);
+        return Number.isFinite(c) ? c : 0;
       };
       addWalls(part.outline, 1);
       for (const hole of part.holes) addWalls(hole, -1); // hole walls face into the courtyard
+      // The sides of each passage, from the ground to its clear height, facing into the passage.
+      if (cuts.length > 0) {
+        for (const w of solidWalls(part.outline, part.holes, cutRings)) {
+          if (w.cut === undefined) continue;
+          const top = Math.min(wallTop, b.base + cuts[w.cut]!.clear);
+          if (top <= bottom) continue;
+          wallQuad({ x: w.ax, z: w.az }, { x: w.bx, z: w.bz }, bottom, top, w.nx, w.nz, PART_WALL);
+        }
+      }
 
       // Raised volumes (canopy slabs, overhangs) are seen from below: close them with a
       // downward-facing underside (plain wall colour, no windows) in the same merged geometry.
-      if (part.minHeight > 0) {
-        const contour = part.outline.map((p) => new THREE.Vector2(p.x, p.z));
-        const holeV = part.holes.map((h) => h.map((p) => new THREE.Vector2(p.x, p.z)));
-        let faces: number[][];
-        try {
-          faces = THREE.ShapeUtils.triangulateShape(contour, holeV);
-        } catch {
-          faces = [];
-        }
-        const first = pos.length / 3;
-        for (const v of [...contour, ...holeV.flat()]) push(v.x, bottom, v.y, 0, -1, 0, PART_GABLE);
-        for (const f of faces) tri(first + f[0]!, first + f[1]!, first + f[2]!, 0, -1, 0);
-      }
+      if (part.minHeight > 0) emitUnderside(part.outline, part.holes, bottom);
 
       if (pitched) {
         // Pitched / domed roof: faces from the roof builder, gable walls under it.
