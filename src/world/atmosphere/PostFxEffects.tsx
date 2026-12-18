@@ -5,11 +5,12 @@ import { UnsignedByteType } from 'three';
 import { lightingState } from '../lightingState';
 
 /**
- * MSAA samples on the composer's render target. The composer renders into its own buffer, so without
- * it the night scene loses the canvas's native antialiasing. 2 samples keep the building edges and ink
- * outlines clean at about half the resolve cost of 4 (measured on Iris Xe, see PR #42).
+ * MSAA samples on the composer's render target: none. Measured on Iris Xe at 2000×1000, High, night
+ * (PR #42): no post-fx ≈ 10.7 ms/frame, composer without MSAA ≈ 12.3 ms, with 2× MSAA ≈ 16.7 ms, with
+ * 4× ≈ 23 ms. MSAA was most of the night cost; at night the edges are low-contrast and the bloom softens
+ * them, so the composer runs without it. (By day there is no composer and the canvas keeps its MSAA.)
  */
-export const MSAA_SAMPLES = 2;
+export const MSAA_SAMPLES = 0;
 
 /**
  * Bloom runs at half resolution: it is a blur, so the quarter-size luminance and mip chain look the same
