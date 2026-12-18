@@ -21,7 +21,7 @@ import { LOOK_SENSITIVITY, consumeLook, input } from './input';
 import { dampFactor, wrapAngle } from './movement';
 import { usePlayerStore } from './playerStore';
 import { useViewStore } from '../world/viewStore';
-import { flight, teleport } from '../route/runtime';
+import { flight, takeCameraSnap } from '../route/runtime';
 import { isIntroActive } from '../intro/introState';
 import { drone } from '../modes/droneRuntime';
 import { useModeStore } from '../modes/modeStore';
@@ -107,9 +107,14 @@ export function CameraRig({ world }: Props) {
       cameraState.characterOpacity = 1;
       return; // the fly-over / intro camera owns the camera
     }
-    if (teleport.cameraSnap) {
-      teleport.cameraSnap = false;
+    const snap = takeCameraSnap(cameraState.yaw);
+    if (snap) {
       effective.current.initialised = false; // jump to the new spot instead of gliding there
+      if (snap.yaw !== null) {
+        // Turned behind the player, facing the way to go (or the door), with no swing.
+        target.current.yaw = snap.yaw;
+        cameraState.yaw = snap.yaw;
+      }
     }
     const dt = Math.min(delta, 0.25); // damping is frame-rate independent: stay real-time at low fps
     const { position } = usePlayerStore.getState();

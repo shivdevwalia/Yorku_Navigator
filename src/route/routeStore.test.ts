@@ -162,6 +162,22 @@ describe('live tracking', () => {
     expect(teleport.request).not.toBeNull();
     expect(Math.hypot(teleport.request!.x - end[0], teleport.request!.z - end[1])).toBeLessThan(4);
   });
+
+  it('teleporting carries the camera yaw in the request instead of turning the look input', () => {
+    // The look input is shared with the drone (fly mode) and the overview camera: writing the turn
+    // there swung the drone view by ~66° on Teleport. The follow camera applies the yaw on snap.
+    useRouteStore.getState().setDestination(scottId);
+    input.lookYaw = 0;
+    useModeStore.setState({ mode: 'fly' });
+    try {
+      useRouteStore.getState().teleportToDestination();
+    } finally {
+      useModeStore.setState({ mode: 'walk' });
+    }
+    expect(input.lookYaw).toBe(0);
+    const r = teleport.request!;
+    expect(r.cameraYaw).toBeCloseTo(r.heading + Math.PI, 9);
+  });
 });
 
 describe('start places', () => {

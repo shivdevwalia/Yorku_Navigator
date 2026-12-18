@@ -17,7 +17,7 @@ import {
 } from './movement';
 import { usePlayerStore } from './playerStore';
 import { useViewStore } from '../world/viewStore';
-import { flight, teleport } from '../route/runtime';
+import { flight, requestCameraSnap, teleport } from '../route/runtime';
 import { isIntroActive } from '../intro/introState';
 import { BIKE_RADIUS, applyCollisionLoss, initialBike, stepBike } from '../modes/bike';
 import type { BikeState } from '../modes/bike';
@@ -75,7 +75,7 @@ export function PlayerController({ world, spawn = { x: 0, z: 0 } }: Props) {
       s.vx = s.vz = s.vy = 0;
       s.grounded = true;
       s.heading = tp.heading;
-      teleport.cameraSnap = true;
+      requestCameraSnap(tp);
       pendingUnstick.current = true;
     }
     if (pendingUnstick.current) {

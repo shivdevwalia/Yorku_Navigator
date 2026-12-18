@@ -6,8 +6,6 @@
  *  - `progress`: live numbers while a route exists (updated about 4 times a second).
  */
 import { create } from 'zustand';
-import { cameraState } from '../player/cameraState';
-import { input } from '../player/input';
 import { useModeStore } from '../modes/modeStore';
 import { usePlayerStore } from '../player/playerStore';
 import { highlightBuilding, useWorldStore } from '../world/worldStore';
@@ -33,7 +31,7 @@ import {
 import { arrivalStandPoint, routeHeading, startStandPoint } from './standPoint';
 import type { FreeFn, StandPoint } from './standPoint';
 import type { NavContext, StoreRoute } from './navContext';
-import { routeRuntime, teleport, flight } from './runtime';
+import { cameraYawBehind, routeRuntime, teleport, flight } from './runtime';
 import { isHere } from './tracking';
 import { loadStations } from './startPoint';
 import type { StartPlace } from './startPoint';
@@ -147,15 +145,14 @@ export function freeSpot(): FreeFn {
 }
 
 /**
- * Moves the player to `p` facing `p.heading`, with the camera swung round behind them. Movement is
+ * Moves the player to `p` facing `p.heading`, with the follow camera behind them. Movement is
  * camera-relative, so without turning the camera "forward" would still point at the old view (a
- * wall, after "Go" from a building: GAME-11). The turn goes through the look input, like a drag.
+ * wall, after "Go" from a building: GAME-11). The yaw travels with the request and the follow
+ * camera applies it when it snaps to the new spot, so the drone (fly mode) and the overview camera
+ * are never turned (they used to swing by the same angle when the turn went through the look input).
  */
 export function teleportFacing(p: StandPoint): void {
-  teleport.request = { x: p.x, z: p.z, heading: p.heading };
-  let d = p.heading + Math.PI - cameraState.yaw;
-  d = Math.atan2(Math.sin(d), Math.cos(d));
-  input.lookYaw += d;
+  teleport.request = { x: p.x, z: p.z, heading: p.heading, cameraYaw: cameraYawBehind(p.heading) };
 }
 
 /** True once we have written `?from=` ourselves, so that clearing it is ours to do. */
