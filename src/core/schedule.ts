@@ -21,7 +21,7 @@ export interface ClassEntry {
 
 export const TIME_ZONE = 'America/Toronto';
 export const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
-/** A class that started up to this many minutes ago still counts as "next". */
+/** Up to this many minutes after the start we say "started N min ago"; later, "in progress". */
 export const LATE_GRACE_MIN = 15;
 
 export interface LocalTime {
@@ -67,13 +67,16 @@ export interface NextClass {
   cls: ClassEntry;
   /** Days from today (0 = today). */
   inDays: number;
-  /** Minutes from now until it starts (negative when it started up to 15 minutes ago). */
+  /** Minutes from now until it starts (negative while it is in progress). */
   startsInMin: number;
   /** "YYYY-MM-DD" of that occurrence. */
   date: string;
 }
 
-/** The next occurrence of each class (within a week, wrapping over the weekend), soonest first. */
+/**
+ * The next (or current, while in progress) occurrence of each class, soonest first; usually within
+ * a week, wrapping over the weekend.
+ */
 export function upcoming(classes: readonly ClassEntry[], now: Date): NextClass[] {
   const t = torontoTime(now);
   const out: NextClass[] = [];
@@ -85,7 +88,8 @@ export function upcoming(classes: readonly ClassEntry[], now: Date): NextClass[]
       if (cls.termStart && date < cls.termStart) continue;
       if (cls.termEnd && date > cls.termEnd) continue;
       const startsInMin = k * 1440 + cls.start - t.minutes;
-      if (startsInMin < -LATE_GRACE_MIN) continue;
+      // A class in progress is still the current one until it ends.
+      if (k * 1440 + cls.end - t.minutes <= 0) continue;
       out.push({ cls, inDays: k, startsInMin, date });
       break;
     }
@@ -103,6 +107,16 @@ export function formatMinutes(m: number): string {
   return `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 }
 
+/** Sort order for a class list: first weekday, then start time, then name (GAME-16). */
+export function compareByDayAndTime(
+  a: Pick<ClassEntry, 'days' | 'start' | 'course'>,
+  b: Pick<ClassEntry, 'days' | 'start' | 'course'>,
+): number {
+  // Monday first: Sunday classes go at the end of the week.
+  const first = (days: readonly number[]) => Math.min(...days.map((d) => (d + 6) % 7));
+  return first(a.days) - first(b.days) || a.start - b.start || a.course.localeCompare(b.course);
+}
+
 export function formatDays(days: readonly number[]): string {
   return [...days]
     .sort((a, b) => a - b)
@@ -111,7 +125,11 @@ export function formatDays(days: readonly number[]): string {
 }
 
 export function formatWhen(n: NextClass): string {
-  if (n.startsInMin < 0) return `started ${-n.startsInMin} min ago`;
+  if (n.startsInMin < 0) {
+    return -n.startsInMin <= LATE_GRACE_MIN
+      ? `started ${-n.startsInMin} min ago`
+      : `in progress until ${formatMinutes(n.cls.end)}`;
+  }
   if (n.startsInMin < 60) return n.startsInMin <= 1 ? 'starting now' : `in ${n.startsInMin} min`;
   if (n.inDays === 0) return `today ${formatMinutes(n.cls.start)}`;
   if (n.inDays === 1) return `tomorrow ${formatMinutes(n.cls.start)}`;
@@ -130,33 +148,122 @@ const DAY_WORDS: [RegExp, number][] = [
   [/^sat/i, 6],
 ];
 const COMPACT: Record<string, number> = { M: 1, T: 2, W: 3, R: 4, F: 5, TU: 2, TH: 4 };
-const TYPE_RE = /\b(LECT?|LAB|TUT|SEM|STUDIO|ONLN|BLEN|REMT|HYBRID)\b/gi;
-const TIME_RE =
-  /(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)?\s*(?:-|–|—|to)\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)?/i;
+/** Activity types York prints next to a course ("LECT", "TUTR", "LAB", "SEMR"…), never part of the name. */
+const TYPE_WORDS =
+  'LECT?|LECTURE|LAB|TUTR?|TUTORIAL|SEMR?|SEMINAR|STDO|STUDIO|PRAC|PRA|ONLN|ONL|BLEN|BLND|REMT|HYBRID|HYFX|IND|CLIN|FDEX|WKSP';
+const TYPE_RE = new RegExp(`^(${TYPE_WORDS})$`, 'i');
+const AMPM = '(am|pm|a\\.m\\.|p\\.m\\.)';
+const TIME_RE = new RegExp(
+  `(\\d{1,2})(?::(\\d{2}))?\\s*${AMPM}?\\s*(?:-|–|—|to)\\s*(\\d{1,2})(?::(\\d{2}))?\\s*${AMPM}?`,
+  'i',
+);
+const DAY_NAME = '(?:sun|mon|tue|wed|thu|fri|sat)[a-z]*\\.?';
+const DAY_RANGE_RE = new RegExp(`\\b(${DAY_NAME})\\s*(?:-|–|—|to)\\s*(${DAY_NAME})`, 'gi');
+/** A token made only of day words: "Mon", "Mon/Wed", "Tuesday,", "Mon,Wed,Fri". */
+const DAY_TOKEN_RE = new RegExp(`^(${DAY_NAME}[/,&+]*)+$`, 'i');
+/** Compact days: "MW", "TTh", "MWF", "Tu/Th". */
+const COMPACT_RE = /^(TH|TU|M|T|W|R|F)([/,]?(TH|TU|M|T|W|R|F))*$/i;
+/** A course code: "EECS 2030", "AP/ECON 1000", "MATH1025". */
+const COURSE_RE = /^([A-Z]{2,4}\/)?[A-Z]{2,5}\s?\d{4}\b/i;
+/** A York room: "CLH 110", "VH A", "R S137", "DB 0016", "HNE030". */
+const ROOM_LIKE_RE = /^[A-Z]{1,5}(\s[NS])?\s?([A-Z]?-?\d{1,4}[A-Z]?|[A-Z])$/;
 
-function toMinutes(h: number, min: number, ap: string | undefined, other?: string): number {
+function hourValue(h: number, ap: string | undefined): number {
   const a = (ap ?? '').toLowerCase().replace(/\./g, '');
-  if (a === 'pm' && h < 12) h += 12;
-  else if (a === 'am' && h === 12) h = 0;
-  else if (!a && !other && h >= 1 && h <= 7) h += 12; // "1-2:30" is the afternoon
-  return h * 60 + min;
+  if (a === 'pm' && h < 12) return h + 12;
+  if (a === 'am' && h === 12) return 0;
+  return h;
 }
 
-function parseDays(seg: string): number[] {
-  const days = new Set<number>();
-  for (const w of seg.match(/[A-Za-z]+/g) ?? []) {
-    const hit = w.length >= 3 ? DAY_WORDS.find(([re]) => re.test(w)) : undefined;
-    if (hit) {
-      days.add(hit[1]);
-      continue;
+/** Why a line could not be read. */
+export type ParseFailure = 'no-time' | 'no-days' | 'end-before-start' | 'bad-time';
+
+/** The reason, in words for the import box. */
+export const FAILURE_TEXT: Record<ParseFailure, string> = {
+  'no-time': 'no time range like 10:00-11:30',
+  'no-days': 'no weekday like Mon/Wed',
+  'end-before-start': 'it ends before it starts',
+  'bad-time': 'the time is not a real time of day',
+};
+
+/**
+ * Start and end minutes of a "1:00-2:30pm"-style range, or why not.
+ *  - am/pm on one side only applies to both ("1:00-2:30pm" = 13:00-14:30), unless that makes the
+ *    start later than the end ("11-12:30pm" = 11:00-12:30).
+ *  - No am/pm at all, 12-hour style: 1-7 o'clock is the afternoon ("1-2:30" = 13:00-14:30).
+ *  - 24-hour times (an hour above 12, or zero-padded like "08:30") are taken as written.
+ * `raw1`/`raw2` are the hours as typed (to see the zero padding).
+ */
+export function parseTimeRange(
+  h1: number,
+  m1: number,
+  ap1: string | undefined,
+  h2: number,
+  m2: number,
+  ap2: string | undefined,
+  raw1 = String(h1),
+  raw2 = String(h2),
+): { start: number; end: number } | ParseFailure {
+  if (m1 >= 60 || m2 >= 60 || h1 > 24 || h2 > 24) return 'bad-time';
+  if ((ap1 && (h1 > 12 || h1 === 0)) || (ap2 && (h2 > 12 || h2 === 0))) return 'bad-time';
+  let start: number;
+  let end: number;
+  if (ap1 && ap2) {
+    start = hourValue(h1, ap1) * 60 + m1;
+    end = hourValue(h2, ap2) * 60 + m2;
+  } else if (ap2) {
+    // "1:00-2:30pm": the start shares the end's am/pm unless it would start after the end.
+    end = hourValue(h2, ap2) * 60 + m2;
+    start = hourValue(h1, ap2) * 60 + m1;
+    if (start > end) start = hourValue(h1, /p/i.test(ap2) ? 'am' : 'pm') * 60 + m1;
+  } else if (ap1) {
+    // "11am-1": the end shares the start's am/pm unless it would end before the start.
+    start = hourValue(h1, ap1) * 60 + m1;
+    end = hourValue(h2, ap1) * 60 + m2;
+    if (end <= start && /a/i.test(ap1)) end = hourValue(h2, 'pm') * 60 + m2;
+  } else {
+    const twentyFour = h1 > 12 || h2 > 12 || /^0/.test(raw1) || /^0/.test(raw2);
+    let a = h1;
+    let b = h2;
+    if (!twentyFour) {
+      if (a >= 1 && a <= 7) a += 12; // "1-2:30" is the afternoon
+      if (b >= 1 && b <= 7) b += 12;
+      if (b * 60 + m2 <= a * 60 + m1 && b < 12) b += 12; // "8-9" morning, "11-1" = 11:00-13:00
     }
-    // Compact: "MW", "TTh", "MWF", "Tu/Th"
-    const up = w.toUpperCase();
-    if (/^(TH|TU|M|T|W|R|F)+$/.test(up)) {
-      for (const m of up.matchAll(/TH|TU|M|T|W|R|F/g)) days.add(COMPACT[m[0]]!);
-    }
+    start = a * 60 + m1;
+    end = b * 60 + m2;
   }
-  return [...days].sort((a, b) => a - b);
+  if (start >= 1440 || end > 1440) return 'bad-time';
+  if (!(end > start)) return 'end-before-start';
+  return { start, end };
+}
+
+/** "Mon-Fri" -> "Mon/Tue/Wed/Thu/Fri". */
+function expandDayRanges(text: string): string {
+  return text.replace(DAY_RANGE_RE, (whole, a: string, b: string) => {
+    const from = DAY_WORDS.find(([re]) => re.test(a))?.[1];
+    const to = DAY_WORDS.find(([re]) => re.test(b))?.[1];
+    if (from === undefined || to === undefined) return whole;
+    const out: string[] = [];
+    for (let d = from; out.length < 7; d = (d + 1) % 7) {
+      out.push(DAY_NAMES[d]!);
+      if (d === to) break;
+    }
+    return out.join('/');
+  });
+}
+
+function daysOfToken(tok: string, compact: boolean): number[] {
+  const days = new Set<number>();
+  if (DAY_TOKEN_RE.test(tok)) {
+    for (const w of tok.match(/[A-Za-z]+/g) ?? []) {
+      const hit = DAY_WORDS.find(([re]) => re.test(w));
+      if (hit) days.add(hit[1]);
+    }
+  } else if (compact && COMPACT_RE.test(tok)) {
+    for (const m of tok.toUpperCase().matchAll(/TH|TU|M|T|W|R|F/g)) days.add(COMPACT[m[0]]!);
+  }
+  return [...days];
 }
 
 export interface ParsedClass {
@@ -167,54 +274,134 @@ export interface ParsedClass {
   end: number;
 }
 
-/** Parses one line; null when no time range or no weekday can be found. */
-export function parseClassLine(line: string): ParsedClass | null {
-  const text = line.trim().replace(/\s+/g, ' ');
-  const tm = TIME_RE.exec(text);
-  if (!tm) return null;
-  const start = toMinutes(Number(tm[1]), Number(tm[2] ?? 0), tm[3], tm[6]);
-  let end = toMinutes(Number(tm[4]), Number(tm[5] ?? 0), tm[6], tm[3]);
-  if (!tm[3] && !tm[6] && start > end) end += 12 * 60;
-  if (!(end > start) || start >= 1440 || end > 1440) return null;
-  const before = text.slice(0, tm.index).trim();
-  const after = text.slice(tm.index + tm[0].length).trim();
+export type ParseOutcome = { ok: true; cls: ParsedClass } | { ok: false; reason: ParseFailure };
 
-  // The course name ends at the first type tag or weekday word; days sit between there and the time.
-  const typeIdx = before.search(new RegExp(TYPE_RE.source, 'i'));
-  const dayIdx = before.search(/\b(sun|mon|tue|wed|thu|fri|sat)/i);
-  const cuts = [typeIdx, dayIdx].filter((i) => i >= 0);
-  let course: string;
-  let days: number[];
-  if (cuts.length > 0) {
-    const cut = Math.min(...cuts);
-    course = before.slice(0, cut);
-    days = parseDays(before.slice(cut).replace(TYPE_RE, ' '));
-  } else {
-    // Compact days with no day words: "EECS 2030 MW 10:00-11:30".
-    const m = /\s([MTWRF][A-Za-z/,]*)$/.exec(before);
-    days = m ? parseDays(m[1]!) : [];
-    course = m ? before.slice(0, m.index) : before;
-  }
-  if (days.length === 0) return null;
-  course = course.trim().replace(/\s+\d\.\d\d$/, '');
-  const location = after
-    .replace(TYPE_RE, '')
-    .replace(/^[-–,@\s]+/, '')
-    .trim();
-  return { course, location, days, start, end };
+interface Tok {
+  t: string;
+  /** 0 = before the time range, 1 = after it. */
+  side: 0 | 1;
+  skip: boolean;
 }
 
-/** Parses many lines; returns the classes and the lines that could not be read. */
-export function parseSchedule(textBlock: string): { classes: ParsedClass[]; failed: string[] } {
+/**
+ * Parses one pasted line. The parts may come in any usual order: course, type ("LEC", "TUTR"),
+ * days ("Mon/Wed", "MWF", "Mon-Fri"), time range, room. E.g.
+ * `EECS 2030 LEC Mon/Wed 10:00-11:30 CLH 110`, `10:00-11:30 Mon/Wed CLH 110`,
+ * `CLH 110 Mon/Wed 10:00-11:30`.
+ */
+export function parseClassLineDetailed(line: string): ParseOutcome {
+  const text = expandDayRanges(line.trim().replace(/\s+/g, ' '));
+  const tm = TIME_RE.exec(text);
+  if (!tm) return { ok: false, reason: 'no-time' };
+  const words = (s: string) => s.split(' ').filter((t) => t !== '');
+  const before = words(text.slice(0, tm.index));
+  const after = words(text.slice(tm.index + tm[0].length));
+  const toks: Tok[] = [
+    ...before.map((t): Tok => ({ t, side: 0, skip: false })),
+    ...after.map((t): Tok => ({ t, side: 1, skip: false })),
+  ];
+
+  // Days, activity types and credits ("3.00") are taken out; what is left is course and room.
+  const days = new Set<number>();
+  for (const tok of toks) {
+    const bare = tok.t.replace(/^[@,(]+|[,;)]+$/g, '');
+    const d = daysOfToken(bare, false);
+    if (d.length) {
+      d.forEach((x) => days.add(x));
+      tok.skip = true;
+    } else if (TYPE_RE.test(bare) || /^\d\.\d\d$/.test(bare) || /^[-–@,]$/.test(bare)) {
+      tok.skip = true;
+    }
+  }
+  if (days.size === 0) {
+    // Compact days only right next to the time ("EECS 2030 MW 10:00-11:30"), so "R S137" stays a room.
+    const near = [toks[before.length - 1], toks[before.length]].filter(
+      (t): t is Tok => !!t && !t.skip,
+    );
+    for (const tok of near) {
+      const d = daysOfToken(tok.t.replace(/[,;]+$/, ''), true);
+      if (d.length) {
+        d.forEach((x) => days.add(x));
+        tok.skip = true;
+        break;
+      }
+    }
+  }
+  const time = parseTimeRange(
+    Number(tm[1]),
+    Number(tm[2] ?? 0),
+    tm[3],
+    Number(tm[4]),
+    Number(tm[5] ?? 0),
+    tm[6],
+    tm[1],
+    tm[4],
+  );
+  if (typeof time === 'string') return { ok: false, reason: time };
+  if (days.size === 0) return { ok: false, reason: 'no-days' };
+
+  // Segments: runs of kept tokens, never spanning the time range.
+  const segs: string[] = [];
+  let cur: string[] = [];
+  let side: 0 | 1 = 0;
+  for (const tok of toks) {
+    if (tok.skip || tok.side !== side) {
+      if (cur.length) segs.push(cur.join(' '));
+      cur = [];
+      side = tok.side;
+      if (tok.skip) continue;
+    }
+    cur.push(tok.t);
+  }
+  if (cur.length) segs.push(cur.join(' '));
+  const clean = segs
+    .map((x) => x.replace(/^[-–,@\s]+|[-–,@\s]+$/g, '').trim())
+    .filter((x) => x !== '');
+
+  let courseIdx = clean.findIndex((x) => COURSE_RE.test(x));
+  if (courseIdx < 0 && clean.length >= 2) courseIdx = 0;
+  if (courseIdx < 0 && clean.length === 1 && !ROOM_LIKE_RE.test(clean[0]!)) courseIdx = 0;
+  const course = courseIdx >= 0 ? clean[courseIdx]! : '';
+  const rest = clean.filter((_, i) => i !== courseIdx);
+  const location = rest.find((x) => ROOM_LIKE_RE.test(x)) ?? rest[rest.length - 1] ?? '';
+  return {
+    ok: true,
+    cls: {
+      course,
+      location,
+      days: [...days].sort((a, b) => a - b),
+      start: time.start,
+      end: time.end,
+    },
+  };
+}
+
+/** Parses one line; null when it cannot be read (`parseClassLineDetailed` says why). */
+export function parseClassLine(line: string): ParsedClass | null {
+  const r = parseClassLineDetailed(line);
+  return r.ok ? r.cls : null;
+}
+
+export interface FailedLine {
+  line: string;
+  reason: ParseFailure;
+}
+
+/** Parses many lines; returns the classes and the lines that could not be read, with why. */
+export function parseSchedule(textBlock: string): {
+  classes: ParsedClass[];
+  failed: string[];
+  errors: FailedLine[];
+} {
   const classes: ParsedClass[] = [];
-  const failed: string[] = [];
+  const errors: FailedLine[] = [];
   for (const raw of textBlock.split(/\r?\n/)) {
     if (!raw.trim()) continue;
-    const c = parseClassLine(raw);
-    if (c) classes.push(c);
-    else failed.push(raw.trim());
+    const r = parseClassLineDetailed(raw);
+    if (r.ok) classes.push(r.cls);
+    else errors.push({ line: raw.trim(), reason: r.reason });
   }
-  return { classes, failed };
+  return { classes, failed: errors.map((e) => e.line), errors };
 }
 
 // ---------- storage ----------
