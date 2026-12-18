@@ -137,3 +137,32 @@ export function ensureRoofClearance(
   }
   return cur;
 }
+
+/** On the final approach the camera may not pass this close (m, vertically) over a roof just below it. */
+export const APPROACH_CLEARANCE = 45;
+/** Radius (m) of "just below" for the approach check: the roof under the camera, not its neighbours. */
+export const APPROACH_RADIUS = 10;
+/** The last metres (horizontal, to the end pose) of the approach are exempt: the follow camera sits there. */
+export const APPROACH_EXEMPT = 12;
+
+/**
+ * How badly the final approach (last waypoint pair) skims a roof: the worst `roof + APPROACH_CLEARANCE − y`
+ * over the samples more than `APPROACH_EXEMPT` from the end (positive = a roof fills the view). Pure.
+ */
+export function approachPenalty(wps: readonly Waypoint[], roofs: readonly Indexed[]): number {
+  const n = wps.length;
+  if (n < 2) return -Infinity;
+  const path = buildIntroPath(wps);
+  const u0 = path.waypointU[n - 2]!;
+  const end = wps[n - 1]!.pos;
+  let worst = -Infinity;
+  for (let k = 0; k <= 80; k++) {
+    const u = u0 + ((1 - u0) * k) / 80;
+    const p = path.sample(u).pos;
+    if (Math.hypot(p.x - end.x, p.z - end.z) <= APPROACH_EXEMPT) continue;
+    const top = roofTopNear(p.x, p.z, roofs, APPROACH_RADIUS);
+    if (top === -Infinity) continue;
+    worst = Math.max(worst, top + APPROACH_CLEARANCE - p.y);
+  }
+  return worst;
+}

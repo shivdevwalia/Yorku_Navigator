@@ -1,9 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import buildingsRaw from '../../public/data/buildings.json?raw';
+import navRaw from '../../public/data/navgraph.json?raw';
+import {
+  CAMERA_DEFAULT_DISTANCE,
+  CAMERA_DEFAULT_PITCH,
+  CAMERA_PIVOT_HEIGHT,
+  orbitOffset,
+} from '../player/cameraMath';
+import { RealWorld } from '../world/RealWorld';
+import { findSpawn } from '../world/spawn';
 import { Terrain } from '../world/terrain';
-import { parseWorldBuildings } from '../world/worldData';
+import { parseNavGeometry, parseWorldBuildings } from '../world/worldData';
 import {
   MIN_ROOF_CLEARANCE,
+  approachPenalty,
   ensureRoofClearance,
   indexRoofs,
   roofTopNear,
@@ -93,5 +103,54 @@ describe('real campus intro path', () => {
     expect(pitch).toBeGreaterThanOrEqual(OPENER_PITCH_DEG - 0.5);
     // Half the 55° vertical FOV, plus margin: the top of the frame still points below the horizon.
     expect(pitch).toBeGreaterThan(27.5 + 8);
+  });
+});
+
+describe('final approach to the default Vari Hall spawn (UI-07)', () => {
+  const flat = new Terrain(
+    { x0: -2000, z0: -2000, spacing: 100, width: 41, height: 41 },
+    new Float32Array(41 * 41),
+  );
+  const { buildings } = parseWorldBuildings(JSON.parse(buildingsRaw), flat);
+  const nav = parseNavGeometry(JSON.parse(navRaw));
+  const solids = buildings.map((b) => ({ id: b.id, outline: b.outline, top: b.top }));
+  const spawn = findSpawn(
+    buildings,
+    nav.nodes,
+    new RealWorld(flat, solids),
+    'VH',
+    undefined,
+    nav.paths,
+  );
+  const pivot = { x: spawn.x, y: CAMERA_PIVOT_HEIGHT, z: spawn.z };
+  const off = orbitOffset(spawn.heading + Math.PI, CAMERA_DEFAULT_PITCH, CAMERA_DEFAULT_DISTANCE);
+  const end: Waypoint = {
+    pos: { x: pivot.x + off.x, y: pivot.y + off.y, z: pivot.z + off.z },
+    look: pivot,
+  };
+  // Outlines plus taller parts (the rotunda), as IntroCamera passes them.
+  const roofs = buildings.flatMap((b) => [
+    { outline: b.outline, top: b.top },
+    ...b.parts.map((p) => ({ outline: p.outline, top: b.base + p.height })),
+  ]);
+  const stops = buildings.map((b) => ({
+    id: b.id,
+    centroid: b.centroid,
+    base: b.base,
+    top: b.top,
+  }));
+
+  it('the straight swoop would pass right over the rotunda', () => {
+    const plain = buildIntroWaypoints(stops, { ground: () => 0, end });
+    expect(approachPenalty(plain, indexRoofs(roofs))).toBeGreaterThan(0);
+  });
+
+  it('the chosen approach stays clear of it and still ends on the follow pose', () => {
+    const wps = buildIntroWaypoints(stops, { ground: () => 0, end, roofs });
+    expect(approachPenalty(wps, indexRoofs(roofs))).toBeLessThanOrEqual(0);
+    expect(wps[wps.length - 1]!.pos).toEqual(end.pos);
+    const swoop = wps[wps.length - 2]!;
+    const d = Math.hypot(swoop.pos.x - end.look.x, swoop.pos.z - end.look.z);
+    expect(d).toBeGreaterThan(15); // still a swoop, not a hover over the player
   });
 });
