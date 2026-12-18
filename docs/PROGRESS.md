@@ -165,7 +165,24 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   - b `feat/p9-bike-route`: bike mode plans step-free and re-plans on walk↔bike switch. Owns `src/route/*`, `src/modes/*`.
   - c `feat/p9-props-pose`: restore the 34 prop colliders #43 dropped (move props off route lines instead), MODE-14
     rider pose, Bethune spawn camera (high top-down). Owns `src/world/props/*`, props pipeline/data, `src/player/*`.
-  - d (research, no PR): NAV-09 detours — can real pass-throughs (Vari Hall, York Lanes, Ross…) be modelled? Report first.
+  - d (research, no PR): **done 2026-12-18.** Baseline (coded pairs >60 m, normal mode, 2,380 pairs): p50 1.34, p90
+    1.67, p99 2.81, max 7.76, 14 pairs >3×, 96 >2×. 102 OSM walkways run inside solid footprints (removed by #43).
+    Ranked fixes: (1) **Vari Hall north link** — a 3 m outdoor `addEdges` link from OSM n10187458854 (43.7733367,
+    −79.5033656) to the plaza at (43.7733380, −79.5033253), 0 m inside walls: spawn→Ross 167→89 m (2.63→1.41×),
+    BSB 5.24→1.36×. (2) **Open archways** (`tunnel=building_passage`: Founders w1133817464, Goldfarb w868918934 /
+    w1227932396): max 7.76→4.14, >3× pairs 14→8 (VC↔FC 598→262 m). (3) Fine Arts corridors (CFT/Burton/Accolade W,
+    OSM `highway=corridor`): spawn→CFT 1.74→1.25×. (4) Covered ways inside outlines (Colonnade w96004861, Accolade E,
+    McEwen, Quinlan, grandstand underpass) — need imagery check (arcade vs indoor). (5) York Lanes mall + York Lanes–
+    Student Centre–Vari Hall covered route. (6) Ross spine / Central Square–Ross / Vari Hall–Ross — **inferred, not
+    mapped**: spawn→CSQ 2.23→1.25×. (7) CSQ–Scott/Curtis weak (Ross–Scott is an open elevated terrace, `layer=2`,
+    not joined to ground). All OSM-mapped together: max 3.57, 6 pairs >3×. Remaining: VC↔FC 3.40, MB↔SSB 3.24
+    (McEwen/Schulich share an unlinked door at (336,−55) — check). Recommended: step 1 data-only link (1); step 2
+    `passages` on buildings (open strip below `clear` height is non-solid in `walkBlockingFootprints`; mesh splits
+    the wall + lintel); step 3 (bigger, 2–3 agent-days, needs user OK) `indoor` edge kind with hours + door-to-door
+    fade transition ("Through Vari Hall · 42 m"), dashed ribbon on roof; hollow interiors rejected. Hours: York Lanes
+    M–F 7–24 / weekend 9–17; Fine Arts M–F 6:30–23, weekend 8–20; Student Centre 24/7; Vari Hall/Ross unpublished.
+    Report artefacts (scratch, may be cleared): `C:/Users/shivd/AppData/Local/Temp/claude/92ada6907e9be678/9ce441b8-d0ef-4b8c-8288-b02107dc7ba8/scratchpad/`.
+    Plan: launch agent e for steps 1+2 after #45 merges (it touches walkable.ts); step 3 = ask user.
   - Then, alone: real-GPU perf re-measure with `scripts/gpu-check.mjs` (High/Low × day/night) — PR #42 numbers were
     taken under heavy load.
 - **Wave 24 (QA fixes, 8 Opus agents) — all merged (#35–#43).** Routes (PR #43, merged 2026-12-18, squash af37967):
@@ -320,7 +337,7 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | 25 | Shared solid rules, route-check in CI, canopy underside | `feat/p9-solid-rules` | [#45](https://github.com/shivdevwalia/Yorku_Navigator/pull/45) | ready, awaiting CI |
 | 25 | Bike plans step-free | `feat/p9-bike-route` | — | in progress |
 | 25 | Prop colliders, rider pose, Bethune spawn camera | `feat/p9-props-pose` | — | in progress |
-| 25 | NAV-09 pass-through investigation (report only) | — | — | in progress |
+| 25 | NAV-09 pass-through investigation (report only) | — | — | done (report in "In flight") |
 | 22 | Shadow perf: reuse static shadow depth | `feat/p8-shadow-perf` | — | cancelled (not needed for v1) |
 | 7 | Deterministic test suite under load | `feat/p1-test-stability` | [#13](https://github.com/shivdevwalia/Yorku_Navigator/pull/13) | merged |
 
