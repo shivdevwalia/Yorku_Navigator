@@ -1,12 +1,14 @@
+import { clearMovementInput } from '../../player/input';
+
 /**
- * Let go of every held movement key (WASD / arrows / Shift / Space, fly up/down). Called when a modal
- * opens: the keyup of a key held at that moment may never reach the game, and the character would keep
- * walking behind the dialog (QA WALK-12). The keyboard handlers in `useKeyboard` and `ModeControls`
- * already reset everything on window `blur`, so a synthetic blur reuses that one code path.
+ * Let go of every held movement key (WASD / arrows / Shift / Space, joystick, fly up/down). Called when a
+ * modal opens: the keyup of a key held at that moment may never reach the game, and the character would
+ * keep walking behind the dialog (QA WALK-12). `clearMovementInput` resets walking / jumping; the drone's
+ * up/down keys in `ModeControls` reset on window `blur`, so a synthetic blur covers those.
  */
 export function releaseHeldKeys(): void {
-  if (typeof window === 'undefined') return;
-  window.dispatchEvent(new Event('blur'));
+  clearMovementInput();
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event('blur'));
 }
 
 const NON_TEXT_INPUTS = new Set([
