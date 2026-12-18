@@ -74,7 +74,9 @@ describe('routing solids == game collision (real data)', () => {
       if ((r === null) !== (w === null))
         mismatches.push(`(${p.x.toFixed(2)}, ${p.z.toFixed(2)}) routing=${r} world=${w}`);
     }
-    console.log(`solid parity: ${pts.length} points, ${solid} solid, ${mismatches.length} mismatches`);
+    console.log(
+      `solid parity: ${pts.length} points, ${solid} solid, ${mismatches.length} mismatches`,
+    );
     expect(mismatches.slice(0, 20)).toEqual([]);
     // The sample really exercises both sides of the walls.
     expect(solid).toBeGreaterThan(10_000);

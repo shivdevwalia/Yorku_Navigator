@@ -132,7 +132,9 @@ export function isSolidVolume(top: number, ground: number): boolean {
  * whose underside is more than `MIN_SOLID_HEIGHT` above `ground` (people walk under it).
  */
 export function blocksWalking(top: number, bottom: number | undefined, ground: number): boolean {
-  return isSolidVolume(top, ground) && (bottom === undefined || bottom - ground <= MIN_SOLID_HEIGHT);
+  return (
+    isSolidVolume(top, ground) && (bottom === undefined || bottom - ground <= MIN_SOLID_HEIGHT)
+  );
 }
 
 export interface SolidVolumeInput {

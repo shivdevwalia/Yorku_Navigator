@@ -7,7 +7,10 @@
  * as a future `parts` array on buildings) are ignored.
  */
 import { parseBuildings } from '../core/data';
-import { buildingVolumes as coreBuildingVolumes, footprintBase as coreFootprintBase } from '../core/walkable';
+import {
+  buildingVolumes as coreBuildingVolumes,
+  footprintBase as coreFootprintBase,
+} from '../core/walkable';
 import type { Entrance } from '../core/data';
 import { parseProps } from './props/propsData';
 import type { PropsData } from './props/propsData';
