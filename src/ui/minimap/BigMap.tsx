@@ -285,8 +285,6 @@ export function BigMap({ statics, data, route, destination, onClose, onSelectBui
       ro.disconnect();
       offChange?.();
     };
-    // `limit` only reads refs.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [statics]);
 
   // Wheel zoom (needs a non-passive native listener to prevent page scroll).
@@ -306,6 +304,8 @@ export function BigMap({ statics, data, route, destination, onClose, onSelectBui
     };
     canvas.addEventListener('wheel', onWheel, { passive: false });
     return () => canvas.removeEventListener('wheel', onWheel);
+    // `zoomAt` only reads refs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Pointer gestures: drag = pan, two fingers = pinch zoom + pan, short still press = tap.

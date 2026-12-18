@@ -7,6 +7,7 @@ import { hasLandmarkName, makeLandmarkLookup, planRoute } from '../core/route';
 import type { RoutePlan } from '../core/route';
 import { createBuildingSearch } from '../core/search';
 import type { SearchIndex } from '../core/search';
+import { loadStations } from '../route/startPoint';
 import { formatDistance } from '../route/tracking';
 import { screenToWorld } from '../ui/minimap/mapMath';
 import type { MapView } from '../ui/minimap/mapMath';
@@ -16,10 +17,12 @@ import { routeSummary } from '../ui/settings/settings';
 import { useSettingsStore } from '../ui/settings/settingsStore';
 import { buildGeometry, drawMap2d } from './drawMap2d';
 import type { MapGeometry, Marker } from './drawMap2d';
+import { deepLinkSearch2d, resolveDeepLink2d, sameBuilding } from './deepLink2d';
 import {
   applyMapKey,
   boundsOfPoints,
   centerOn,
+  clampPopup,
   fitView,
   geolocateToCampus,
   wheelZoom,
@@ -79,10 +82,13 @@ interface PlaceFieldProps {
   value: string;
   onPick: (b: Building) => void;
   onText: (t: string) => void;
+  /** Extra control on the input's row (e.g. "use my location"). */
+  extra?: React.ReactNode;
 }
 
-function PlaceField({ id, label, search, value, onPick, onText }: PlaceFieldProps) {
+function PlaceField({ id, label, search, value, onPick, onText, extra }: PlaceFieldProps) {
   const [focused, setFocused] = useState(false);
+  const [noMatch, setNoMatch] = useState('');
   const results = useMemo(
     () => (focused && value.trim().length > 0 ? search.search(value, { limit: 6 }) : []),
     [focused, value, search],
@@ -90,22 +96,39 @@ function PlaceField({ id, label, search, value, onPick, onText }: PlaceFieldProp
   return (
     <div className="m2-field">
       <label htmlFor={id}>{label}</label>
-      <input
-        id={id}
-        type="search"
-        autoComplete="off"
-        value={value}
-        placeholder="Building name or code (e.g. VH)"
-        onChange={(e) => onText(e.target.value)}
-        onFocus={() => setFocused(true)}
-        onBlur={() => window.setTimeout(() => setFocused(false), 150)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' && results[0]) {
-            setFocused(false);
-            onPick(results[0].item.data as Building);
-          }
-        }}
-      />
+      <div className="m2-field-row">
+        <input
+          id={id}
+          type="search"
+          autoComplete="off"
+          enterKeyHint="search"
+          value={value}
+          placeholder="Building name or code (e.g. VH)"
+          aria-describedby={noMatch ? `${id}-msg` : undefined}
+          onChange={(e) => {
+            setNoMatch('');
+            onText(e.target.value);
+          }}
+          onFocus={() => setFocused(true)}
+          onBlur={() => window.setTimeout(() => setFocused(false), 150)}
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter') return;
+            if (results[0]) {
+              setFocused(false);
+              onPick(results[0].item.data as Building);
+            } else if (value.trim()) {
+              // Say so instead of doing nothing (MAP-12).
+              setNoMatch(`No building matches “${value.trim()}”. Try a name or a code such as VH.`);
+            }
+          }}
+        />
+        {extra}
+      </div>
+      {noMatch && (
+        <p id={`${id}-msg`} className="m2-nomatch" role="alert">
+          {noMatch}
+        </p>
+      )}
       {results.length > 0 && (
         <ul className="m2-results" aria-label={`${label} suggestions`}>
           {results.map((r) => (
@@ -144,13 +167,26 @@ function nearestBuilding(list: readonly Building[], x: number, z: number): Build
 }
 
 type Place =
-  { kind: 'building'; building: Building } | { kind: 'point'; x: number; z: number; name: string };
+  | { kind: 'building'; building: Building }
+  /** A dropped pin, "my location", or a subway station (`ref` = its `?from=` slug). */
+  | { kind: 'point'; x: number; z: number; name: string; ref?: string };
+
+/** Fixed for the session: touch devices get touch wording. */
+const COARSE =
+  typeof window !== 'undefined' &&
+  typeof window.matchMedia === 'function' &&
+  window.matchMedia('(pointer: coarse)').matches;
 
 export function Map2DApp() {
   const [data, setData] = useState<Loaded | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [from, setFrom] = useState<Place | null>(null);
   const [to, setTo] = useState<Building | null>(null);
+  const [room, setRoom] = useState<string | null>(null);
+  const [linkMsg, setLinkMsg] = useState('');
+  const [typing, setTyping] = useState(false);
+  const linkApplied = useRef(false);
+
   const [fromText, setFromText] = useState('');
   const [toText, setToText] = useState('');
   const [stepFree, setStepFree] = useState(false);
@@ -177,9 +213,104 @@ export function Map2DApp() {
   const pinch = useRef<number | null>(null);
   const frame = useRef(0);
 
+  // Deep link (?to= / ?from= / ?class= / ?stepfree=), the same as in 3D, so switching from 3D keeps
+  // the route (MAP-04).
+  const applyLink = (data: Loaded) => {
+    if (linkApplied.current) return;
+    linkApplied.current = true;
+    const link = resolveDeepLink2d(
+      window.location.search,
+      data.buildings,
+      (q) => (data.search.search(q, { limit: 1 })[0]?.item.data as Building | undefined) ?? null,
+    );
+    if (link.stepFree) setStepFree(true);
+    if (link.to) {
+      setTo(link.to);
+      setRoom(link.room);
+      setToText(link.room ? `${link.to.name} (room ${link.room})` : link.to.name);
+    }
+    if (link.from) {
+      setFrom({ kind: 'building', building: link.from });
+      setFromText(link.from.name);
+    }
+    if (link.unknown.length > 0) {
+      setLinkMsg(`The link names a place that wasn't found: ${link.unknown.join(', ')}.`);
+    }
+    if (link.fromStation) {
+      const ref = link.fromStation;
+      void loadStations().then((stations) => {
+        const st = stations.find((x) => x.ref === ref);
+        const pt = st?.points[0];
+        if (!st || !pt) return;
+        setFrom((f) => f ?? { kind: 'point', x: pt.x, z: pt.z, name: st.name, ref: st.ref });
+        setFromText((t) => t || st.name);
+      });
+    }
+  };
+
   useEffect(() => {
-    loadAll().then(setData, (e: unknown) => setError(String(e)));
+    loadAll().then(
+      (d) => {
+        setData(d);
+        applyLink(d);
+      },
+      (e: unknown) => setError(String(e)),
+    );
   }, []);
+
+  // Keep the URL in step with the route, so switching to 3D or sharing the link keeps it.
+  useEffect(() => {
+    if (!linkApplied.current) return;
+    const fromLink =
+      from?.kind === 'building'
+        ? from.building
+        : from?.kind === 'point' && from.ref
+          ? { id: from.ref, code: from.ref, name: from.name }
+          : null;
+    try {
+      const next =
+        window.location.pathname +
+        deepLinkSearch2d(window.location.search, to, room, fromLink, stepFree) +
+        window.location.hash;
+      window.history.replaceState(null, '', next);
+    } catch {
+      // history unavailable (sandboxed iframe): the URL is a convenience only.
+    }
+  }, [to, room, from, stepFree]);
+
+  // The popup: Esc closes it; it is kept inside the map (MAP-11).
+  useEffect(() => {
+    if (!popup) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        setPopup(null);
+        canvasRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [popup]);
+  // Positions the popup once its size is known, and moves focus into it.
+  const popupRef = useCallback(
+    (el: HTMLDivElement | null) => {
+      if (!el || !popup) return;
+      const pos = clampPopup(
+        popup.sx,
+        popup.sy,
+        el.offsetWidth,
+        el.offsetHeight,
+        size.current.w,
+        size.current.h,
+      );
+      el.style.left = `${pos.left}px`;
+      el.style.top = `${pos.top}px`;
+      el.style.visibility = 'visible';
+      el.querySelector('button')?.focus({ preventScroll: true });
+    },
+    [popup],
+  );
 
   const fitToViewport = useCallback(() => {
     if (!data || !wrapRef.current) return;
@@ -203,8 +334,10 @@ export function Map2DApp() {
     return () => ro.disconnect();
   }, [fitToViewport, data]);
 
+  const already = from?.kind === 'building' && sameBuilding(from.building, to);
   const result = useMemo<RoutePlan | { error: string } | null>(() => {
     if (!data || !to) return null;
+    if (from?.kind === 'building' && sameBuilding(from.building, to)) return null;
     const start =
       from?.kind === 'building' ? (from.building.entrances[0] ?? from.building.centroid) : from;
     if (!start) return null;
@@ -386,6 +519,7 @@ export function Map2DApp() {
         setPickMsg(`Start set to ${b.name}.`);
       } else {
         setTo(b);
+        setRoom(null);
         setToText(b.name);
         setPickMsg(`Destination set to ${b.name}.`);
       }
@@ -398,6 +532,7 @@ export function Map2DApp() {
       const b = nearestBuilding(data.buildings, pick.x, pick.z);
       if (!b) return;
       setTo(b);
+      setRoom(null);
       setToText(b.name);
       setPickMsg(`Destination set to ${b.name} (nearest building).`);
     }
@@ -447,9 +582,13 @@ export function Map2DApp() {
 
   const canvasLabel =
     'Map of York University Keele campus. Use arrow keys to pan, plus and minus to zoom, 0 to reset. The directions list below is a text alternative.';
+  const tip = COARSE
+    ? 'Tip: tap the map to set the start; long-press for more.'
+    : 'Tip: click the map to set the start; right-click or long-press for more.';
+  const fromBuildingName = from?.kind === 'building' ? from.building.name : '';
 
   return (
-    <div className="m2-root">
+    <div className={typing ? 'm2-root m2-typing' : 'm2-root'}>
       <header className="m2-top">
         <h1>
           YorkU Navigator <span className="m2-tag">plain map</span>
@@ -463,80 +602,112 @@ export function Map2DApp() {
       )}
       <div className="m2-body">
         <aside className="m2-side">
-          {data ? (
-            <>
-              <PlaceField
-                id="m2-from"
-                label="From"
-                search={data.search}
-                value={fromText}
-                onText={(t) => {
-                  setFromText(t);
-                  if (!t) setFrom(null);
-                }}
-                onPick={(b) => {
-                  setFrom({ kind: 'building', building: b });
-                  setFromText(b.name);
-                }}
-              />
-              <button type="button" className="m2-btn" onClick={locate}>
-                Use my location
-              </button>
+          {/* Track focus so the phone layout can make room while typing (MOB-03). */}
+          <div
+            className="m2-form"
+            onFocus={(e) => {
+              if (e.target instanceof HTMLInputElement && e.target.type === 'search')
+                setTyping(true);
+            }}
+            onBlur={() => setTyping(false)}
+          >
+            {data ? (
+              <>
+                <PlaceField
+                  id="m2-from"
+                  label="From"
+                  search={data.search}
+                  value={fromText}
+                  onText={(t) => {
+                    setFromText(t);
+                    if (!t) setFrom(null);
+                  }}
+                  onPick={(b) => {
+                    setFrom({ kind: 'building', building: b });
+                    setFromText(b.name);
+                  }}
+                  extra={
+                    <button
+                      type="button"
+                      className="m2-btn m2-locate"
+                      onClick={locate}
+                      aria-label="Use my location"
+                      title="Use my location"
+                    >
+                      <span aria-hidden="true">◎</span>
+                      <span className="m2-locate-text">My location</span>
+                    </button>
+                  }
+                />
+                <PlaceField
+                  id="m2-to"
+                  label="To"
+                  search={data.search}
+                  value={toText}
+                  onText={(t) => {
+                    setToText(t);
+                    if (!t) {
+                      setTo(null);
+                      setRoom(null);
+                    }
+                  }}
+                  onPick={(b) => {
+                    setTo(b);
+                    setRoom(null);
+                    setToText(b.name);
+                  }}
+                />
+                <label className="m2-check">
+                  <input
+                    type="checkbox"
+                    checked={stepFree}
+                    onChange={(e) => setStepFree(e.target.checked)}
+                  />
+                  <span>Step-free route</span>
+                </label>
+              </>
+            ) : (
+              !error && <p role="status">Loading campus map…</p>
+            )}
+          </div>
+          <div className="m2-route">
+            {geoMsg && (
               <p className="m2-geo" role="status">
                 {geoMsg}
               </p>
-              <p className="m2-geo" role="status">
-                {pickMsg ||
-                  'Tip: click the map to set the start; right-click or long-press for more.'}
-              </p>
-              <PlaceField
-                id="m2-to"
-                label="To"
-                search={data.search}
-                value={toText}
-                onText={(t) => {
-                  setToText(t);
-                  if (!t) setTo(null);
-                }}
-                onPick={(b) => {
-                  setTo(b);
-                  setToText(b.name);
-                }}
-              />
-              <label className="m2-check">
-                <input
-                  type="checkbox"
-                  checked={stepFree}
-                  onChange={(e) => setStepFree(e.target.checked)}
-                />
-                <span>Step-free route</span>
-              </label>
-            </>
-          ) : (
-            !error && <p role="status">Loading campus map…</p>
-          )}
-          <div aria-live="polite" className="m2-live">
-            {result && 'error' in result && <p className="m2-error">{result.error}</p>}
-            {plan && (
-              <>
-                <h2>Route to {to?.name}</h2>
-                <p className="m2-sum">{routeSummary(plan.length, plan.duration, units)}</p>
-              </>
             )}
-            {to && !plan && !result && <p>Choose a starting point to see directions.</p>}
+            <p className="m2-geo m2-tip" role="status">
+              {pickMsg || linkMsg || tip}
+            </p>
+            <div aria-live="polite" className="m2-live">
+              {result && 'error' in result && <p className="m2-error">{result.error}</p>}
+              {already && <p className="m2-sum">You're already there: {fromBuildingName}.</p>}
+              {plan && (
+                <>
+                  <h2>
+                    Route to {to?.name}
+                    {room ? ` (room ${room})` : ''}
+                  </h2>
+                  <p className="m2-sum">{routeSummary(plan.length, plan.duration, units)}</p>
+                </>
+              )}
+              {to && !plan && !result && !already && (
+                <p>Choose a starting point to see directions.</p>
+              )}
+            </div>
+            {plan && (
+              <ol className="m2-steps" aria-label="Turn-by-turn directions">
+                {plan.steps.map((s, i) => (
+                  <li key={i}>
+                    {s.text}
+                    {s.distance > 0 && s.kind !== 'arrive' ? (
+                      <span className="m2-d"> · {formatDistance(s.distance)}</span>
+                    ) : null}
+                  </li>
+                ))}
+              </ol>
+            )}
           </div>
-          {plan && (
-            <ol className="m2-steps" aria-label="Turn-by-turn directions">
-              {plan.steps.map((s, i) => (
-                <li key={i}>
-                  {s.text}
-                  {s.distance > 0 && s.kind !== 'arrive' ? (
-                    <span className="m2-d"> · {formatDistance(s.distance)}</span>
-                  ) : null}
-                </li>
-              ))}
-            </ol>
-          )}
         </aside>
         <div className="m2-map" ref={wrapRef}>
           <canvas
@@ -558,13 +729,11 @@ export function Map2DApp() {
           />
           {popup && (
             <div
+              ref={popupRef}
               className="m2-popup"
               role="dialog"
               aria-label={`Use ${popup.name}`}
-              style={{
-                left: `max(8px, min(${popup.sx - 8}px, calc(100% - 190px)))`,
-                top: `max(8px, min(${popup.sy - 8}px, calc(100% - 170px)))`,
-              }}
+              style={{ left: 0, top: 0, visibility: 'hidden' }}
             >
               <strong>{popup.name}</strong>
               <button type="button" onClick={() => applyPick(popup.pick, 'from')}>
@@ -573,7 +742,14 @@ export function Map2DApp() {
               <button type="button" onClick={() => applyPick(popup.pick, 'to')}>
                 Go here
               </button>
-              <button type="button" className="m2-popup-x" onClick={() => setPopup(null)}>
+              <button
+                type="button"
+                className="m2-popup-x"
+                onClick={() => {
+                  setPopup(null);
+                  canvasRef.current?.focus();
+                }}
+              >
                 Cancel
               </button>
             </div>
@@ -616,8 +792,8 @@ export function Map2DApp() {
         <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
           OpenStreetMap contributors
         </a>{' '}
-        · Contains information licensed under the Open Government Licence – Toronto · Unofficial
-        student project.
+        · Contains information licensed under the Open Government Licence – Toronto
+        <span className="m2-attr-extra"> · Unofficial student project.</span>
       </footer>
       <SettingsPanel appMode="2d" soundAvailable={false} />
     </div>
