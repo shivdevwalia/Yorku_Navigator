@@ -162,7 +162,10 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   - a `feat/p9-solid-rules`: share one solid predicate between `src/core/walkable.ts` and `src/world/RealWorld.ts`
     (+ ~50k-point equality test on real data), `scripts/route-check.mjs` (or fast subset) in CI, canopy underside face.
     Owns walkable.ts, RealWorld.ts, worldData.ts, building mesh, ci.yml, route-check.mjs.
-  - b `feat/p9-bike-route`: bike mode plans step-free and re-plans on walk↔bike switch. Owns `src/route/*`, `src/modes/*`.
+  - b: **merged (#44)** — bike mode always plans step-free (`avoidsSteps(stepFree, ground)` in routeStore; user's toggle
+    and `?stepfree=` kept), re-plans once on walk↔bike only if needed (`needsReplan`), fly keeps its take-off ground
+    mode; card toggle shows checked/greyed "· always on by bike"; no step-free way → "Get off the bike (B)". SCL/CLH/LAS
+    from spawn: steps 3/3/2 → 0 on bike, original route back on foot. 869 tests. `scripts/bike-route-check.mjs` (live).
   - c `feat/p9-props-pose`: restore the 34 prop colliders #43 dropped (move props off route lines instead), MODE-14
     rider pose, Bethune spawn camera (high top-down). Owns `src/world/props/*`, props pipeline/data, `src/player/*`.
   - d (research, no PR): **done 2026-12-18.** Baseline (coded pairs >60 m, normal mode, 2,380 pairs): p50 1.34, p90
@@ -335,7 +338,7 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | 24 | QA fixes: search/classes/game | `feat/p9-search-game` | [#41](https://github.com/shivdevwalia/Yorku_Navigator/pull/41) | merged 2026-12-18 |
 | 24 | QA fixes: routes (NAV-01 & co) + review fixes | `feat/p9-routes` | [#43](https://github.com/shivdevwalia/Yorku_Navigator/pull/43) | merged 2026-12-18 |
 | 25 | Shared solid rules, route-check in CI, canopy underside | `feat/p9-solid-rules` | [#45](https://github.com/shivdevwalia/Yorku_Navigator/pull/45) | ready, awaiting CI |
-| 25 | Bike plans step-free | `feat/p9-bike-route` | — | in progress |
+| 25 | Bike plans step-free | `feat/p9-bike-route` | [#44](https://github.com/shivdevwalia/Yorku_Navigator/pull/44) | merged 2026-12-18 |
 | 25 | Prop colliders, rider pose, Bethune spawn camera | `feat/p9-props-pose` | — | in progress |
 | 25 | NAV-09 pass-through investigation (report only) | — | — | done (report in "In flight") |
 | 22 | Shadow perf: reuse static shadow depth | `feat/p8-shadow-perf` | — | cancelled (not needed for v1) |
