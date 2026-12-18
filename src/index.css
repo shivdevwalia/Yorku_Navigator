@@ -75,6 +75,12 @@ body,
     --attr-h: 32px;
   }
 }
+/* Very narrow phones: four 44 px icons + the pill in row 1 need tighter gaps (pill shrinks too, below). */
+@media (max-width: 400px) {
+  :root {
+    --tap-gap: 4px;
+  }
+}
 /* Large text: the attribution strip grows with its text (two lines on phones, three below 400 px). */
 :root[data-text-size='large'] {
   --attr-h: 24px;
@@ -173,5 +179,11 @@ body,
     padding: 0 12px;
     height: var(--tap);
     font-size: 13px; /* a logo, not body text: fixed so the top row still fits at 360 px with Large text */
+  }
+}
+@media (max-width: 400px) {
+  .overlay {
+    padding: 0 10px;
+    font-size: 12px;
   }
 }
