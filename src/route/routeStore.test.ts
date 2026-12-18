@@ -11,6 +11,8 @@ import { flight, routeRuntime, teleport } from './runtime';
 import { buildingPlace, stationsFromPois } from './startPoint';
 import poisRaw from '../../public/data/pois.json?raw';
 import { tickTracker } from './tracker';
+import { input } from '../player/input';
+import { useModeStore } from '../modes/modeStore';
 
 let vhEntrance = { x: 0, z: 0 };
 let scottId = '';
@@ -231,6 +233,66 @@ describe('start places', () => {
     setPlayer(end[0] + 2, end[1]);
     tickTracker(4000);
     expect(useRouteStore.getState().status).toBe('arrived');
+  });
+
+  it('"here" also needs a short route: a door 12 m away by air but far by path is a normal route', () => {
+    // Around Scott's door: wherever it says "You're here", the walk there is at most 20 m.
+    useRouteStore.getState().setDestination(scottId);
+    const end = useRouteStore.getState().route!.polyline.at(-1)!;
+    let checked = 0;
+    for (let a = 0; a < 2 * Math.PI; a += Math.PI / 8) {
+      setPlayer(end[0] + 11 * Math.sin(a), end[1] + 11 * Math.cos(a));
+      useRouteStore.getState().setDestination(scottId);
+      const s = useRouteStore.getState();
+      if (!s.route) continue;
+      checked++;
+      expect(s.here).toBe(s.route.length <= 20);
+    }
+    expect(checked).toBeGreaterThan(0);
+    // Somewhere on campus a door is within 12 m in a straight line but much further by path
+    // (behind its own wall): that is not "here".
+    let far: string | null = null;
+    for (const b of allBuildings.filter((x) => x.code)) {
+      const e = b.entrances[0];
+      if (!e || far) continue;
+      for (let k = 0; k < 8 && !far; k++) {
+        const ang = (k * Math.PI) / 4;
+        setPlayer(e.x + 11 * Math.sin(ang), e.z + 11 * Math.cos(ang));
+        useRouteStore.getState().setDestination(b.id);
+        const s = useRouteStore.getState();
+        const end = s.route?.polyline.at(-1);
+        if (!s.route || !end) continue;
+        const pos = usePlayerStore.getState().position;
+        if (Math.hypot(pos.x - end[0], pos.z - end[1]) <= 12 && s.route.length > 20) {
+          expect(s.here).toBe(false);
+          far = `${b.code} ${s.route.length.toFixed(0)} m`;
+        }
+      }
+    }
+    expect(far).not.toBeNull();
+  });
+
+  it('does not reroute while flying the drone with movement keys held (no-progress detector)', () => {
+    useRouteStore.getState().setDestination(scottId);
+    const route = useRouteStore.getState().route!;
+    const a = route.polyline[0]!;
+    setPlayer(a[0], a[1]); // on the route, not moving
+    useRouteStore.getState().start();
+    const version = routeRuntime.routeVersion;
+    input.moveY = 1;
+    try {
+      useModeStore.setState({ mode: 'fly' });
+      for (let t = 100_000; t <= 120_000; t += 100) tickTracker(t);
+      expect(routeRuntime.routeVersion).toBe(version);
+      expect(useRouteStore.getState().route).toBe(route);
+      // The same keys while walking, pinned in place: that is stuck, and it reroutes.
+      useModeStore.setState({ mode: 'walk' });
+      for (let t = 120_100; t <= 126_000; t += 100) tickTracker(t);
+      expect(routeRuntime.routeVersion).toBeGreaterThan(version);
+    } finally {
+      input.moveY = 0;
+      useModeStore.setState({ mode: 'walk' });
+    }
   });
 
   it('starts from a building and ignores a start that is the destination', () => {

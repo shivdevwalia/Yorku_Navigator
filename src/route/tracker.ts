@@ -8,7 +8,14 @@ import { indexPolyline, nextStepIndex, projectOnPolyline, remainingPolyline } fr
 import type { PolylineIndex } from './polyline';
 import { playerStart, useRouteStore } from './routeStore';
 import { routeRuntime } from './runtime';
-import { HERE_RADIUS, NoProgressDetector, OffRouteDetector, hasArrived } from './tracking';
+import {
+  HERE_RADIUS,
+  NoProgressDetector,
+  OffRouteDetector,
+  hasArrived,
+  tryingToMove,
+} from './tracking';
+import { useModeStore } from '../modes/modeStore';
 import { useWorldStore } from '../world/worldStore';
 
 const detector = new OffRouteDetector();
@@ -83,7 +90,8 @@ export function tickTracker(now: number): void {
     return;
   }
   // Pushing against a wall (or wedged) without getting anywhere: plan again from here.
-  if (stuck.update(proj.along, pos, input.moveX !== 0 || input.moveY !== 0, now)) {
+  const trying = tryingToMove(useModeStore.getState().mode, input.moveX, input.moveY);
+  if (stuck.update(proj.along, pos, trying, now)) {
     s.reroute();
     return;
   }

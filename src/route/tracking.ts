@@ -20,6 +20,11 @@ export const ARRIVAL_RADIUS = 6;
  * "Go" then arrives; walking more than `HERE_RADIUS + 3` away turns it into a normal route.
  */
 export const HERE_RADIUS = 12;
+/**
+ * ...and only when the walk there is short (m): a door 10 m away on the other side of a wall, or
+ * across a fence, is not "here" (the route round may be 100 m).
+ */
+export const HERE_ROUTE_MAX = 20;
 /** No progress along the route for this long (ms) while trying to move means stuck: reroute. */
 export const NO_PROGRESS_MS = 4000;
 /** Moving less than this (m) along the route or on the ground counts as no progress. */
@@ -100,6 +105,27 @@ export class NoProgressDetector {
     this.since = null;
     this.bestAlong = 0;
   }
+}
+
+/**
+ * "You're here": choosing a building whose door is within `HERE_RADIUS` in a straight line and at
+ * most `HERE_ROUTE_MAX` metres away by the route.
+ */
+export function isHere(
+  pos: { x: number; z: number },
+  door: { x: number; z: number },
+  routeLength: number,
+): boolean {
+  return routeLength <= HERE_ROUTE_MAX && hasArrived(pos, door, HERE_RADIUS);
+}
+
+/**
+ * True when the player is trying to walk or ride (a movement key or the joystick is held). In fly
+ * mode the same keys move the drone camera and the character stands still, so they never count:
+ * otherwise the no-progress detector would reroute every few seconds while flying.
+ */
+export function tryingToMove(mode: string, moveX: number, moveY: number): boolean {
+  return (mode === 'walk' || mode === 'bike') && (moveX !== 0 || moveY !== 0);
 }
 
 export function hasArrived(

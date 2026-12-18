@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
   ARRIVAL_RADIUS,
+  HERE_ROUTE_MAX,
   NoProgressDetector,
   OffRouteDetector,
   formatDistance,
   formatDuration,
   hasArrived,
   instructionText,
+  isHere,
+  tryingToMove,
 } from './tracking';
 
 describe('OffRouteDetector', () => {
@@ -75,6 +78,37 @@ describe('NoProgressDetector', () => {
     d.reset();
     expect(d.update(0, at(0), true, 8100)).toBe(false); // the new route starts at 0 m
     expect(d.update(0, at(0), true, 11000)).toBe(false);
+  });
+});
+
+describe('tryingToMove', () => {
+  it('counts movement keys when walking or riding only, never while flying the drone', () => {
+    expect(tryingToMove('walk', 0, 1)).toBe(true);
+    expect(tryingToMove('bike', -1, 0)).toBe(true);
+    expect(tryingToMove('walk', 0, 0)).toBe(false);
+    expect(tryingToMove('fly', 0, 1)).toBe(false);
+    expect(tryingToMove('fly', 1, 1)).toBe(false);
+  });
+
+  it('flying with keys held for 20 s never asks for a reroute', () => {
+    const d = new NoProgressDetector();
+    for (let t = 0; t <= 20000; t += 100)
+      expect(d.update(3, { x: 0, z: 0 }, tryingToMove('fly', 0, 1), t)).toBe(false);
+  });
+});
+
+describe('isHere', () => {
+  const door = { x: 0, z: 0 };
+  it('is "here" within 12 m of the door when the walk there is short', () => {
+    expect(isHere({ x: 8, z: 0 }, door, 9)).toBe(true);
+    expect(isHere({ x: 11, z: 0 }, door, HERE_ROUTE_MAX)).toBe(true);
+  });
+  it('is not "here" when the door is close but the route is long (other side of a wall)', () => {
+    expect(isHere({ x: 8, z: 0 }, door, HERE_ROUTE_MAX + 0.5)).toBe(false);
+    expect(isHere({ x: 8, z: 0 }, door, 120)).toBe(false);
+  });
+  it('is not "here" beyond 12 m in a straight line, however short the route', () => {
+    expect(isHere({ x: 13, z: 0 }, door, 13)).toBe(false);
   });
 });
 
