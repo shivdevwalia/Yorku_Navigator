@@ -117,6 +117,40 @@ export function compareByDayAndTime(
   return first(a.days) - first(b.days) || a.start - b.start || a.course.localeCompare(b.course);
 }
 
+/** "10:30" (as from `<input type="time">`) -> minutes, or null. */
+export function fromTime(s: string): number | null {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(s.trim());
+  if (!m) return null;
+  const h = Number(m[1]);
+  const min = Number(m[2]);
+  return h < 24 && min < 60 ? h * 60 + min : null;
+}
+
+/** The class form's fields, as typed ("10:30", "2027-01-05"). */
+export interface ClassDraft {
+  course: string;
+  location: string;
+  days: number[];
+  start: string;
+  end: string;
+  termStart: string;
+  termEnd: string;
+}
+
+/** Why the class form can't be saved yet, in words; null when it can (GAME-12). */
+export function draftProblem(d: ClassDraft): string | null {
+  const start = fromTime(d.start);
+  const end = fromTime(d.end);
+  if (d.course.trim() === '') return 'Add a course name.';
+  if (d.days.length === 0) return 'Pick at least one day.';
+  if (start === null || end === null) return 'Set a start and end time.';
+  if (end <= start) return 'The end time must be after the start time.';
+  if (d.termStart && d.termEnd && d.termEnd < d.termStart) {
+    return 'The term must end after it starts.';
+  }
+  return null;
+}
+
 export function formatDays(days: readonly number[]): string {
   return [...days]
     .sort((a, b) => a - b)

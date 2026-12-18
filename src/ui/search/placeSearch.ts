@@ -54,7 +54,11 @@ export function placeRows(
 ): Row[] {
   const c = getNavContext();
   if (!c) return [];
-  if (!query.trim()) return suggestionRows(c.buildings.filter((b) => b.named), limit);
+  if (!query.trim())
+    return suggestionRows(
+      c.buildings.filter((b) => b.named),
+      limit,
+    );
   return searchPlaces({
     query,
     buildings: c.search,

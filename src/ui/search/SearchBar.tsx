@@ -144,10 +144,12 @@ export function SearchBar() {
             >
               <span className="nav-result-name">
                 {r.title}
-                {r.detail && <span className="nav-result-detail" style={{ color: '#5f6166', fontWeight: 400 }}>
+                {r.detail && (
+                  <span className="nav-result-detail" style={{ color: '#5f6166', fontWeight: 400 }}>
                     {' '}
                     — {r.detail}
-                  </span>}
+                  </span>
+                )}
               </span>
               {r.code && <span className="nav-chip">{r.code}</span>}
             </li>

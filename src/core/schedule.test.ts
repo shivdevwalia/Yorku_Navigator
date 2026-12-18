@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   FAILURE_TEXT,
   compareByDayAndTime,
+  draftProblem,
+  fromTime,
   formatWhen,
   loadClasses,
   nextClass,
@@ -272,5 +274,33 @@ describe('class list order (GAME-16)', () => {
       'wed',
       'sun',
     ]);
+  });
+});
+
+describe('class form validation (GAME-12)', () => {
+  const ok = {
+    course: 'EECS 2030',
+    location: 'CLH 110',
+    days: [1],
+    start: '10:00',
+    end: '11:30',
+    termStart: '',
+    termEnd: '',
+  };
+  it('accepts a good draft', () => {
+    expect(draftProblem(ok)).toBeNull();
+    expect(draftProblem({ ...ok, termStart: '2027-01-05', termEnd: '2027-04-05' })).toBeNull();
+  });
+  it('says what is wrong', () => {
+    expect(draftProblem({ ...ok, course: ' ' })).toMatch(/course/);
+    expect(draftProblem({ ...ok, days: [] })).toMatch(/day/);
+    expect(draftProblem({ ...ok, end: '' })).toMatch(/time/);
+    expect(draftProblem({ ...ok, end: '09:00' })).toMatch(/after the start/);
+    expect(draftProblem({ ...ok, termStart: '2027-04-05', termEnd: '2027-01-05' })).toMatch(/term/);
+  });
+  it('reads form times', () => {
+    expect(fromTime('10:30')).toBe(630);
+    expect(fromTime('24:00')).toBeNull();
+    expect(fromTime('')).toBeNull();
   });
 });
