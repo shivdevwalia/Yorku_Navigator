@@ -294,3 +294,53 @@ test.describe('large text scales the HUD (UI-02)', () => {
     }
   });
 });
+
+// Fly mode on touch (MODE-06 / MOB-07): the drone ▲▼ buttons sit clear of every HUD control, on
+// screen, nothing on top of them, and the Jump button is gone while flying.
+for (const vp of [
+  { w: 844, h: 390 },
+  { w: 360, h: 740 },
+  { w: 390, h: 844 },
+  { w: 768, h: 1024 },
+]) {
+  test.describe(`fly mode on touch ${vp.w}×${vp.h}`, () => {
+    test.use({
+      viewport: { width: vp.w, height: vp.h },
+      hasTouch: true,
+      isMobile: true,
+      deviceScaleFactor: 2,
+      userAgent: devices['Pixel 7'].userAgent,
+    });
+
+    test('▲▼ are reachable and overlap nothing; no Jump', async ({ page }) => {
+      await page.goto('/?quality=low&intro=0&tutorial=0&sound=0');
+      await waitReady(page);
+      await page
+        .locator('.mode-btns')
+        .getByRole('button', { name: /fly|drone/i })
+        .tap();
+      const up = page.getByRole('button', { name: 'Up', exact: true });
+      const down = page.getByRole('button', { name: 'Down', exact: true });
+      await expect(up).toBeVisible();
+      await expect(down).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Jump' })).toHaveCount(0);
+      const mine = [(await boxOf('up', up))!, (await boxOf('down', down))!];
+      const others = (await hudBoxes(page)).filter((b) => b.name !== 'jump');
+      for (const b of mine) {
+        expect(b.x).toBeGreaterThanOrEqual(0);
+        expect(b.y).toBeGreaterThanOrEqual(0);
+        expect(b.x + b.w).toBeLessThanOrEqual(vp.w);
+        expect(b.y + b.h).toBeLessThanOrEqual(vp.h);
+        for (const o of others) expect(overlap(b, o), `${b.name} × ${o.name}`).toBe(false);
+        const hit = await page.evaluate(
+          ([x, y]) =>
+            document.elementFromPoint(x!, y!)?.closest('button')?.getAttribute('aria-label') ??
+            null,
+          [b.x + b.w / 2, b.y + b.h / 2],
+        );
+        expect(hit, `${b.name} is covered`).toBe(b.name === 'up' ? 'Up' : 'Down');
+      }
+      await page.screenshot({ path: `docs/screenshots/layout-${vp.w}x${vp.h}-fly.png` });
+    });
+  });
+}

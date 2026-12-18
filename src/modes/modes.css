@@ -48,13 +48,27 @@
 }
 
 .drone-vert {
+  /* Touch only, fly mode: where the Jump button sits (hidden while flying), above the minimap and
+     clear of the top bar. Short landscape screens put the pair side by side left of the minimap. */
   position: fixed;
   right: max(20px, env(safe-area-inset-right));
-  bottom: calc(var(--hud-bottom) + var(--mm-size, 130px) + 110px);
+  bottom: calc(var(--hud-bottom) + var(--mm-size, 130px) + 14px);
   display: flex;
   flex-direction: column;
   gap: 10px;
   z-index: 7;
+}
+
+@media (max-height: 500px) {
+  .drone-vert {
+    flex-direction: row;
+    right: calc(var(--m-r) + var(--mm-size, 130px) + 12px);
+    bottom: var(--hud-bottom);
+  }
+}
+
+.mode-speed {
+  font-variant-numeric: tabular-nums;
 }
 
 .mode-notice {

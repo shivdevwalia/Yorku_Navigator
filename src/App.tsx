@@ -2,6 +2,7 @@ import { Suspense, lazy, useEffect } from 'react';
 import { IntroOverlay } from './intro/IntroOverlay';
 import { useIntroStore } from './intro/introState';
 import { ModeControls } from './modes/ModeControls';
+import { ModeHint } from './modes/ModeHint';
 import { CharacterPicker } from './player/CharacterPicker';
 import { TouchControls } from './player/TouchControls';
 import { useIsTouch } from './player/useIsTouch';
@@ -18,7 +19,6 @@ import { DebugOverlay } from './world/DebugOverlay';
 import { LabelLayer } from './world/LabelLayer';
 import { LoadingScreen } from './world/LoadingScreen';
 import { Minimap } from './ui/minimap';
-import { useViewStore } from './world/viewStore';
 import { useWorldKeys } from './world/useWorldKeys';
 import { useWorldStore } from './world/worldStore';
 import './player/player.css';
@@ -35,7 +35,6 @@ export function App() {
   const data = useWorldStore((s) => s.data);
   const world = useWorldStore((s) => s.world);
   const spawn = useWorldStore((s) => s.spawn);
-  const overview = useViewStore((s) => s.mode === 'overview');
   const introActive = useIntroStore(
     (s) => s.phase === 'waiting' || s.phase === 'playing' || s.phase === 'skipping',
   );
@@ -74,9 +73,7 @@ export function App() {
           <TouchControls />
         ) : (
           <div className="help">
-            {overview
-              ? 'Overview: drag to orbit · wheel zoom · O back to character'
-              : 'WASD / arrows move · Shift run · Space jump · B bike · V fly · drag to look · wheel zoom · O overview · F3 stats'}
+            <ModeHint />
           </div>
         )}
         <Minimap />

@@ -9,5 +9,11 @@ export const bikeView = {
   steer: 0,
 };
 
-/** Rider offset while on the bike: seat height above the ground, metres. */
-export const RIDER_SEAT_HEIGHT = 0.5;
+/**
+ * The bike model is drawn larger than its physics size so it suits the chibi rider (MODE-14): the
+ * wheel top reaches above the rider's knee. Physics (wheelbase, radius) are unchanged.
+ */
+export const BIKE_MODEL_SCALE = 1.2;
+
+/** Rider offset while on the bike: seat height above the ground, metres (saddle at 0.94 × scale). */
+export const RIDER_SEAT_HEIGHT = 0.5 + 0.94 * (BIKE_MODEL_SCALE - 1);

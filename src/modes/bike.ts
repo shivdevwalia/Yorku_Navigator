@@ -13,13 +13,18 @@ export const WHEEL_RADIUS = 0.34; // m
 export const STEER_LOCK_SLOW = 0.6;
 export const STEER_LOCK_FAST = 0.1;
 export const GRAVITY = 9.8;
+/** Walking the bike backwards (S / ArrowDown once stopped), m/s and m/s². */
+export const BIKE_REVERSE = 1.5;
+export const BIKE_REVERSE_ACCEL = 2.5;
+/** Turning on the spot when (nearly) stopped, rad/s at full steer: the rider shuffles the bike round. */
+export const BIKE_PIVOT_RATE = 1.6;
 
 export interface BikeState {
   x: number;
   z: number;
   /** Yaw, radians; 0 faces +z (south). Same convention as the walking heading. */
   heading: number;
-  /** Forward speed, m/s (≥ 0). */
+  /** Speed along the heading, m/s: ≥ 0 riding, down to −BIKE_REVERSE when backing up. */
   speed: number;
   /** Smoothed steering input −1..1 (positive increases the heading). */
   steer: number;
@@ -32,7 +37,7 @@ export interface BikeState {
 export interface BikeInput {
   /** Steer −1..1; positive increases the heading (the controller passes −moveX so "right" turns right). */
   steer: number;
-  /** Throttle (+) / brake (−), −1..1. */
+  /** Throttle (+) / brake, then reverse once stopped (−), −1..1. */
   throttle: number;
   boost: boolean;
 }
@@ -51,13 +56,21 @@ export function steerLock(speed: number): number {
 }
 
 /**
- * Yaw rate (rad/s) of a bicycle: v·tan(δ)/L. The rate fades to zero at a standstill (a bike
- * cannot pivot on the spot) and uses a floor of 0.8 m/s above that so slow turns stay tight.
+ * Yaw rate (rad/s) of a bicycle: v·tan(δ)/L, with a floor of 0.8 m/s once moving so slow turns stay
+ * tight. Going backwards the turn reverses, like a real bike. Near a standstill the rider pivots
+ * the bike instead (see `pivotRate`).
  */
 export function yawRate(speed: number, steerAngle: number): number {
-  const authority = Math.min(1, speed / 1.2);
-  const v = Math.max(speed, 0.8);
+  const a = Math.abs(speed);
+  const authority = Math.min(1, a / 1.2);
+  const v = Math.max(a, 0.8) * (speed < 0 ? -1 : 1);
   return (authority * v * Math.tan(steerAngle)) / BIKE_WHEELBASE;
+}
+
+/** Extra yaw rate when (nearly) stopped: full at 0 m/s, gone by 1.2 m/s, so a pinned bike can turn away. */
+export function pivotRate(speed: number, steerInput: number): number {
+  const fade = 1 - Math.min(1, Math.abs(speed) / 1.2);
+  return BIKE_PIVOT_RATE * clamp(steerInput, -1, 1) * fade;
 }
 
 /** Turning radius (m) for a speed and steering input (−1..1); Infinity going straight. */
@@ -77,16 +90,29 @@ export function maxSpeed(boost: boolean): number {
 export function stepBike(s: BikeState, input: BikeInput, dt: number, slope = 0): BikeState {
   const steer = s.steer + (clamp(input.steer, -1, 1) - s.steer) * damp(9, dt);
   const cap = maxSpeed(input.boost);
-  let accel: number;
-  if (input.throttle < -0.05) accel = BIKE_BRAKE * input.throttle;
-  else if (input.throttle > 0.05)
-    accel = s.speed < cap ? BIKE_ACCEL * input.throttle : -BIKE_COAST * 3;
-  else accel = -BIKE_COAST;
-  accel -= GRAVITY * clamp(slope, -0.3, 0.3) * 0.45; // hills slow you down / let you roll
-  let speed = clamp(s.speed + accel * dt, 0, BIKE_BOOST + 1.5);
-  if (input.throttle > 0.05 && s.speed < cap && speed > cap) speed = cap;
+  const hill = GRAVITY * clamp(slope, -0.3, 0.3) * 0.45; // hills slow you down / let you roll
+  let speed: number;
+  if (s.speed < -1e-4) {
+    // Backing up: S keeps reversing (slowly), anything else stops it.
+    const target = input.throttle < -0.05 ? -BIKE_REVERSE * Math.min(1, -input.throttle) : 0;
+    const rate = input.throttle > 0.05 ? BIKE_BRAKE : BIKE_REVERSE_ACCEL;
+    speed = s.speed + clamp(target - s.speed, -rate * dt, rate * dt);
+    if (input.throttle >= -0.05) speed = Math.min(speed, 0);
+  } else if (input.throttle < -0.05 && s.speed < 0.05) {
+    // Stopped and holding S: start backing up.
+    speed = Math.max(-BIKE_REVERSE, s.speed - BIKE_REVERSE_ACCEL * -input.throttle * dt);
+  } else {
+    let accel: number;
+    if (input.throttle < -0.05) accel = BIKE_BRAKE * input.throttle;
+    else if (input.throttle > 0.05)
+      accel = s.speed < cap ? BIKE_ACCEL * input.throttle : -BIKE_COAST * 3;
+    else accel = -BIKE_COAST;
+    accel -= hill;
+    speed = clamp(s.speed + accel * dt, 0, BIKE_BOOST + 1.5);
+    if (input.throttle > 0.05 && s.speed < cap && speed > cap) speed = cap;
+  }
 
-  const w = yawRate(speed, steer * steerLock(speed));
+  const w = yawRate(speed, steer * steerLock(Math.abs(speed))) + pivotRate(speed, input.steer);
   const heading = s.heading + w * dt;
   const x = s.x + Math.sin(heading) * speed * dt;
   const z = s.z + Math.cos(heading) * speed * dt;
