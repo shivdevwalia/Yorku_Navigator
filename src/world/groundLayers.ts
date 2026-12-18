@@ -19,13 +19,24 @@ export class TriBuilder {
   readonly colors: number[] = [];
   /** −1…1 across a ribbon (0 elsewhere): lets the shader darken path edges. */
   readonly edges: number[] = [];
+  /** Layer height above the terrain (the lift, m): the shader pulls higher layers towards the camera. */
+  readonly layers: number[] = [];
 
   get triangleCount(): number {
     return this.positions.length / 9;
   }
 
-  vertex(x: number, y: number, z: number, n: THREE.Vector3, c: THREE.Color, edge = 0): void {
+  vertex(
+    x: number,
+    y: number,
+    z: number,
+    n: THREE.Vector3,
+    c: THREE.Color,
+    edge = 0,
+    layer = 0,
+  ): void {
     this.edges.push(edge);
+    this.layers.push(layer);
     this.positions.push(x, y, z);
     this.normals.push(n.x, n.y, n.z);
     this.colors.push(c.r, c.g, c.b);
@@ -37,6 +48,7 @@ export class TriBuilder {
     geo.setAttribute('normal', new THREE.Float32BufferAttribute(this.normals, 3));
     geo.setAttribute('color', new THREE.Float32BufferAttribute(this.colors, 3));
     geo.setAttribute('aEdge', new THREE.Float32BufferAttribute(this.edges, 1));
+    geo.setAttribute('aLayer', new THREE.Float32BufferAttribute(this.layers, 1));
     geo.computeBoundingSphere();
     geo.computeBoundingBox();
     return geo;
@@ -164,7 +176,7 @@ export function buildLanduseGeometry(
         [cx, cz],
       ] as const) {
         terrainNormal(mesh, x, z, n);
-        b.vertex(x, mesh.meshHeightAt(x, z) + style.lift, z, n, color);
+        b.vertex(x, mesh.meshHeightAt(x, z) + style.lift, z, n, color, 0, style.lift);
       }
     }
   }
@@ -260,7 +272,7 @@ export function addRibbon(
   const n = new THREE.Vector3();
   const v = (p: Vec2, edge: number) => {
     terrainNormal(mesh, p.x, p.z, n);
-    b.vertex(p.x, mesh.meshHeightAt(p.x, p.z) + lift, p.z, n, color, edge);
+    b.vertex(p.x, mesh.meshHeightAt(p.x, p.z) + lift, p.z, n, color, edge, lift);
   };
   for (let i = 0; i < m - 1; i++) {
     v(A[i]!, 1);
@@ -292,7 +304,7 @@ function addBar(
   const n = new THREE.Vector3();
   const v = (p: Vec2) => {
     terrainNormal(mesh, p.x, p.z, n);
-    b.vertex(p.x, mesh.meshHeightAt(p.x, p.z) + lift, p.z, n, color);
+    b.vertex(p.x, mesh.meshHeightAt(p.x, p.z) + lift, p.z, n, color, 0, lift);
   };
   const a = corner(-1, 1);
   const bb = corner(1, 1);
