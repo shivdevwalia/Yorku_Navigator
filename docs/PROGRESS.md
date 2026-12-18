@@ -171,8 +171,7 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   - D: **merged (#38)**.
   - E `feat/p9-hud`: px→rem Large text (UI-02), landscape card (MOB-01), tap targets, skip pill, Settings/Help/picker
     modals, sheets, intro dome/title, help wording.
-  - P `feat/p9-maps`: minimap follows drone (MAP-01), big map Esc/hotkeys/labels/pan, 2D deep links + phone layout
-    (MAP-04, MOB-02/03), map credits.
+  - P: **merged (#40)**.
   - F: **merged (#41)**.
   Merge order plan: A and B first (blockers), then others; agents merge origin/main before finishing.
 - **Wave 24 merged so far:** Fly + bike (PR #36): drone drag/touch look + wheel/pinch dolly (MODE-01); launch glides
@@ -199,6 +198,12 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   layers depth-biased (MODE-13 not reproduced); plaques 2.4×0.9 m. MODE-18 "red slab" is world geometry under a low
   camera, not the ribbon (handed to C); ribbon fades within 1.5–5 m of camera, awnings <4.5 m from camera hidden
   (unverified). Screenshots `docs/screenshots/p9-trees-*.jpg`.
+  Maps (PR #40): minimap + big map centre/rotate on the drone while flying (reads `src/modes/droneRuntime.ts` x/z/yaw),
+  parked-character badge; big map Esc closes only the map; with map open, panel hotkeys close it and open the panel,
+  other keys ignored; building labels (zoom-dependent, no overlap), pan clamped to campus, OSM/OGL credit, focus trap,
+  toasts blocked while open; minimap rotate follows camera; 44 px touch targets; 2D reads/writes `?to/from/class/
+  stepfree`, route kept on 3D↔2D toggle, no-match + "already there" messages, phone layout (one-line header, suggestions
+  over map, footer hides while typing). `e2e/maps.spec.ts`. No street labels (no road names in data). 734 tests.
 - **Was in flight before:** URGENT render fix (`feat/p8-render-fix`, wave 23): user's first real-GPU run (Iris Xe, prod build) showed a
   black 3D canvas, glitches, very slow walking, 3D labels overlapping the top bar. Agent bisects #32/#33 (MSAA)/#34
   (React 19 / postprocessing 3) on the real GPU and fixes. Shadow-perf agent cancelled (user: not needed for v1).
@@ -273,7 +278,7 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | 24 | QA fixes: fly + bike | `t3/fly-bike-mode-fixes` | [#36](https://github.com/shivdevwalia/Yorku_Navigator/pull/36) | merged 2026-12-18 |
 | 24 | QA fixes: trees, labels, world visuals | `t3/world-visuals` | [#38](https://github.com/shivdevwalia/Yorku_Navigator/pull/38) | merged 2026-12-18 |
 | 24 | QA fixes: HUD/UI/phone | `feat/p9-hud` | — | in progress |
-| 24 | QA fixes: minimap/big map/2D | `feat/p9-maps` | [#40](https://github.com/shivdevwalia/Yorku_Navigator/pull/40) | CI green; agent merging main (conflict with #36) + hooking F's toast blocker |
+| 24 | QA fixes: minimap/big map/2D | `feat/p9-maps` | [#40](https://github.com/shivdevwalia/Yorku_Navigator/pull/40) | merged 2026-12-18 |
 | 24 | QA fixes: search/classes/game | `feat/p9-search-game` | [#41](https://github.com/shivdevwalia/Yorku_Navigator/pull/41) | merged 2026-12-18 |
 | 22 | Shadow perf: reuse static shadow depth | `feat/p8-shadow-perf` | — | cancelled (not needed for v1) |
 | 7 | Deterministic test suite under load | `feat/p1-test-stability` | [#13](https://github.com/shivdevwalia/Yorku_Navigator/pull/13) | merged |
