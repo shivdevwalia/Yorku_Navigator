@@ -7,6 +7,7 @@ import buildingsRaw from '../../public/data/buildings.json?raw';
 import navgraphRaw from '../../public/data/navgraph.json?raw';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { loadRealTerrain } from '../core/realCampus.testutil';
+import { buildingSolids } from '../core/walkable';
 import { buildNavContext, isFreeFor, planToBuilding } from '../route/navContext';
 import type { NavContext } from '../route/navContext';
 import { arrivalStandPoint, hasRoomAhead, startStandPoint } from '../route/standPoint';
@@ -17,7 +18,7 @@ import { RealWorld } from './RealWorld';
 import type { SolidBuilding } from './RealWorld';
 import { cameraHasRoom, findSpawn } from './spawn';
 import type { Spawn } from './spawn';
-import { buildingVolumes, parseNavGeometry, parseWorldBuildings } from './worldData';
+import { parseNavGeometry, parseWorldBuildings } from './worldData';
 import type { NavPath, WorldBuilding } from './worldData';
 import type { Vec2 } from './WorldQuery';
 
@@ -35,15 +36,8 @@ beforeAll(async () => {
   buildings = parseWorldBuildings(JSON.parse(buildingsRaw), terrain).buildings;
   coded = buildings.filter((b) => b.code);
   // The world's colliders, as worldStore builds them (without the procedural props).
-  const solids: SolidBuilding[] = buildings.flatMap((b) =>
-    buildingVolumes(b).map((p) => ({
-      id: b.id,
-      outline: p.outline,
-      holes: p.holes,
-      top: b.base + p.height,
-      bottom: p.minHeight > 0 ? b.base + p.minHeight : undefined,
-    })),
-  );
+  // Same volumes as worldStore and routing, passage cuts included.
+  const solids: SolidBuilding[] = buildings.flatMap((b) => buildingSolids(b, b.base));
   world = new RealWorld(terrain, solids);
   ({ paths, nodes } = parseNavGeometry(JSON.parse(navgraphRaw)));
   ctx = buildNavContext(buildings, JSON.parse(navgraphRaw), (x, z) => terrain.heightAt(x, z))!;
@@ -91,8 +85,9 @@ describe('placing the player on the real campus', { timeout: 180_000 }, () => {
     }
     console.log(`?from= starts without camera room: ${cramped.length}/${coded.length}`, cramped);
     expect(cramped).not.toContain('BC');
-    // Was 11 problems before (5 without camera room, BC among them); CC has no clear node with room ahead.
-    expect(cramped.length).toBeLessThanOrEqual(1);
+    // Was 11 problems before (5 without camera room, BC among them). `findSpawn` checks the steps ahead
+    // with the routing clearance (0.6 m), so VH (a node by the Vari Hall north link) and CC stand well.
+    expect(cramped).toEqual([]);
   });
 
   it('teleports in front of every destination, outside its walls', () => {

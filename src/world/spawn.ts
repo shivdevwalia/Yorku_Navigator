@@ -127,13 +127,14 @@ export function findSpawn(
     const out = world.resolveCollision(p, p, radius);
     return world.buildingAt(p.x, p.z) === null && Math.hypot(out.x - p.x, out.z - p.z) < 0.05;
   };
-  /** Room to take a couple of steps towards the entrance (never spawn nose to a wall). */
+  /** Room to take a couple of steps towards the entrance (never spawn nose to a wall), with the routing
+   * clearance (0.6 m, `isFreeFor`): a node by the Vari Hall north link passed at 0.4 m but grazed a wall. */
   const roomAhead = (p: Vec2, to: Vec2) => {
     const d = Math.hypot(to.x - p.x, to.z - p.z);
     if (d < 1e-6) return true;
     for (const k of [1, 2]) {
       const t = Math.min(1, k / d);
-      if (!clear({ x: p.x + (to.x - p.x) * t, z: p.z + (to.z - p.z) * t }, 0.4)) return false;
+      if (!clear({ x: p.x + (to.x - p.x) * t, z: p.z + (to.z - p.z) * t }, 0.6)) return false;
     }
     return true;
   };
