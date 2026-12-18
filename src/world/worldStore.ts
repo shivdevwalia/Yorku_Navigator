@@ -4,7 +4,8 @@ import { isShelterBox } from './props/shelterBoxes';
 import { RealWorld } from './RealWorld';
 import type { SolidBuilding } from './RealWorld';
 import { findSpawn } from './spawn';
-import { buildingVolumes, loadWorldData } from './worldData';
+import { loadWorldData } from './worldData';
+import { buildingSolids } from '../core/walkable';
 import type { WorldBuilding, WorldData } from './worldData';
 import { parseDeepLink } from '../route/deeplink';
 import { loadStations, resolveStartQuery } from '../route/startPoint';
@@ -100,13 +101,8 @@ export const useWorldStore = create<WorldState>((set, get) => ({
       const propsOn = !propsDisabled();
       // With props on, shelter props (and their back-wall colliders) replace the OSM shelter boxes.
       const solids: SolidBuilding[] = data.buildings.flatMap((b) =>
-        (propsOn && isShelterBox(b) ? [] : buildingVolumes(b)).map((p) => ({
-          id: b.id,
-          outline: p.outline,
-          holes: p.holes,
-          top: b.base + p.height,
-          bottom: p.minHeight > 0 ? b.base + p.minHeight : undefined,
-        })),
+        // Same volumes and heights as routing (`buildingSolids` in core/walkable.ts).
+        propsOn && isShelterBox(b) ? [] : buildingSolids(b, b.base),
       );
       const propSolids = propsOn ? propColliders(getPropSet(data)) : []; // lamps, shelters, benches, racks, bins, signs
       // Same deterministic placement as the tree meshes: trunks collide, canopies steer the camera.

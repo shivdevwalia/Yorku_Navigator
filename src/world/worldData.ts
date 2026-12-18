@@ -7,7 +7,7 @@
  * as a future `parts` array on buildings) are ignored.
  */
 import { parseBuildings } from '../core/data';
-import { canopyUnderside } from '../core/walkable';
+import { buildingVolumes as coreBuildingVolumes, footprintBase as coreFootprintBase } from '../core/walkable';
 import type { Entrance } from '../core/data';
 import { parseProps } from './props/propsData';
 import type { PropsData } from './props/propsData';
@@ -150,34 +150,19 @@ export function ringArea(ring: readonly Vec2[]): number {
 
 /** Lowest terrain height under a footprint (sampled at the vertices and edge midpoints). */
 export function footprintBase(outline: readonly Vec2[], terrain: Terrain): number {
-  let lo = Infinity;
-  for (let i = 0; i < outline.length; i++) {
-    const p = outline[i]!;
-    const q = outline[(i + 1) % outline.length]!;
-    lo = Math.min(
-      lo,
-      terrain.heightAt(p.x, p.z),
-      terrain.heightAt((p.x + q.x) / 2, (p.z + q.z) / 2),
-    );
-  }
-  return Number.isFinite(lo) ? lo : 0;
+  return coreFootprintBase(outline, (x, z) => terrain.heightAt(x, z));
 }
 
 /**
  * The volumes to draw / collide for a building: the main outline (with courtyard holes) up to
  * `height`, flagged `main`, then each `parts` entry from its `minHeight` to its own height.
- * A `building=roof` (a canopy over a walkway) is a slab raised on `canopyUnderside`, so people
- * walk under it instead of into a solid block (the routes' walkability rules in core/walkable.ts
- * use the same function).
+ * A `building=roof` (a canopy over a walkway) is a slab raised on `canopyUnderside`. The rules
+ * live in `buildingVolumes` in core/walkable.ts, which routing uses too.
  */
 export function buildingVolumes(
   b: Pick<WorldBuilding, 'outline' | 'holes' | 'height' | 'parts'> & { buildingType?: string },
 ): BuildingPart[] {
-  const minHeight = b.buildingType === 'roof' ? canopyUnderside(b.height) : 0;
-  return [
-    { outline: b.outline, holes: b.holes, height: b.height, minHeight, main: true },
-    ...b.parts,
-  ];
+  return coreBuildingVolumes<Vec2[]>(b).map((v) => ({ ...v, holes: [...v.holes] }));
 }
 
 export function parseTerrain(meta: unknown, bin: ArrayBuffer): Terrain {

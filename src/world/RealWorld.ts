@@ -6,6 +6,7 @@ import {
   segmentSolidIntervals,
 } from './collision';
 import type { Obstacle } from './collision';
+import { blocksWalking, isSolidVolume, MIN_SOLID_HEIGHT } from '../core/walkable';
 import { DynamicObstacles } from './dynamicObstacles';
 import { SpatialGrid } from './spatialGrid';
 import type { Terrain } from './terrain';
@@ -36,8 +37,8 @@ export interface Canopy {
   r: number;
 }
 
-/** Buildings lower than this (bus shelters, sheds, canopies) do not block the player or camera. */
-export const MIN_SOLID_HEIGHT = 2.2;
+/** Buildings lower than this do not block the player or camera (shared with routing). */
+export { MIN_SOLID_HEIGHT };
 
 /** The real campus as a `WorldQuery`: bilinear terrain heights plus building footprints in a grid. */
 export class RealWorld implements WorldQuery {
@@ -62,15 +63,14 @@ export class RealWorld implements WorldQuery {
   ) {
     for (const b of buildings) {
       if (b.outline.length < 3) continue;
-      if (b.top - terrain.heightAt(b.outline[0]!.x, b.outline[0]!.z) < MIN_SOLID_HEIGHT) continue;
+      // Same rules as routing (`walkBlockingFootprints` in core/walkable.ts).
+      const g0 = terrain.heightAt(b.outline[0]!.x, b.outline[0]!.z);
+      if (!isSolidVolume(b.top, g0)) continue;
       const holes = (b.holes ?? []).filter((h) => h.length >= 3).map((h) => makeObstacle(h));
       this.obstacles.push(makeObstacle(b.outline, holes));
       this.tops.push(b.top);
       this.bottoms.push(b.bottom ?? -Infinity);
-      this.walkBlockers.push(
-        b.bottom === undefined ||
-          b.bottom - terrain.heightAt(b.outline[0]!.x, b.outline[0]!.z) <= MIN_SOLID_HEIGHT,
-      );
+      this.walkBlockers.push(blocksWalking(b.top, b.bottom, g0));
       this.ids.push(b.id);
       this.blocksCamera.push(b.blocksCamera !== false);
     }

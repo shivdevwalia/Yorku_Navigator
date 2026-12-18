@@ -1,18 +1,139 @@
 /**
- * Solid building footprints as the 3D world collides them, for routing checks: is a point inside a
- * wall, how much of a segment runs inside one. Pure logic shared by the navgraph clean-up step
- * (`data-pipeline/src/walkable.ts`), the route QA tests and the app (spawn / teleport checks).
+ * THE solid-building rules, shared by the 3D world and routing so they cannot drift:
  *
- * The rules mirror `src/world/RealWorld.ts` + `worldStore.ts`: every building volume (the outline
- * with its courtyard holes up to `height`, plus each `parts` entry from `minHeight` up) blocks
- * walking when it rises at least `MIN_SOLID_HEIGHT` above the ground and, for overhangs, its
- * underside is no higher than that. Bus shelters are replaced by props in the app, so they are
- * left out. Coordinates are local metres (x east, z south).
+ * - `buildingVolumes` – which volumes a building is made of (outline + courtyards up to its height,
+ *   then each `parts` entry; `building=roof` canopies are raised slabs, see `canopyUnderside`).
+ *   Used for drawing (`src/world/buildingMesh.ts`), collision (`worldStore.ts` → `RealWorld`) and
+ *   routing (`walkBlockingFootprints` below).
+ * - `buildingSolids` – those volumes in absolute heights (`top`, `bottom`) from the building base.
+ * - `isSolidVolume` / `blocksWalking` – the height tests `RealWorld` and `walkBlockingFootprints`
+ *   both apply: a volume counts when it rises `MIN_SOLID_HEIGHT` above the ground, and blocks
+ *   walking unless it is an overhang whose underside is higher than that.
+ *
+ * Also the routing side: is a point inside a wall, how much of a segment runs inside one. Pure
+ * logic used by the navgraph clean-up step (`data-pipeline/src/walkable.ts`), the route QA tests
+ * and the app (spawn / teleport checks). Bus shelters are replaced by props in the app (by
+ * default), so routing leaves them out. Coordinates are local metres (x east, z south).
  */
 import type { XZ } from './data';
 
-/** Must match `MIN_SOLID_HEIGHT` in src/world/RealWorld.ts. */
-export const SOLID_MIN_HEIGHT = 2.2;
+/** Buildings lower than this (bus shelters, sheds, low canopies) do not block the player or camera. */
+export const MIN_SOLID_HEIGHT = 2.2;
+/** Old name of `MIN_SOLID_HEIGHT`. */
+export const SOLID_MIN_HEIGHT = MIN_SOLID_HEIGHT;
+
+/** Thickness (m) of a canopy slab (`building=roof`). */
+export const CANOPY_THICKNESS = 1;
+/** Lowest canopy underside (m above the base): clear of the player's head even on a slope. */
+export const CANOPY_MIN_UNDERSIDE = 3;
+
+/**
+ * Underside (m above the base) of a `building=roof` canopy of the given height: the slab is the top
+ * `CANOPY_THICKNESS` metres, never lower than `CANOPY_MIN_UNDERSIDE`. A roof too low for that
+ * (under 3.3 m) stays a plain volume (0).
+ */
+export function canopyUnderside(height: number): number {
+  if (height < CANOPY_MIN_UNDERSIDE + 0.3) return 0;
+  return Math.max(CANOPY_MIN_UNDERSIDE, height - CANOPY_THICKNESS);
+}
+
+/** Height used for a building whose data height is missing or tiny (≤ 0.5 m). */
+export const DEFAULT_BUILDING_HEIGHT = 3;
+
+/** A building's height as the world uses it (missing / tiny heights become 3 m). */
+export function buildingHeight(height: number): number {
+  return height > 0.5 ? height : DEFAULT_BUILDING_HEIGHT;
+}
+
+/** Bus shelters (`building=shelter`): drawn and collided as props in the app, not as buildings. */
+export function isShelterType(buildingType: string | undefined): boolean {
+  return buildingType === 'shelter';
+}
+
+/** One volume of a building, heights relative to the building base. */
+export interface BuildingVolume<R extends readonly XZ[] = XZ[]> {
+  outline: R;
+  holes: readonly R[];
+  /** Top above the base (m). */
+  height: number;
+  /** Underside above the base (m); 0 for a volume standing on the ground. */
+  minHeight: number;
+  /** Set on the building's own outline volume (the first one), not on `parts`. */
+  main?: boolean;
+}
+
+export interface VolumeSource<R extends readonly XZ[]> {
+  outline: R;
+  holes?: readonly R[];
+  height: number;
+  parts?: readonly { outline: R; holes?: readonly R[]; height: number; minHeight?: number }[];
+  buildingType?: string;
+}
+
+/**
+ * The volumes to draw / collide / route around for a building: the main outline (with courtyard
+ * holes) up to its height, flagged `main`, then each `parts` entry from its `minHeight` to its own
+ * height. A `building=roof` (a canopy over a walkway) is a slab raised on `canopyUnderside`, so
+ * people walk under it instead of into a solid block. Parts with < 3 points or ≤ 0.5 m are skipped.
+ */
+export function buildingVolumes<R extends readonly XZ[]>(b: VolumeSource<R>): BuildingVolume<R>[] {
+  const height = buildingHeight(b.height);
+  const minHeight = b.buildingType === 'roof' ? canopyUnderside(height) : 0;
+  const out: BuildingVolume<R>[] = [
+    { outline: b.outline, holes: b.holes ?? [], height, minHeight, main: true },
+  ];
+  for (const p of b.parts ?? []) {
+    if (p.outline.length < 3 || !(p.height > 0.5)) continue;
+    out.push({
+      outline: p.outline,
+      holes: p.holes ?? [],
+      height: p.height,
+      minHeight: Math.max(0, p.minHeight ?? 0),
+    });
+  }
+  return out;
+}
+
+/** A building volume in absolute heights (same frame as the terrain). */
+export interface SolidVolume<R extends readonly XZ[] = XZ[]> {
+  id: string;
+  outline: R;
+  holes: readonly R[];
+  /** Roof height. */
+  top: number;
+  /** Underside, for an overhang (`minHeight > 0`); undefined when it stands on the ground. */
+  bottom?: number;
+}
+
+/** `buildingVolumes` in absolute heights, from the building's `base` (see `footprintBase`). */
+export function buildingSolids<R extends readonly XZ[]>(
+  b: VolumeSource<R> & { id: string },
+  base: number,
+): SolidVolume<R>[] {
+  return buildingVolumes(b).map((v) => ({
+    id: b.id,
+    outline: v.outline,
+    holes: v.holes,
+    top: base + v.height,
+    bottom: v.minHeight > 0 ? base + v.minHeight : undefined,
+  }));
+}
+
+/**
+ * A volume counts as solid (for walking and the camera) when its roof is at least
+ * `MIN_SOLID_HEIGHT` above `ground`, the terrain height at its first outline point.
+ */
+export function isSolidVolume(top: number, ground: number): boolean {
+  return top - ground >= MIN_SOLID_HEIGHT;
+}
+
+/**
+ * THE walk-blocking rule (game collision and routing): a solid volume, unless it is an overhang
+ * whose underside is more than `MIN_SOLID_HEIGHT` above `ground` (people walk under it).
+ */
+export function blocksWalking(top: number, bottom: number | undefined, ground: number): boolean {
+  return isSolidVolume(top, ground) && (bottom === undefined || bottom - ground <= MIN_SOLID_HEIGHT);
+}
 
 export interface SolidVolumeInput {
   outline: readonly XZ[];
@@ -45,23 +166,8 @@ export interface Footprint {
 
 export type GroundFn = (x: number, z: number) => number;
 
-/** Thickness (m) of a canopy slab (`building=roof`). */
-export const CANOPY_THICKNESS = 1;
-/** Lowest canopy underside (m above the base): clear of the player's head even on a slope. */
-export const CANOPY_MIN_UNDERSIDE = 3;
-
-/**
- * Underside (m above the base) of a `building=roof` canopy of the given height: the slab is the top
- * `CANOPY_THICKNESS` metres, never lower than `CANOPY_MIN_UNDERSIDE`. A roof too low for that
- * (under 3.3 m) stays a plain volume (0).
- */
-export function canopyUnderside(height: number): number {
-  if (height < CANOPY_MIN_UNDERSIDE + 0.3) return 0;
-  return Math.max(CANOPY_MIN_UNDERSIDE, height - CANOPY_THICKNESS);
-}
-
-/** Lowest ground along the outline (vertices and edge midpoints), like `footprintBase` in the app. */
-function footprintBase(outline: readonly XZ[], ground: GroundFn): number {
+/** Lowest ground along the outline (vertices and edge midpoints): walls are extruded from here. */
+export function footprintBase(outline: readonly XZ[], ground: GroundFn): number {
   let lo = Infinity;
   for (let i = 0; i < outline.length; i++) {
     const p = outline[i]!;
@@ -98,8 +204,10 @@ function makeFootprint(
 }
 
 /**
- * The footprints that block walking in the 3D world. `ground` gives terrain heights (default flat);
- * with the real terrain the result matches the app's collision exactly.
+ * The footprints that block walking in the 3D world: `buildingSolids` filtered by `blocksWalking`,
+ * exactly as `RealWorld` does. `ground` gives terrain heights (default flat); with the real terrain
+ * the result matches the app's collision exactly (asserted on the real data by
+ * `solidParity.test.ts`).
  */
 export function walkBlockingFootprints(
   buildings: readonly SolidBuildingInput[],
@@ -107,26 +215,13 @@ export function walkBlockingFootprints(
 ): Footprint[] {
   const out: Footprint[] = [];
   for (const b of buildings) {
-    if (b.buildingType === 'shelter') continue;
+    if (isShelterType(b.buildingType)) continue;
     if (b.outline.length < 3) continue;
     const base = footprintBase(b.outline, ground);
-    const height = b.height > 0.5 ? b.height : 3;
-    const volumes: SolidVolumeInput[] = [
-      {
-        outline: b.outline,
-        holes: b.holes ?? [],
-        height,
-        // Canopies (`building=roof`) are raised slabs: see `canopyUnderside`.
-        minHeight: b.buildingType === 'roof' ? canopyUnderside(height) : 0,
-      },
-      ...(b.parts ?? []).filter((p) => p.outline.length >= 3 && p.height > 0.5),
-    ];
-    for (const v of volumes) {
+    for (const v of buildingSolids(b, base)) {
       const g0 = ground(v.outline[0]!.x, v.outline[0]!.z);
-      if (base + v.height - g0 < SOLID_MIN_HEIGHT) continue;
-      const minH = Math.max(0, v.minHeight ?? 0);
-      if (minH > 0 && base + minH - g0 > SOLID_MIN_HEIGHT) continue; // high overhang: walk under it
-      out.push(makeFootprint(b.id, v.outline, v.holes ?? []));
+      if (!blocksWalking(v.top, v.bottom, g0)) continue;
+      out.push(makeFootprint(b.id, v.outline, v.holes));
     }
   }
   return out;
