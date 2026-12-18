@@ -4,7 +4,7 @@
 every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 
 ## Current status
-- **Current phase:** **Phase 7 done** 2026-12-15 (leaderboards skipped — needs a backend); **Phase 8 in progress**. Agent work done through PR #34 (2026-12-16); remaining Phase 8 items need the user (see "Next up").
+- **Current phase:** **Phase 7 done** 2026-12-15 (leaderboards skipped — needs a backend); **Phase 8 in progress**. Agent work done through PR #49 (2026-12-18); remaining Phase 8 items need the user (see "Next up").
 - **Built so far:** app scaffold (Vite + React 18 + TS + R3F 8 + drei 9 + zustand), `src/core/geo.ts`
   projection with tests, CI (typecheck, lint, test, build) on GitHub Actions.
   Core navigation lib in `src/core`: `data.ts` (tolerant loaders for navgraph/buildings JSON),
@@ -157,7 +157,7 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   explicit `postprocessing` 6.39.6 peer; lockfile regenerated. Gzip 1024.7 → 1083.5 kB (vendor-react +20.8 kB, also
   on the 2D path; R3F+drei +16 kB; PostFx chunk +22 kB from `n8ao`, High bloom only). `?debug` draws/tris unchanged
   (Low 30 / 613k, High 34 / 758k). 621 unit tests, 39 e2e.
-- **In flight (2026-12-18, wave 25 — follow-ups after #43; 4 parallel Opus agents in T3 worktrees, user caps 4–5 at
+- **Nothing in flight.** Wave 25 (2026-12-18) all merged (#44–#49): follow-ups after #43; Opus agents in T3 worktrees, user caps 4–5 at
   once; browsers headless + `--mute-audio` + `sound=0`):**
   - a: **merged (#45)** — solid/walkable rules live only in `src/core/walkable.ts` (`isSolidVolume`, `blocksWalking`,
     `buildingVolumes`, `buildingSolids`, `footprintBase`), used by routing, RealWorld collision and the building mesh;
@@ -202,8 +202,13 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
     `findSpawn` checks the path ahead at 0.6 m (routing clearance): `?from=` problems 0/50 (CC fixed too). Independent
     reviewer verdict: merge. 917 tests; route-check 4,851 / 0 stuck; navgraph 3,453 nodes / 4,861 edges. Detours
     (both modes): p90 1.60, p99 2.37, max 4.14, >3× 14, >2× 79; spawn→R 90 m (1.41×), VC→FC 262 m.
-  - **perf (running, alone):** real-GPU re-measure with `scripts/gpu-check.mjs` on main (High/Low × day/night ×
-    2000×1000 + large canvas), draft PR `feat/p9-perf-remeasure` adding `docs/perf/2026-12-remeasure.md`; report only. Step 1 `addEdges` `vari-hall-north-plaza` (spawn→R 167→90 m, 1.41×;
+  - perf: **merged (#49, report only)** `docs/perf/2026-12-remeasure.md` — clean machine, Iris Xe, headed Chrome
+    D3D11, prod build. **No regression vs #42** (all configs −9%…+3% vs a #42 baseline measured the same session).
+    Uncapped mean ms, 2000×1000: High day street 8.5 / overview 7.2, High night 12.0 / 9.3, Low ~5.5–5.8; large canvas
+    (2560×1440 → capped 2048×1152 High) High night street 12.4. Vsync on: steady 60 fps (p95 16.9 ms) everywhere; Auto
+    quality stays High (worst 12.4 ms vs 25 ms trigger). High night ≈ +3.5 ms (bloom). Note: uncapped runs stall
+    1.4–2.1 s every ~5–6 s from `getBufferSubData` in `src/world/GraphicsGuard.tsx` (black-frame readback waits on the
+    queued frames) — not seen with vsync; use mean, not p50, for uncapped perf. Step 1 `addEdges` `vari-hall-north-plaza` (spawn→R 167→90 m, 1.41×;
     BSB 1.37×) + **inferred** `vari-hall-forecourt-north` across Vari Hall's east forecourt (≥0.6 m from walls; fixed 32
     sim-stuck BSB routes; needs a ground check). Step 2 `passages: [{id, points, width, clearance, clear}]` on buildings
     from OSM `tunnel=building_passage` (Founders, 3 Goldfarb ways, 3 private terrace drive-throughs W of campus);
@@ -312,8 +317,10 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   (3) exploratory QA agents, 1–2 at a time, on the remaining areas (walking, modes, navigation, maps, game, UI,
   mobile) → `docs/QA_REPORT.md`; (4) user checks feel/sound, then 3–5 students on their own devices.
   Testers must always launch browsers with `--mute-audio` and `?sound=0` (game audio beeped through the user's speakers).
-- **Next up:** agent-doable work is exhausted. Remaining Phase 8 items need the user:
-  real-GPU/phone FPS check (F3, Low vs High — now incl. MSAA cost at night and React 19), choosing a host and
+- **Next up:** agent-doable work is exhausted (wave 25 done 2026-12-18). Remaining Phase 8 items need the user:
+  NAV-09 step 3 decision (indoor routes, see open questions); phone FPS check + a quick look on the user's own
+  screen (laptop real-GPU numbers are fine, `docs/perf/2026-12-remeasure.md`); ground-check the inferred Vari Hall
+  forecourt link; choosing a host and
   deploying (`docs/DEPLOY.md`), custom domain, analytics choice (e.g. Plausible), testing with first-year students,
   answers to the open questions below. Data ground-checks need the user (or someone on campus).
 
@@ -366,7 +373,7 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | 24 | QA fixes: routes (NAV-01 & co) + review fixes | `feat/p9-routes` | [#43](https://github.com/shivdevwalia/Yorku_Navigator/pull/43) | merged 2026-12-18 |
 | 25 | Shared solid rules, route-check in CI, canopy underside | `feat/p9-solid-rules` | [#45](https://github.com/shivdevwalia/Yorku_Navigator/pull/45) | merged 2026-12-18 |
 | 25 | Vari Hall north link + open archways (NAV-09 steps 1–2) | `feat/p9-passages` | [#47](https://github.com/shivdevwalia/Yorku_Navigator/pull/47) | merged 2026-12-18 |
-| 25 | Real-GPU perf re-measure (report only) | `feat/p9-perf-remeasure` | — | in progress |
+| 25 | Real-GPU perf re-measure (report only) | `feat/p9-perf-remeasure` | [#49](https://github.com/shivdevwalia/Yorku_Navigator/pull/49) | merged 2026-12-18 |
 | 25 | Bike crank/pedal animation synced to rider legs | `feat/p9-bike-cranks` | [#48](https://github.com/shivdevwalia/Yorku_Navigator/pull/48) | merged 2026-12-18 |
 | 25 | Bike plans step-free | `feat/p9-bike-route` | [#44](https://github.com/shivdevwalia/Yorku_Navigator/pull/44) | merged 2026-12-18 |
 | 25 | Prop colliders, rider pose, Bethune spawn camera | `feat/p9-props-pose` | [#46](https://github.com/shivdevwalia/Yorku_Navigator/pull/46) | merged 2026-12-18 |
