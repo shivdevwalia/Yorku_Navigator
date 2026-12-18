@@ -1,5 +1,5 @@
 import buildingsRaw from '../../public/data/buildings.json?raw';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { Terrain } from '../world/terrain';
 import { parseWorldBuildings } from '../world/worldData';
 import { ACHIEVEMENTS, isNight, newlyUnlocked } from './achievements';
@@ -229,8 +229,7 @@ describe('completion and save', () => {
 
 describe('Night Owl uses Toronto time (GAME-08)', () => {
   it('ignores the browser time zone', () => {
-    const old = process.env.TZ;
-    process.env.TZ = 'Asia/Tokyo';
+    vi.stubEnv('TZ', 'Asia/Tokyo');
     try {
       // Toronto noon = 02:00 in Tokyo: not night.
       const noon = new Date('2026-12-14T17:00:00Z');
@@ -242,8 +241,7 @@ describe('Night Owl uses Toronto time (GAME-08)', () => {
       expect(isNight(new Date('2026-07-01T08:59:00Z'))).toBe(true);
       expect(isNight(new Date('2026-07-01T09:00:00Z'))).toBe(false);
     } finally {
-      if (old === undefined) delete process.env.TZ;
-      else process.env.TZ = old;
+      vi.unstubAllEnvs();
     }
   });
 });
