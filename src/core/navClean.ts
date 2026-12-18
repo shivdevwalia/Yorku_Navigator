@@ -651,7 +651,7 @@ export function cleanNavGraph(
     const out: RawNavEdge = {
       a,
       b,
-      length: ceil2(Math.max(length, straight)),
+      length: ceil2(Math.max(length, straight, 0.01)),
       kind: first.kind,
       stepFree: first.stepFree,
     };
