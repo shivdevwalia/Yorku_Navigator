@@ -23,7 +23,6 @@
 }
 
 .nav-search-field {
-  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -41,18 +40,13 @@
   width: 20px;
   height: 20px;
   flex: none;
-  pointer-events: none;
 }
-/* The input covers the whole pill (icon and hint show through), so a tap anywhere on it focuses search
-   (MOB-04): the icon, the padding and the hint are all part of the input's box. */
+/* MOB-04: a press anywhere on the pill focuses the input (SearchBar.tsx). */
+.nav-search-field {
+  cursor: text;
+}
 .nav-search input {
-  position: absolute;
-  inset: 0;
-  box-sizing: border-box;
-  width: 100%;
-  height: 100%;
-  padding: 0 46px 0 44px;
-  border-radius: inherit;
+  flex: 1;
   min-width: 0;
   border: none;
   outline: none;
@@ -66,8 +60,6 @@
   color: #5f6166;
 }
 .nav-search-hint {
-  margin-left: auto;
-  pointer-events: none;
   flex: none;
   min-width: 20px;
   padding: 1px 6px;
@@ -83,9 +75,6 @@
 @media (pointer: coarse) {
   .nav-search-hint {
     display: none;
-  }
-  .nav-search input {
-    padding-right: 16px;
   }
 }
 
