@@ -19,6 +19,7 @@ export function getPropSet(data: WorldData): PropSet {
       paths: data.paths,
       landuse: data.landuse,
       terrain: decimateTerrain(data.terrain, MESH_STEP),
+      keepPoints: data.navNodes,
     });
     cache.set(data, set);
   }
