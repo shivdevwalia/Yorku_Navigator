@@ -137,3 +137,30 @@ export function boundsOfPoints(points: Iterable<readonly [number, number]>, pad 
   if (!Number.isFinite(minX)) return { minX: -100, minZ: -100, maxX: 100, maxZ: 100 };
   return { minX: minX - pad, minZ: minZ - pad, maxX: maxX + pad, maxZ: maxZ + pad };
 }
+
+/**
+ * Top-left of a popup of size `pw` × `ph` opened at (sx, sy) inside a `w` × `h` area, kept fully
+ * inside it with `margin` px to spare (MAP-11). Prefers below-right of the point, flips when needed.
+ */
+export function clampPopup(
+  sx: number,
+  sy: number,
+  pw: number,
+  ph: number,
+  w: number,
+  h: number,
+  margin = 8,
+): { left: number; top: number } {
+  let left = sx + pw + margin > w ? sx - pw : sx;
+  let top = sy + ph + margin > h ? sy - ph : sy;
+  left = Math.max(margin, Math.min(left, w - pw - margin));
+  top = Math.max(margin, Math.min(top, h - ph - margin));
+  return { left, top };
+}
+
+/** Walkway lines get busy when zoomed out: dashed only when zoomed in, else thin and faint (MAP-13). */
+export function walkwayStyle(mPerPx: number): 'dashed' | 'faint' | 'hidden' {
+  if (mPerPx <= 1.4) return 'dashed';
+  if (mPerPx <= 3.5) return 'faint';
+  return 'hidden';
+}

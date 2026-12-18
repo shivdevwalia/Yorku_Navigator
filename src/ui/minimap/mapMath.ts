@@ -280,6 +280,10 @@ export interface DrawState {
   version: number;
   /** Identity of the collected-token list (repaint when it changes). Optional. */
   dotsKey?: unknown;
+  /** Map rotation (radians), when it does not follow `heading` (camera-up minimap). Optional. */
+  rotation?: number;
+  /** Anything else drawn that changes discretely (e.g. the parked character while flying). */
+  extraKey?: unknown;
 }
 
 /** Minimum movement before the map is redrawn, in CSS pixels. */
@@ -303,11 +307,13 @@ export function needsRedraw(prev: DrawState | null, next: DrawState): boolean {
     prev.destX !== next.destX ||
     prev.destZ !== next.destZ ||
     prev.version !== next.version ||
-    prev.dotsKey !== next.dotsKey
+    prev.dotsKey !== next.dotsKey ||
+    prev.extraKey !== next.extraKey
   ) {
     return true;
   }
   if (Math.hypot(next.x - prev.x, next.z - prev.z) >= MOVE_EPS_PX * next.mPerPx) return true;
+  if (Math.abs(wrapAngle((next.rotation ?? 0) - (prev.rotation ?? 0))) >= TURN_EPS) return true;
   return Math.abs(wrapAngle(next.heading - prev.heading)) >= TURN_EPS;
 }
 
@@ -383,4 +389,70 @@ export function panBy(view: MapView, dxPx: number, dyPx: number): MapView {
   const rx = -dxPx * view.mPerPx;
   const ry = -dyPx * view.mPerPx;
   return { ...view, cx: view.cx + c * rx + s * ry, cz: view.cz - s * rx + c * ry };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Camera-relative rotation, view limits, marker sizing (QA MAP-07 / MAP-09 / MAP-14)
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * Map rotation that matches what the 3D view shows: `yaw` is an orbit-camera or drone yaw (the
+ * camera looks along (−sin yaw, −cos yaw)), so the camera's forward direction points up.
+ * Equivalent to `viewRotation('rotate', yaw − π)` with the yaw treated as a heading.
+ */
+export function cameraRotation(mode: RotationMode, yaw: number): number {
+  return mode === 'rotate' ? wrapAngle(yaw) : 0;
+}
+
+/** Player-style heading (0 = facing +z) for a camera / drone yaw (looking along −sin, −cos). */
+export function yawToHeading(yaw: number): number {
+  return wrapAngle(yaw + Math.PI);
+}
+
+/** Keeps the view centre over the campus so panning can never leave a blank screen. */
+export function clampViewCenter(view: MapView, b: Bounds): MapView {
+  const cx = Math.max(b.minX, Math.min(b.maxX, view.cx));
+  const cz = Math.max(b.minZ, Math.min(b.maxZ, view.cz));
+  return cx === view.cx && cz === view.cz ? view : { ...view, cx, cz };
+}
+
+/**
+ * Farthest useful zoom-out for a `width` × `height` view: the whole of `b` just fits (with a
+ * little margin), capped by `cap`. Never below `floor`.
+ */
+export function fitMaxMPerPx(
+  b: Bounds,
+  width: number,
+  height: number,
+  cap = BIG_MAX_M_PER_PX,
+  floor = BIG_MIN_M_PER_PX * 4,
+): number {
+  if (width <= 0 || height <= 0) return cap;
+  const fit = Math.max((b.maxX - b.minX) / width, (b.maxZ - b.minZ) / height) * 1.05;
+  return Math.max(floor, Math.min(cap, fit));
+}
+
+/** Collectible dot radius (CSS px) on the big map: shrinks as you zoom out. */
+export function dotRadius(mPerPx: number): number {
+  return Math.max(1.6, Math.min(4.2, 3.4 * Math.sqrt(1.2 / mPerPx)));
+}
+
+/** Screen angles (clockwise from up) of the minimap's rim buttons: compass, zoom in, zoom out. */
+export const RIM_BUTTON_ANGLES: readonly number[] = [-Math.PI / 4, Math.PI / 4, (3 * Math.PI) / 4];
+
+/**
+ * Edge-arrow inset for a direction: `base` normally, `base + extra` when the arrow would sit under
+ * one of the rim buttons (within `halfWidth` radians of its angle), so it is never hidden by them.
+ */
+export function rimMarginForAngle(
+  angle: number,
+  base: number,
+  extra: number,
+  halfWidth: number,
+  buttons: readonly number[] = RIM_BUTTON_ANGLES,
+): number {
+  for (const b of buttons) {
+    if (Math.abs(wrapAngle(angle - b)) < halfWidth) return base + extra;
+  }
+  return base;
 }
