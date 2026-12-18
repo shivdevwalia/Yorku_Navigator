@@ -265,6 +265,22 @@ export function buildBuildingsGeometry(
       addWalls(part.outline, 1);
       for (const hole of part.holes) addWalls(hole, -1); // hole walls face into the courtyard
 
+      // Raised volumes (canopy slabs, overhangs) are seen from below: close them with a
+      // downward-facing underside (plain wall colour, no windows) in the same merged geometry.
+      if (part.minHeight > 0) {
+        const contour = part.outline.map((p) => new THREE.Vector2(p.x, p.z));
+        const holeV = part.holes.map((h) => h.map((p) => new THREE.Vector2(p.x, p.z)));
+        let faces: number[][];
+        try {
+          faces = THREE.ShapeUtils.triangulateShape(contour, holeV);
+        } catch {
+          faces = [];
+        }
+        const first = pos.length / 3;
+        for (const v of [...contour, ...holeV.flat()]) push(v.x, bottom, v.y, 0, -1, 0, PART_GABLE);
+        for (const f of faces) tri(first + f[0]!, first + f[1]!, first + f[2]!, 0, -1, 0);
+      }
+
       if (pitched) {
         // Pitched / domed roof: faces from the roof builder, gable walls under it.
         const sink: RoofSink = {
