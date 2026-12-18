@@ -59,8 +59,9 @@ export function SettingsPanel({
       if (e.key !== ',' || !isPlainKey(e) || useSettingsStore.getState().open) return;
       useSettingsStore.getState().setOpen(true);
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    // Capture phase, registered before any dialog's: `,` still switches to settings from an open help sheet.
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
   }, []);
 
   const switchMode = () => {

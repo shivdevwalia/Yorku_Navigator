@@ -357,6 +357,16 @@
   }
 }
 
+/* Room the card leaves at the bottom: mode buttons and minimap; on touch also the Jump button above it. */
+:root {
+  --card-reserve: 150px;
+}
+@media (pointer: coarse) {
+  :root {
+    --card-reserve: calc(var(--mm-size, 130px) + 14px + 76px + 8px);
+  }
+}
+
 /* Tablets and phones: row 1 = pill + icon buttons, row 2 = search, row 3 = left strip, then the card / HUD. */
 @media (max-width: 900px) {
   .nav-search,
@@ -375,7 +385,7 @@
   /* Taller than the room left above the minimap: scroll inside the card instead of running under it
      (the actions stay pinned). Never shorter than header + actions, even on a short screen. */
   .nav-card {
-    max-height: max(150px, calc(100dvh - var(--row-card) - var(--hud-bottom) - 150px));
+    max-height: max(150px, calc(100dvh - var(--row-card) - var(--hud-bottom) - var(--card-reserve)));
     overflow-y: auto;
     overscroll-behavior: contain;
     touch-action: pan-y;

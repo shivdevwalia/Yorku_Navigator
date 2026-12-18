@@ -68,7 +68,9 @@ async function expectCleanLayout(page: Page, w: number, h: number, required: str
     expect(b.y + b.h, `${b.name} bottom edge`).toBeLessThanOrEqual(h + 1);
   }
   expect(clashesOf(boxes)).toEqual([]);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  );
 }
 
 const CARD_URL = '/?quality=low&intro=0&tutorial=0&to=VH&from=Scott%20Library';
@@ -125,7 +127,14 @@ for (const vp of VIEWPORTS) {
       await waitReady(page);
       await expect(page.locator('.nav-card')).toBeVisible();
       await expect(page.locator('html')).toHaveAttribute('data-text-size', 'large');
-      await expectCleanLayout(page, vp.w, vp.h, ['search', 'classes', 'quests', 'help', 'minimap', 'card']);
+      await expectCleanLayout(page, vp.w, vp.h, [
+        'search',
+        'classes',
+        'quests',
+        'help',
+        'minimap',
+        'card',
+      ]);
       await page.screenshot({ path: `docs/screenshots/layout-${vp.w}x${vp.h}-large-contrast.png` });
     });
   });
@@ -159,26 +168,129 @@ test.describe('layout: bottom sheet vs destination card (phone)', () => {
     await expect(card).toBeHidden();
   });
 
-  test('every top-row and strip button can actually be tapped (nothing on top)', async ({ page }) => {
+  test('every top-row and strip button can actually be tapped (nothing on top)', async ({
+    page,
+  }) => {
     await page.goto(CARD_URL);
     await waitReady(page);
-    for (const name of [/sound/i, 'Settings', 'Help and controls', /My classes/, /Quests/, /Progress/]) {
+    for (const name of [
+      /sound/i,
+      'Settings',
+      'Help and controls',
+      /My classes/,
+      /Quests/,
+      /Progress/,
+    ]) {
       const loc = page.getByRole('button', { name }).first();
       const b = (await loc.boundingBox())!;
       const top = await page.evaluate(
-        ([x, y]) => document.elementFromPoint(x!, y!)?.closest('button')?.getAttribute('aria-label') ?? null,
+        ([x, y]) =>
+          document.elementFromPoint(x!, y!)?.closest('button')?.getAttribute('aria-label') ?? null,
         [b.x + b.width / 2, b.y + b.height / 2],
       );
       expect(top, `${String(name)} is covered`).toBe(await loc.getAttribute('aria-label'));
     }
   });
 
-  test('route active: turn HUD sits clear of the top rows and corner controls', async ({ page }) => {
+  test('route active: turn HUD sits clear of the top rows and corner controls', async ({
+    page,
+  }) => {
     await page.goto(CARD_URL);
     await waitReady(page);
     await page.locator('.nav-card').getByRole('button', { name: 'Go' }).tap();
     await expect(page.locator('.nav-hud')).toBeVisible();
     await expectCleanLayout(page, 360, 740, ['search', 'classes', 'hud', 'minimap', 'bike']);
     await page.screenshot({ path: 'docs/screenshots/layout-360x740-route.png' });
+  });
+});
+
+/** The element actually hit at the centre of `loc` is `loc` itself (or inside it). */
+async function reachable(loc: Locator): Promise<boolean> {
+  const b = await loc.boundingBox();
+  if (!b) return false;
+  return loc.evaluate(
+    (el, [x, y]) => {
+      const hit = document.elementFromPoint(x!, y!);
+      return !!hit && (hit === el || el.contains(hit));
+    },
+    [b.x + b.width / 2, b.y + b.height / 2],
+  );
+}
+
+test.describe('layout: landscape phone 844×390 (MOB-01)', () => {
+  test.use({
+    viewport: { width: 844, height: 390 },
+    hasTouch: true,
+    isMobile: true,
+    deviceScaleFactor: 2,
+    userAgent: devices['Pixel 7'].userAgent,
+  });
+
+  for (const large of [false, true]) {
+    test(`destination card: every action is on screen and tappable${large ? ' (Large text)' : ''}`, async ({
+      page,
+    }) => {
+      if (large) {
+        await page.addInitScript(() => {
+          localStorage.setItem('yorku-navigator.settings', JSON.stringify({ textSize: 'large' }));
+        });
+      }
+      await page.goto(CARD_URL);
+      await waitReady(page);
+      const card = page.locator('.nav-card');
+      await expect(card).toBeVisible();
+      expect((await card.boundingBox())!.height).toBeGreaterThan(150);
+      for (const name of [/^Go/, 'Fly me there', 'Teleport', 'Cancel']) {
+        const btn = card.getByRole('button', { name });
+        await expect(btn).toBeInViewport();
+        expect(await reachable(btn), `${String(name)} is covered`).toBe(true);
+      }
+      await expectCleanLayout(page, 844, 390, [
+        'search',
+        'card',
+        'classes',
+        'minimap',
+        'bike',
+        'jump',
+      ]);
+      await page.screenshot({
+        path: `docs/screenshots/layout-844x390${large ? '-large' : ''}.png`,
+      });
+    });
+  }
+
+  test('tapping the search icon focuses the input (MOB-04)', async ({ page }) => {
+    await page.goto('/?quality=low&intro=0&tutorial=0');
+    await waitReady(page);
+    const icon = (await page.locator('.nav-search-icon').boundingBox())!;
+    await page.touchscreen.tap(icon.x + icon.width / 2, icon.y + icon.height / 2);
+    await expect(page.getByRole('combobox')).toBeFocused();
+  });
+});
+
+test.describe('large text scales the HUD (UI-02)', () => {
+  test('search, buttons, hint strip, attribution and the tutorial grow with Large', async ({
+    page,
+  }) => {
+    const sizes = async () =>
+      page.evaluate(() => {
+        const px = (sel: string) =>
+          parseFloat(getComputedStyle(document.querySelector(sel)!).fontSize);
+        return {
+          search: px('.nav-search input'),
+          btn: px('.nav-card .nav-btn'),
+          hint: px('.help'),
+          attr: px('.hlp-attr'),
+        };
+      });
+    await page.goto(CARD_URL);
+    await waitReady(page);
+    await expect(page.locator('.nav-card')).toBeVisible();
+    const normal = await sizes();
+    await page.evaluate(() => (document.documentElement.dataset.textSize = 'large'));
+    const large = await sizes();
+    for (const k of Object.keys(normal) as (keyof typeof normal)[]) {
+      expect(large[k] / normal[k], k).toBeCloseTo(1.25, 2);
+    }
   });
 });
