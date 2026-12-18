@@ -281,3 +281,17 @@
   background: #f1f1f4;
   font-size: 0.875rem;
 }
+
+/* Touch / narrow screens: every control in the panel is a 44 px tap target (MOB-10). */
+@media (pointer: coarse), (max-width: 900px) {
+  .cls-x {
+    width: 44px;
+    height: 44px;
+    margin: -4px -8px -4px 0; /* the bigger ✕ doesn't push the header down or in */
+  }
+  .cls-btns .nav-btn,
+  .cls-form input,
+  .cls-days button {
+    min-height: 44px;
+  }
+}

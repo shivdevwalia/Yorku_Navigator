@@ -10,14 +10,13 @@ import type { Locator, Page } from '@playwright/test';
 const MIN = 44;
 
 /**
- * Deliberate exceptions (selector → reason). Each is matched with `Element.matches`.
- * - `.cls-days button`: seven weekday toggles in one row of the class form; on a 360 px phone they can't
- *   all be 44 px wide, so they are 44 px tall and as wide as the row allows (≥36 px), 4 px apart.
+ * Deliberate exceptions (selector → reason), matched with `Element.matches` and not measured.
  */
 const EXCEPTIONS: Record<string, string> = {
-  '.cls-days button': 'seven weekday toggles share one row: 44 px tall, ≥36 px wide',
+  // WCAG 2.5.8 "inline" exception: links inside sentences/lists of prose (About's credits) keep the line
+  // height of the text around them; padding them to 44 px would overlap the lines above and below.
+  '.hlp-text a, .hlp-list a': 'inline links in About prose',
 };
-const EXCEPTION_MIN_W = 36;
 
 const VIEWPORTS = [
   { name: 'phone 360×740', width: 360, height: 740, screenshots: true },
@@ -34,7 +33,7 @@ interface Small {
 /** Visible interactive elements under `root` smaller than 44×44 (exceptions applied). */
 async function smallTargets(root: Locator): Promise<Small[]> {
   return root.evaluate(
-    (el, { min, exceptions, exMinW }) => {
+    (el, { min, exceptions }) => {
       const sel =
         'button, a[href], input:not([type=hidden]), select, textarea, [role=button], [role=option], [role=checkbox], [role=switch], [tabindex]:not([tabindex="-1"])';
       const out: { what: string; w: number; h: number }[] = [];
@@ -53,10 +52,8 @@ async function smallTargets(root: Locator): Promise<Small[]> {
         }
         const r = target.getBoundingClientRect();
         if (r.width === 0 || r.height === 0) continue;
-        const ex = exceptions.find((s) => n.matches(s));
-        const okW = r.width >= min - 0.5 || (ex !== undefined && r.width >= exMinW - 0.5);
-        const okH = r.height >= min - 0.5;
-        if (okW && okH) continue;
+        if (exceptions.some((s) => n.matches(s))) continue;
+        if (r.width >= min - 0.5 && r.height >= min - 0.5) continue;
         const label =
           n.getAttribute('aria-label') ??
           (n.textContent ?? '').trim().slice(0, 30) ??
@@ -69,7 +66,7 @@ async function smallTargets(root: Locator): Promise<Small[]> {
       }
       return out;
     },
-    { min: MIN, exceptions: Object.keys(EXCEPTIONS), exMinW: EXCEPTION_MIN_W },
+    { min: MIN, exceptions: Object.keys(EXCEPTIONS) },
   );
 }
 
@@ -97,6 +94,15 @@ async function expectFits(page: Page, dlg: Locator, vw: number, vh: number): Pro
 
 async function check(root: Locator, where: string): Promise<void> {
   await expect(root).toBeVisible();
+  // Wait for open animations (modals scale in from 0.96): measure the settled size.
+  await root.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
+        .map((a) => a.finished.catch(() => undefined)),
+    ),
+  );
   expect.soft(await smallTargets(root), `tap targets < ${MIN} px in ${where}`).toEqual([]);
 }
 
