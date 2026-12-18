@@ -18,6 +18,8 @@ export const LAMP_HALF = 0.22;
 export const SHELTER_HALF_LENGTH = 1.75;
 export const SHELTER_BACK_Z = -0.75;
 export const SHELTER_BACK_HALF = 0.18;
+/** Shelter roof slab (local frame), matching `propGeometry.ts`: 3.7 × 1.9 m at 2.4–2.5 m. */
+export const SHELTER_ROOF = { cz: 0.1, hx: 1.85, hz: 0.95, bottom: 2.4, top: 2.5 } as const;
 /** Bench footprint (local frame): seat 1.7 m long, legs and back from z −0.23 to +0.3. */
 export const BENCH = { cz: 0.03, hx: 0.85, hz: 0.27 } as const;
 /** Bike rack footprint (local frame): 1.7 m rail on a 0.5 m deep base. */
@@ -80,6 +82,14 @@ export function propColliders(
       outline: rect(p, 0, SHELTER_BACK_Z, SHELTER_HALF_LENGTH, SHELTER_BACK_HALF),
       top: p.y + 3,
       blocksCamera: false,
+    });
+    // The roof: overhead, so it never blocks walking, but the camera must not look through it
+    // (seen from above it hid the player at the Ross spawn).
+    out.push({
+      id: `prop:shelterRoof:${i}`,
+      outline: rect(p, 0, SHELTER_ROOF.cz, SHELTER_ROOF.hx, SHELTER_ROOF.hz),
+      bottom: p.y + SHELTER_ROOF.bottom * p.scale,
+      top: p.y + SHELTER_ROOF.top * p.scale,
     });
   });
   set.bench?.forEach((p, i) => {
@@ -191,6 +201,7 @@ export function dropBlocking(
   keep.points.forEach((p, k) => grid.insert(nSegs + k, p.x, p.z, p.x, p.z));
   const scratch: number[] = [];
   return colliders.filter((c) => {
+    if (c.bottom !== undefined) return true; // overhead (shelter roofs): never in the way
     const ob = makeObstacle(c.outline);
     scratch.length = 0;
     const ids = grid.query(
