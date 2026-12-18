@@ -27,6 +27,8 @@ export interface SolidBuilding {
    * higher than the player's head do not block walking; the camera still hits them.
    */
   bottom?: number;
+  /** Open passages through the footprint (convex rings): not solid (see core/passage.ts). */
+  cuts?: readonly (readonly Vec2[])[];
 }
 
 /** A tree canopy for the camera: a sphere (centre and radius, metres, same frame). */
@@ -67,7 +69,7 @@ export class RealWorld implements WorldQuery {
       const g0 = terrain.heightAt(b.outline[0]!.x, b.outline[0]!.z);
       if (!isSolidVolume(b.top, g0)) continue;
       const holes = (b.holes ?? []).filter((h) => h.length >= 3).map((h) => makeObstacle(h));
-      this.obstacles.push(makeObstacle(b.outline, holes));
+      this.obstacles.push(makeObstacle(b.outline, holes, b.cuts));
       this.tops.push(b.top);
       this.bottoms.push(b.bottom ?? -Infinity);
       this.walkBlockers.push(blocksWalking(b.top, b.bottom, g0));

@@ -12,6 +12,8 @@ import {
   footprintBase as coreFootprintBase,
 } from '../core/walkable';
 import type { Entrance } from '../core/data';
+import { readPassages } from '../core/passage';
+import type { Passage, PassageCut } from '../core/passage';
 import { parseProps } from './props/propsData';
 import type { PropsData } from './props/propsData';
 import { Terrain } from './terrain';
@@ -35,6 +37,10 @@ export interface BuildingPart {
   minHeight: number;
   /** Set on the building's own outline volume (the first of `buildingVolumes`), not on `parts`. */
   main?: boolean;
+  /** Open passages cut through this volume below their clear height (see core/passage.ts). */
+  cuts?: PassageCut[];
+  /** The raised volume over a passage (drawn as its ceiling only; collides like an overhang). */
+  lintel?: boolean;
 }
 
 export interface WorldBuilding {
@@ -59,6 +65,8 @@ export interface WorldBuilding {
   entrances: Entrance[];
   /** Optional sub-volumes (see `BuildingPart`); empty when the building is a single prism. */
   parts: BuildingPart[];
+  /** Open passages through the building (archways, OSM `tunnel=building_passage`); optional. */
+  passages?: Passage[];
   /** Optional OSM roof tags (see DATA_FORMAT.md): raw `roof:shape`, metres, `#rrggbb`. */
   /** Positions of entrances tagged wheelchair=yes/designated (the `Entrance` loader drops the tag). */
   accessibleEntrances?: Vec2[];
@@ -163,7 +171,9 @@ export function footprintBase(outline: readonly Vec2[], terrain: Terrain): numbe
  * live in `buildingVolumes` in core/walkable.ts, which routing uses too.
  */
 export function buildingVolumes(
-  b: Pick<WorldBuilding, 'outline' | 'holes' | 'height' | 'parts'> & { buildingType?: string },
+  b: Pick<WorldBuilding, 'outline' | 'holes' | 'height' | 'parts' | 'passages'> & {
+    buildingType?: string;
+  },
 ): BuildingPart[] {
   return coreBuildingVolumes<Vec2[]>(b).map((v) => ({ ...v, holes: [...v.holes] }));
 }
@@ -244,6 +254,7 @@ export function parseWorldBuildings(
       : [];
   const holesById = new Map<string, Vec2[][]>();
   const partsById = new Map<string, BuildingPart[]>();
+  const passagesById = new Map<string, Passage[]>();
   const accessibleById = new Map<string, Vec2[]>();
   const roofById = new Map<
     string,
@@ -255,6 +266,10 @@ export function parseWorldBuildings(
       typeof b.id === 'string' ? b.id : typeof b.id === 'number' ? String(b.id) : undefined;
     if (id !== undefined && b.holes) holesById.set(id, readHoles(b.holes));
     if (id !== undefined && b.parts) partsById.set(id, readParts(b.parts));
+    if (id !== undefined && b.passages) {
+      const ps = readPassages(b.passages);
+      if (ps.length > 0) passagesById.set(id, ps);
+    }
     if (id !== undefined && Array.isArray(b.entrances)) {
       const acc: Vec2[] = [];
       for (const e of b.entrances) {
@@ -317,6 +332,7 @@ export function parseWorldBuildings(
       area: Math.abs(ringArea(outline)),
       entrances: b.entrances,
       parts: partsById.get(b.id) ?? [],
+      ...(passagesById.has(b.id) ? { passages: passagesById.get(b.id) } : {}),
       ...(accessibleById.has(b.id) ? { accessibleEntrances: accessibleById.get(b.id) } : {}),
       ...roofById.get(b.id),
     });

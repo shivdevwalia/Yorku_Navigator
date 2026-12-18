@@ -11,10 +11,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { cleanNavGraph } from '../../src/core/navClean.js';
 import type { RawBuildingEntrances, RawNavGraph } from '../../src/core/navClean.js';
-import { SolidIndex, walkBlockingFootprints } from '../../src/core/walkable.js';
+import { footprintBase, SolidIndex, walkBlockingFootprints } from '../../src/core/walkable.js';
 import type { SolidBuildingInput } from '../../src/core/walkable.js';
 import { Terrain } from '../../src/world/terrain.js';
 import { PUBLIC_DATA_DIR } from './lib/config.js';
+import { PASSAGE_CLEAR, passageClear, readPassages } from '../../src/core/passage.js';
 
 const log = (m: string): void => console.log(`[walkable] ${m}`);
 
@@ -26,6 +27,7 @@ interface RawBuilding {
   height: number;
   buildingType?: string;
   parts?: { outline: Pt[]; height: number; minHeight?: number }[];
+  passages?: { points: Pt[]; clearance?: number; clear?: number }[];
   entrances?: RawBuildingEntrances['entrances'];
 }
 
@@ -62,6 +64,7 @@ export function solidIndexFor(buildings: RawBuilding[], terrain: Terrain): Solid
     outline: b.outline.map(xz),
     holes: (b.holes ?? []).map((h) => h.map(xz)),
     parts: (b.parts ?? []).map((p) => ({ outline: p.outline.map(xz), height: p.height, minHeight: p.minHeight })),
+    passages: readPassages(b.passages),
   }));
   return new SolidIndex(walkBlockingFootprints(input, (x, z) => terrain.heightAt(x, z)));
 }
@@ -73,6 +76,16 @@ function main(): void {
   const nav = JSON.parse(fs.readFileSync(navFile, 'utf8')) as RawNavGraph;
   const bDoc = JSON.parse(fs.readFileSync(bFile, 'utf8')) as { buildings: RawBuilding[] };
   const terrain = loadTerrain(dir);
+  const ground = (x: number, z: number) => terrain.heightAt(x, z);
+  // Passages: headroom above the building base = rise of the passage floor + its clearance.
+  for (const b of bDoc.buildings) {
+    if (!b.passages) continue;
+    const base = footprintBase(b.outline.map(xz), ground);
+    for (const p of b.passages) {
+      const c = passageClear(p.points.map(xz), p.clearance ?? PASSAGE_CLEAR, base, ground);
+      p.clear = Math.round(c * 100) / 100;
+    }
+  }
   const solids = solidIndexFor(bDoc.buildings, terrain);
   log(`solid footprints: ${solids.footprints.length}`);
 
