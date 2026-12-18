@@ -195,10 +195,17 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
     M–F 7–24 / weekend 9–17; Fine Arts M–F 6:30–23, weekend 8–20; Student Centre 24/7; Vari Hall/Ross unpublished.
     Report artefacts (scratch, may be cleared): `C:/Users/shivd/AppData/Local/Temp/claude/92ada6907e9be678/9ce441b8-d0ef-4b8c-8288-b02107dc7ba8/scratchpad/`.
     Steps 1+2 → agent e (below). Step 3 asked of the user (open question).
-  - e `feat/p9-passages` (launched 2026-12-18): step 1 Vari Hall north `addEdges` link; step 2 `passages` on buildings
-    from OSM `tunnel=building_passage` (Founders, Goldfarb) — non-solid strip below `clear` in walkable.ts, wall split +
-    lintel in the mesh. Owns data-pipeline, buildings/navgraph json, walkable.ts, navClean.ts, buildingMesh/worldData/
-    RealWorld, DATA_FORMAT.md.
+  - e `feat/p9-passages` → **PR #47 ready, CI green (head d785018); independent Opus reviewer play-testing it before
+    merge** (collision `cuts` + mesh are risky). Step 1 `addEdges` `vari-hall-north-plaza` (spawn→R 167→90 m, 1.41×;
+    BSB 1.37×) + **inferred** `vari-hall-forecourt-north` across Vari Hall's east forecourt (≥0.6 m from walls; fixed 32
+    sim-stuck BSB routes; needs a ground check). Step 2 `passages: [{id, points, width, clearance, clear}]` on buildings
+    from OSM `tunnel=building_passage` (Founders, 3 Goldfarb ways, 3 private terrace drive-throughs W of campus);
+    overrides `addPassages`/`removePassages`; `src/core/passage.ts` cuts the strip below `clear` (+ floor rise) and the
+    rest becomes a lintel volume; `collision.ts` obstacles get optional `cuts`; mesh opening + lintel + side walls +
+    ceiling, same draws. Detours (both modes): p90 1.68→1.60, p99 2.82→2.37, max 7.98→4.14, >3× 32→14, >2× 200→79;
+    VC→FC 615→262 m. 889 tests; route-check 4,851 / 0 stuck. Passage sizes are 3 m defaults (no OSM width/maxheight).
+    Cached raw terrain tiles don't reproduce committed `terrain.bin` (kept committed terrain) — check on next terrain
+    regen.
   - Then, alone: real-GPU perf re-measure with `scripts/gpu-check.mjs` (High/Low × day/night) — PR #42 numbers were
     taken under heavy load.
 - **Wave 24 (QA fixes, 8 Opus agents) — all merged (#35–#43).** Routes (PR #43, merged 2026-12-18, squash af37967):
@@ -351,7 +358,7 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | 24 | QA fixes: search/classes/game | `feat/p9-search-game` | [#41](https://github.com/shivdevwalia/Yorku_Navigator/pull/41) | merged 2026-12-18 |
 | 24 | QA fixes: routes (NAV-01 & co) + review fixes | `feat/p9-routes` | [#43](https://github.com/shivdevwalia/Yorku_Navigator/pull/43) | merged 2026-12-18 |
 | 25 | Shared solid rules, route-check in CI, canopy underside | `feat/p9-solid-rules` | [#45](https://github.com/shivdevwalia/Yorku_Navigator/pull/45) | merged 2026-12-18 |
-| 25 | Vari Hall north link + open archways (NAV-09 steps 1–2) | `feat/p9-passages` | — | in progress |
+| 25 | Vari Hall north link + open archways (NAV-09 steps 1–2) | `feat/p9-passages` | [#47](https://github.com/shivdevwalia/Yorku_Navigator/pull/47) | ready; independent review running |
 | 25 | Bike crank/pedal animation synced to rider legs | `feat/p9-bike-cranks` | — | in progress |
 | 25 | Bike plans step-free | `feat/p9-bike-route` | [#44](https://github.com/shivdevwalia/Yorku_Navigator/pull/44) | merged 2026-12-18 |
 | 25 | Prop colliders, rider pose, Bethune spawn camera | `feat/p9-props-pose` | [#46](https://github.com/shivdevwalia/Yorku_Navigator/pull/46) | merged 2026-12-18 |
