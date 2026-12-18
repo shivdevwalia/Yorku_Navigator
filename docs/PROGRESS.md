@@ -168,14 +168,12 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   - C `feat/p9-walking`: dt sub-stepping (PERF-02), faster walk, prop/tree colliders (WALK-02), push-out (WALK-03),
     camera too close / canopy / awning / roof (NAV-03, MODE-16, WALK-04, WORLD-05/06), WALK-07/10/11/12, MOB-16/17.
   - M: **merged (#36)**.
-  - D `feat/p9-world-visuals`: trees (WORLD-02/T1, WALK-05), 3D labels avoid HUD (UI-L1/WORLD-04), ribbon slab
-    (MODE-18), seasonal grass/winter patches, crosswalks, horizon speckle, plaques.
+  - D: **merged (#38)**.
   - E `feat/p9-hud`: px→rem Large text (UI-02), landscape card (MOB-01), tap targets, skip pill, Settings/Help/picker
     modals, sheets, intro dome/title, help wording.
   - P `feat/p9-maps`: minimap follows drone (MAP-01), big map Esc/hotkeys/labels/pan, 2D deep links + phone layout
     (MAP-04, MOB-02/03), map credits.
-  - F `feat/p9-search-game`: room search (NAV-04), search recall/ranking/dedupe (NAV-07/08), floors, schedule am/pm
-    (GAME-01) + parsing/validation, quests stop/route, toasts, Night Owl Toronto time.
+  - F: **merged (#41)**.
   Merge order plan: A and B first (blockers), then others; agents merge origin/main before finishing.
 - **Wave 24 merged so far:** Fly + bike (PR #36): drone drag/touch look + wheel/pinch dolly (MODE-01); launch glides
   ~16 m behind / 14 m above the player looking down, red map-pin beacon over the player while flying (1 draw); drone
@@ -185,6 +183,22 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   220 m. Drone pose readable from `src/modes/droneRuntime.ts`. Follow-ups: rider pose (CharacterModel.tsx), legs
   frozen while reversing (needs `Math.abs` speed in PlayerController), Help lacks bike reverse / fly wheel; far
   beacon only unit-tested.
+  Search/classes/game (PR #41): room queries in search (`CLH 110` → building + room + Floor ~N; bare `110` hints);
+  alias table in `src/core/search.ts` (Bookstore, Registrar, Computer Science, Pool, KN…) + shops/cafés from pois.json
+  (lazy on first search); exact code → single row; dedupe stations/residences; curated empty-box suggestions; floors for
+  4-digit/`110A`/basement rooms; whole search pill focuses. Schedule: end am/pm inherited, end<start rejected, type
+  codes stripped, time-before-days, `Mon-Fri`, room-first lines, per-line errors; form validation, 8 s Undo delete, Esc
+  closes form only; sort day+time, in-progress = Now. Quest route closes panel, Stop clears its own route. Toasts: 4.2 s
+  each, max 2, top-right (desktop) / under search (phone), held while panels/card open via
+  `useGameStore.getState().setToastBlocker(key, on)`. Night Owl uses Toronto time. Toast position not seen on screen.
+  `?to=CLH%20110` still unsupported (deep links = B). 698 tests.
+  World visuals (PR #38): tree leaf cut-out removed (sin-free hash, no wind lean) — winter = trunk + branches + snow,
+  other seasons solid canopies (3 draws, deciduous 50 → 62 tris); 3D labels avoid HUD rects (class-name list in
+  `src/world/Labels.tsx` — new HUD elements need `data-hud-exclude`), screen edges and the character, real DOM widths,
+  max 16em ellipsis; seasonal grass tints, full snow on dark-green areas; overlapping crosswalks deduped; far ground
+  layers depth-biased (MODE-13 not reproduced); plaques 2.4×0.9 m. MODE-18 "red slab" is world geometry under a low
+  camera, not the ribbon (handed to C); ribbon fades within 1.5–5 m of camera, awnings <4.5 m from camera hidden
+  (unverified). Screenshots `docs/screenshots/p9-trees-*.jpg`.
 - **Was in flight before:** URGENT render fix (`feat/p8-render-fix`, wave 23): user's first real-GPU run (Iris Xe, prod build) showed a
   black 3D canvas, glitches, very slow walking, 3D labels overlapping the top bar. Agent bisects #32/#33 (MSAA)/#34
   (React 19 / postprocessing 3) on the real GPU and fixes. Shadow-perf agent cancelled (user: not needed for v1).
@@ -257,10 +271,10 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | 24 | QA fixes: routes through buildings | `feat/p9-routes` | — | in progress |
 | 24 | QA fixes: walking/camera/collision | `feat/p9-walking` | — | in progress |
 | 24 | QA fixes: fly + bike | `t3/fly-bike-mode-fixes` | [#36](https://github.com/shivdevwalia/Yorku_Navigator/pull/36) | merged 2026-12-18 |
-| 24 | QA fixes: trees, labels, world visuals | `feat/p9-world-visuals` | — | in progress |
+| 24 | QA fixes: trees, labels, world visuals | `t3/world-visuals` | [#38](https://github.com/shivdevwalia/Yorku_Navigator/pull/38) | merged 2026-12-18 |
 | 24 | QA fixes: HUD/UI/phone | `feat/p9-hud` | — | in progress |
-| 24 | QA fixes: minimap/big map/2D | `feat/p9-maps` | — | in progress |
-| 24 | QA fixes: search/classes/game | `feat/p9-search-game` | — | in progress |
+| 24 | QA fixes: minimap/big map/2D | `feat/p9-maps` | [#40](https://github.com/shivdevwalia/Yorku_Navigator/pull/40) | CI green; agent merging main (conflict with #36) + hooking F's toast blocker |
+| 24 | QA fixes: search/classes/game | `feat/p9-search-game` | [#41](https://github.com/shivdevwalia/Yorku_Navigator/pull/41) | merged 2026-12-18 |
 | 22 | Shadow perf: reuse static shadow depth | `feat/p8-shadow-perf` | — | cancelled (not needed for v1) |
 | 7 | Deterministic test suite under load | `feat/p1-test-stability` | [#13](https://github.com/shivdevwalia/Yorku_Navigator/pull/13) | merged |
 
