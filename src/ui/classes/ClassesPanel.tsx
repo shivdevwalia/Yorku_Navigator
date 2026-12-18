@@ -276,18 +276,23 @@ export function ClassesPanel() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  // A closed panel reopens on the list, never mid-form; the delete's Undo lasts 8 s.
+  // A closed panel reopens on the list, never mid-form (reset while rendering, so a quick
+  // close + reopen can't skip it).
+  const [wasOpen, setWasOpen] = useState(open);
+  if (wasOpen !== open) {
+    setWasOpen(open);
+    if (!open) {
+      setMode('list');
+      setUndo(null);
+    }
+  }
+
+  // The delete's Undo lasts 8 s.
   useEffect(() => {
-    if (open && !undo) return;
-    const id = window.setTimeout(
-      () => {
-        if (!open) setMode('list');
-        setUndo(null);
-      },
-      open ? 8000 : 0,
-    );
+    if (!undo) return;
+    const id = window.setTimeout(() => setUndo(null), 8000);
     return () => window.clearTimeout(id);
-  }, [open, undo]);
+  }, [undo]);
 
   useEffect(() => {
     if (!open) return;
