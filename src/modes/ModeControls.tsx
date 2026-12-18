@@ -2,7 +2,10 @@ import { useEffect } from 'react';
 import { isIntroActive } from '../intro/introState';
 import { useIsTouch } from '../player/useIsTouch';
 import { flight } from '../route/runtime';
+import { useViewStore } from '../world/viewStore';
+import { droneInputBlocked } from './drone';
 import { drone } from './droneRuntime';
+import { modeKeysAllowed } from './modeHints';
 import { useModeStore } from './modeStore';
 import './modes.css';
 
@@ -17,21 +20,34 @@ function locked(): boolean {
   return isIntroActive() || flight.active;
 }
 
-/** B = bike, V = fly; in fly mode E/Space up, Q/Ctrl down, Esc leaves. */
+function inOverview(): boolean {
+  return useViewStore.getState().mode === 'overview';
+}
+
+function panelOpen(): boolean {
+  return droneInputBlocked(document);
+}
+
+/**
+ * B = bike, V = fly; in fly mode E/Space up, Q/Ctrl down, Esc leaves. Ignored in the overview
+ * (MODE-11) and while a modal panel is open (MODE-09: Esc then only closes the panel). Listens in
+ * the capture phase so it sees the panel still open before the panel's own Esc handler closes it.
+ */
 function useModeKeys(): void {
   useEffect(() => {
     const { dispatch } = useModeStore.getState();
     const onDown = (e: KeyboardEvent) => {
       if (isTyping(e.target) || e.metaKey || e.altKey) return;
+      const panel = panelOpen();
       const flying = useModeStore.getState().mode === 'fly';
-      if (flying) {
+      if (flying && !panel) {
         if (e.code === 'KeyE' || e.code === 'Space') drone.keyUp = 1;
         else if (e.code === 'KeyQ' || e.code === 'ControlLeft' || e.code === 'ControlRight') {
           drone.keyUp = -1;
           e.preventDefault();
         } else if (e.code === 'Escape') dispatch('exitFly');
       }
-      if (e.ctrlKey || e.repeat || locked()) return;
+      if (e.ctrlKey || e.repeat || locked() || !modeKeysAllowed(inOverview(), panel)) return;
       if (e.code === 'KeyB') dispatch('toggleBike');
       else if (e.code === 'KeyV') dispatch('toggleFly');
     };
@@ -44,11 +60,11 @@ function useModeKeys(): void {
     const reset = () => {
       drone.keyUp = 0;
     };
-    window.addEventListener('keydown', onDown);
+    window.addEventListener('keydown', onDown, true);
     window.addEventListener('keyup', onUp);
     window.addEventListener('blur', reset);
     return () => {
-      window.removeEventListener('keydown', onDown);
+      window.removeEventListener('keydown', onDown, true);
       window.removeEventListener('keyup', onUp);
       window.removeEventListener('blur', reset);
     };
@@ -69,7 +85,10 @@ export function ModeControls() {
   }, [notice]);
 
   const toggle = (a: 'toggleBike' | 'toggleFly') => () => {
-    if (!locked()) useModeStore.getState().dispatch(a);
+    if (locked()) return;
+    // From the overview, return to the character first so the change is visible (MODE-11).
+    if (inOverview()) useViewStore.getState().setMode('player');
+    useModeStore.getState().dispatch(a);
   };
   const hold = (v: number) => ({
     onPointerDown: (e: React.PointerEvent<HTMLButtonElement>) => {

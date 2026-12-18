@@ -68,7 +68,9 @@ async function expectCleanLayout(page: Page, w: number, h: number, required: str
     expect(b.y + b.h, `${b.name} bottom edge`).toBeLessThanOrEqual(h + 1);
   }
   expect(clashesOf(boxes)).toEqual([]);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  );
 }
 
 const CARD_URL = '/?quality=low&intro=0&tutorial=0&to=VH&from=Scott%20Library';
@@ -125,7 +127,14 @@ for (const vp of VIEWPORTS) {
       await waitReady(page);
       await expect(page.locator('.nav-card')).toBeVisible();
       await expect(page.locator('html')).toHaveAttribute('data-text-size', 'large');
-      await expectCleanLayout(page, vp.w, vp.h, ['search', 'classes', 'quests', 'help', 'minimap', 'card']);
+      await expectCleanLayout(page, vp.w, vp.h, [
+        'search',
+        'classes',
+        'quests',
+        'help',
+        'minimap',
+        'card',
+      ]);
       await page.screenshot({ path: `docs/screenshots/layout-${vp.w}x${vp.h}-large-contrast.png` });
     });
   });
@@ -159,21 +168,33 @@ test.describe('layout: bottom sheet vs destination card (phone)', () => {
     await expect(card).toBeHidden();
   });
 
-  test('every top-row and strip button can actually be tapped (nothing on top)', async ({ page }) => {
+  test('every top-row and strip button can actually be tapped (nothing on top)', async ({
+    page,
+  }) => {
     await page.goto(CARD_URL);
     await waitReady(page);
-    for (const name of [/sound/i, 'Settings', 'Help and controls', /My classes/, /Quests/, /Progress/]) {
+    for (const name of [
+      /sound/i,
+      'Settings',
+      'Help and controls',
+      /My classes/,
+      /Quests/,
+      /Progress/,
+    ]) {
       const loc = page.getByRole('button', { name }).first();
       const b = (await loc.boundingBox())!;
       const top = await page.evaluate(
-        ([x, y]) => document.elementFromPoint(x!, y!)?.closest('button')?.getAttribute('aria-label') ?? null,
+        ([x, y]) =>
+          document.elementFromPoint(x!, y!)?.closest('button')?.getAttribute('aria-label') ?? null,
         [b.x + b.width / 2, b.y + b.height / 2],
       );
       expect(top, `${String(name)} is covered`).toBe(await loc.getAttribute('aria-label'));
     }
   });
 
-  test('route active: turn HUD sits clear of the top rows and corner controls', async ({ page }) => {
+  test('route active: turn HUD sits clear of the top rows and corner controls', async ({
+    page,
+  }) => {
     await page.goto(CARD_URL);
     await waitReady(page);
     await page.locator('.nav-card').getByRole('button', { name: 'Go' }).tap();
@@ -182,3 +203,53 @@ test.describe('layout: bottom sheet vs destination card (phone)', () => {
     await page.screenshot({ path: 'docs/screenshots/layout-360x740-route.png' });
   });
 });
+
+// Fly mode on touch (MODE-06 / MOB-07): the drone ▲▼ buttons sit clear of every HUD control, on
+// screen, nothing on top of them, and the Jump button is gone while flying.
+for (const vp of [
+  { w: 844, h: 390 },
+  { w: 360, h: 740 },
+  { w: 390, h: 844 },
+  { w: 768, h: 1024 },
+]) {
+  test.describe(`fly mode on touch ${vp.w}×${vp.h}`, () => {
+    test.use({
+      viewport: { width: vp.w, height: vp.h },
+      hasTouch: true,
+      isMobile: true,
+      deviceScaleFactor: 2,
+      userAgent: devices['Pixel 7'].userAgent,
+    });
+
+    test('▲▼ are reachable and overlap nothing; no Jump', async ({ page }) => {
+      await page.goto('/?quality=low&intro=0&tutorial=0&sound=0');
+      await waitReady(page);
+      await page
+        .locator('.mode-btns')
+        .getByRole('button', { name: /fly|drone/i })
+        .tap();
+      const up = page.getByRole('button', { name: 'Up', exact: true });
+      const down = page.getByRole('button', { name: 'Down', exact: true });
+      await expect(up).toBeVisible();
+      await expect(down).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Jump' })).toHaveCount(0);
+      const mine = [(await boxOf('up', up))!, (await boxOf('down', down))!];
+      const others = (await hudBoxes(page)).filter((b) => b.name !== 'jump');
+      for (const b of mine) {
+        expect(b.x).toBeGreaterThanOrEqual(0);
+        expect(b.y).toBeGreaterThanOrEqual(0);
+        expect(b.x + b.w).toBeLessThanOrEqual(vp.w);
+        expect(b.y + b.h).toBeLessThanOrEqual(vp.h);
+        for (const o of others) expect(overlap(b, o), `${b.name} × ${o.name}`).toBe(false);
+        const hit = await page.evaluate(
+          ([x, y]) =>
+            document.elementFromPoint(x!, y!)?.closest('button')?.getAttribute('aria-label') ??
+            null,
+          [b.x + b.w / 2, b.y + b.h / 2],
+        );
+        expect(hit, `${b.name} is covered`).toBe(b.name === 'up' ? 'Up' : 'Down');
+      }
+      await page.screenshot({ path: `docs/screenshots/layout-${vp.w}x${vp.h}-fly.png` });
+    });
+  });
+}
