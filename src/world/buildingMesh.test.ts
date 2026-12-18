@@ -158,6 +158,50 @@ describe('buildBuildingsGeometry', () => {
     }
   });
 
+  it('closes raised slabs (canopies, overhangs) with an underside facing down; ground volumes get none', () => {
+    /** Area (m²) of down-facing triangles at height y, checking each is wound to face down. */
+    const undersideArea = (geo: ReturnType<typeof buildBuildingsGeometry>, y: number) => {
+      const p = geo.getAttribute('position');
+      const n = geo.getAttribute('normal');
+      const idx = geo.getIndex()!;
+      let area = 0;
+      for (let i = 0; i < idx.count; i += 3) {
+        const [a, b, c] = [idx.getX(i), idx.getX(i + 1), idx.getX(i + 2)];
+        if (n.getY(a) > -0.99) continue;
+        expect(p.getY(a)).toBeCloseTo(y, 6);
+        const ux = p.getX(b) - p.getX(a);
+        const uz = p.getZ(b) - p.getZ(a);
+        const vx = p.getX(c) - p.getX(a);
+        const vz = p.getZ(c) - p.getZ(a);
+        const cy = uz * vx - ux * vz; // y of (b − a) × (c − a)
+        expect(cy).toBeLessThan(0); // wound to face down: visible from below
+        area += -cy / 2;
+      }
+      return area;
+    };
+    // `building=roof` 6 m high: a slab from canopyUnderside(6) = 5 m to 6 m above the base (2).
+    const canopy = { ...box('c1', 0, 0, 10, 8, 6, true), buildingType: 'roof' };
+    expect(undersideArea(buildBuildingsGeometry([canopy]), 7)).toBeCloseTo(80 - 4 * 2, 3);
+    // An overhang part (minHeight 4) gets an underside too.
+    const over = box('o1', 0, 0, 10, 10, 12);
+    over.parts = [
+      {
+        outline: [
+          { x: 10, z: 0 },
+          { x: 16, z: 0 },
+          { x: 16, z: 10 },
+          { x: 10, z: 10 },
+        ],
+        holes: [],
+        height: 12,
+        minHeight: 4,
+      },
+    ];
+    expect(undersideArea(buildBuildingsGeometry([over]), 6)).toBeCloseTo(60, 3);
+    // A building on the ground has no down-facing faces.
+    expect(undersideArea(buildBuildingsGeometry([box('g', 0, 0, 10, 10, 12)]), 0)).toBe(0);
+  });
+
   it('puts the roof slightly under the wall tops (parapet) for tall buildings', () => {
     const geo = buildBuildingsGeometry([box('w1', 0, 0, 10, 10, 12)]);
     const p = geo.getAttribute('position');

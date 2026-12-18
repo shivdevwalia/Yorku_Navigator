@@ -157,47 +157,56 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   explicit `postprocessing` 6.39.6 peer; lockfile regenerated. Gzip 1024.7 → 1083.5 kB (vendor-react +20.8 kB, also
   on the 2D path; R3F+drei +16 kB; PostFx chunk +22 kB from `n8ao`, High bloom only). `?debug` draws/tris unchanged
   (Low 30 / 613k, High 34 / 758k). 621 unit tests, 39 e2e.
-- **In flight (2026-12-17, wave 24 — QA fixes, 8 parallel Opus agents in T3 worktrees, PRs to main):** each owns a
-  slice of [QA_REPORT.md](QA_REPORT.md) and its files (ownership list is in each brief; brief preamble kept in the
-  orchestrator session). PR #35 (gpu-check harness) merged first.
-  - A: **merged (#42)**.
-  - B `feat/p9-routes`: navgraph edges through solid buildings (NAV-01/09, MODE-17), no-progress reroute,
-    teleport/Go/`?from=` placement (NAV-02, GAME-11, WALK-01), arrival radius unify (NAV-05, GAME-09/10), NAV-06/12/13.
-  - C: **merged (#39)**.
-  - M: **merged (#36)**.
-  - D: **merged (#38)**.
-  - E: **merged (#37)**.
-  - P: **merged (#40)**.
-  - F: **merged (#41)**.
-  Routes (B, PR #43) is the last open PR. User wants it to work properly over fast: no time-box; when B reports, an
-  independent fresh Opus reviewer reviews the diff and plays many routes on the real GPU (spawn, both stations, Scott,
-  Lassonde, Ross, Teleport/Go) before merge; fixes go back to B or a fix agent.
-  2026-12-18: advisory panel (3 Opus, read-only) unanimously: keep B's approach (offline navgraph clean against the same
-  solid rules as collision), freeze scope, independent review, merge; no handoff/split. B finished (PR #43 ready,
-  head d75ba7a: 0 of 4,851 routes stuck in walker sim, start facing 0° off). Independent reviewer running. Known
-  follow-ups: DB teleport lands 28.5 m out; walkable.ts duplicates RealWorld solid rules (share one predicate);
-  146 connectors >15 m only checked against buildings; route-check.mjs not in CI; NAV-09 detours (spawn→Ross 2.63×).
-  2026-12-18 independent review of #43 (head d75ba7a): **merge after small fixes**. Verified: 833 tests, route-check
-  4,851/0 stuck, 8 bot routes arrive (main got stuck on 3 of them), arrival 6 m feels right, canopies genuine, no
-  connector crosses water/roads. Fix BEFORE merge: (1) Teleport to DB (28.5 m) / TFC (19.5 m) stops outside the
-  arrival radius — `arrivalStandPoint` (src/route/standPoint.ts:113) only tries on-line points; try ±0.6–1.5 m
-  laterally, cap at ARRIVAL_RADIUS−0.5, fallback 3 m point (regression vs main); (2) fly mode: no-progress detector
-  (src/route/tracker.ts:86) fires spurious reroutes — count only in walk/bike. Small, same branch: (3) teleportFacing
-  (routeStore.ts:154) pushes into input.lookYaw → drone view jumps ~66° when teleporting while flying, ignored in
-  overview — pass a yaw in the teleport request applied by CameraRig; (5) gap links up the Pond Road bank are 20–28%
-  slope but step-free — reject links with |Δh| > ~12% of length; (6) "You're here" uses straight-line 12 m — also
-  require short route length. After merge: (4) share/tie RealWorld vs walkable.ts solid rules (test sampling ~50k
-  points); (7) bike follows the walking route incl. steps — plan step-free in bike mode; 34 props lost collision
-  (racks by Vari Hall at (−114,11)…(−96,73) walk-through); canopy underside face; route-check headless in CI; DB door
-  connector hugs the wall (navClean door re-snap needs ~0.6 m clearance).
-  Merge order plan: A and B first (blockers), then others; agents merge origin/main before finishing.
-  2026-12-18 (new orchestrator session; user overrides: Opus subagents, max 4–5 agents at once, `--mute-audio` +
-  `sound=0`, headless preferred): **fix agent launched on `feat/p9-routes`** (T3 thread "#43 review fixes") for
-  review items (1), (2), (3), (5), (6) + DB door 0.6 m clearance, each with a test; then merge main, route-check,
-  push. Orchestrator verifies, then merges #43. Next wave (≤4 parallel, after #43): a. walkable.ts ↔ RealWorld
-  solid rules + route-check in CI + canopy underside; b. bike plans step-free; c. restore 34 prop colliders (shift
-  props off lines), rider pose, Bethune spawn camera; d. NAV-09 detour investigation (report first). Then alone:
-  real-GPU perf re-measure with `scripts/gpu-check.mjs`.
+- **In flight (2026-12-18, wave 25 — follow-ups after #43; 4 parallel Opus agents in T3 worktrees, user caps 4–5 at
+  once; browsers headless + `--mute-audio` + `sound=0`):**
+  - a: **merged (#45)** — solid/walkable rules live only in `src/core/walkable.ts` (`isSolidVolume`, `blocksWalking`,
+    `buildingVolumes`, `buildingSolids`, `footprintBase`), used by routing, RealWorld collision and the building mesh;
+    `src/core/solidParity.test.ts` 50k real points, 0 mismatches (main had 0 too). Routing always ignores
+    `building=shelter`; the game only when props are on. CI job `route-check` (Vite dev server, `--only=sim,facing,
+    links,review --sim-sample=4`, ~1.3k routes, ~4.5 min, parallel to e2e); `walk` group local only. Canopy/overhang
+    slabs have an underside face (no extra draws). 856 tests.
+  - b: **merged (#44)** — bike mode always plans step-free (`avoidsSteps(stepFree, ground)` in routeStore; user's toggle
+    and `?stepfree=` kept), re-plans once on walk↔bike only if needed (`needsReplan`), fly keeps its take-off ground
+    mode; card toggle shows checked/greyed "· always on by bike"; no step-free way → "Get off the bike (B)". SCL/CLH/LAS
+    from spawn: steps 3/3/2 → 0 on bike, original route back on foot. 869 tests. `scripts/bike-route-check.mjs` (live).
+  - c `feat/p9-props-pose`: restore the 34 prop colliders #43 dropped (move props off route lines instead), MODE-14
+    rider pose, Bethune spawn camera (high top-down). Owns `src/world/props/*`, props pipeline/data, `src/player/*`.
+  - d (research, no PR): **done 2026-12-18.** Baseline (coded pairs >60 m, normal mode, 2,380 pairs): p50 1.34, p90
+    1.67, p99 2.81, max 7.76, 14 pairs >3×, 96 >2×. 102 OSM walkways run inside solid footprints (removed by #43).
+    Ranked fixes: (1) **Vari Hall north link** — a 3 m outdoor `addEdges` link from OSM n10187458854 (43.7733367,
+    −79.5033656) to the plaza at (43.7733380, −79.5033253), 0 m inside walls: spawn→Ross 167→89 m (2.63→1.41×),
+    BSB 5.24→1.36×. (2) **Open archways** (`tunnel=building_passage`: Founders w1133817464, Goldfarb w868918934 /
+    w1227932396): max 7.76→4.14, >3× pairs 14→8 (VC↔FC 598→262 m). (3) Fine Arts corridors (CFT/Burton/Accolade W,
+    OSM `highway=corridor`): spawn→CFT 1.74→1.25×. (4) Covered ways inside outlines (Colonnade w96004861, Accolade E,
+    McEwen, Quinlan, grandstand underpass) — need imagery check (arcade vs indoor). (5) York Lanes mall + York Lanes–
+    Student Centre–Vari Hall covered route. (6) Ross spine / Central Square–Ross / Vari Hall–Ross — **inferred, not
+    mapped**: spawn→CSQ 2.23→1.25×. (7) CSQ–Scott/Curtis weak (Ross–Scott is an open elevated terrace, `layer=2`,
+    not joined to ground). All OSM-mapped together: max 3.57, 6 pairs >3×. Remaining: VC↔FC 3.40, MB↔SSB 3.24
+    (McEwen/Schulich share an unlinked door at (336,−55) — check). Recommended: step 1 data-only link (1); step 2
+    `passages` on buildings (open strip below `clear` height is non-solid in `walkBlockingFootprints`; mesh splits
+    the wall + lintel); step 3 (bigger, 2–3 agent-days, needs user OK) `indoor` edge kind with hours + door-to-door
+    fade transition ("Through Vari Hall · 42 m"), dashed ribbon on roof; hollow interiors rejected. Hours: York Lanes
+    M–F 7–24 / weekend 9–17; Fine Arts M–F 6:30–23, weekend 8–20; Student Centre 24/7; Vari Hall/Ross unpublished.
+    Report artefacts (scratch, may be cleared): `C:/Users/shivd/AppData/Local/Temp/claude/92ada6907e9be678/9ce441b8-d0ef-4b8c-8288-b02107dc7ba8/scratchpad/`.
+    Steps 1+2 → agent e (below). Step 3 asked of the user (open question).
+  - e `feat/p9-passages` (launched 2026-12-18): step 1 Vari Hall north `addEdges` link; step 2 `passages` on buildings
+    from OSM `tunnel=building_passage` (Founders, Goldfarb) — non-solid strip below `clear` in walkable.ts, wall split +
+    lintel in the mesh. Owns data-pipeline, buildings/navgraph json, walkable.ts, navClean.ts, buildingMesh/worldData/
+    RealWorld, DATA_FORMAT.md.
+  - Then, alone: real-GPU perf re-measure with `scripts/gpu-check.mjs` (High/Low × day/night) — PR #42 numbers were
+    taken under heavy load.
+- **Wave 24 (QA fixes, 8 Opus agents) — all merged (#35–#43).** Routes (PR #43, merged 2026-12-18, squash af37967):
+  `NavGraph` splits curved edges (no chord corner-cutting); offline walkability step `data-pipeline/src/walkable.ts` →
+  `src/core/navClean.ts` removes navgraph pieces inside solid footprints, rejoins cuts, re-snaps doors (0.6 m wall
+  clearance when possible), synthetic doors, `connector` gap links (rejected if grade > 12%); `building=roof` canopies
+  are raised slabs you walk under (routing + collision); `src/route/standPoint.ts` places/turns the player for Go /
+  Teleport / `?from=` (arrival stand point tries lateral offsets, ≤ ARRIVAL_RADIUS−0.5); `ARRIVAL_RADIUS` = 6 =
+  `VISIT_RADIUS`; "You're here" = ≤12 m straight and ≤20 m by route, with "I'm here" button; no-progress reroute
+  (walk/bike only); teleport camera yaw via snap request in CameraRig (not `input.lookYaw`); invalid deep links show
+  "Couldn't find"; `?to=CLH%20110` room links. Numbers: 853 tests; 4,754 routes 0 through walls (detour p90 1.68,
+  max 7.98); `scripts/route-check.mjs` (live dev app) 4,851 routes / 0 stuck, DB/TFC teleports arrive (3.1/3.2 m),
+  fly 20 s no reroute, teleport-while-flying 0° yaw jump — re-run by the orchestrator on the merged head. Navgraph
+  3,450 nodes / 4,854 edges. Independent Opus reviewer: "merge after small fixes" → fixed by a fix agent, verified.
 - **Wave 24 merged so far:** Fly + bike (PR #36): drone drag/touch look + wheel/pinch dolly (MODE-01); launch glides
   ~16 m behind / 14 m above the player looking down, red map-pin beacon over the player while flying (1 draw); drone
   sub-stepped (≤1/30 s, real-time to ~4 fps); bike S brakes then reverses ≤1.5 m/s, A/D pivot when stopped/pinned;
@@ -334,6 +343,12 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | 24 | QA fixes: HUD/UI/phone | `feat/p9-hud` | [#37](https://github.com/shivdevwalia/Yorku_Navigator/pull/37) | merged 2026-12-18 |
 | 24 | QA fixes: minimap/big map/2D | `feat/p9-maps` | [#40](https://github.com/shivdevwalia/Yorku_Navigator/pull/40) | merged 2026-12-18 |
 | 24 | QA fixes: search/classes/game | `feat/p9-search-game` | [#41](https://github.com/shivdevwalia/Yorku_Navigator/pull/41) | merged 2026-12-18 |
+| 24 | QA fixes: routes (NAV-01 & co) + review fixes | `feat/p9-routes` | [#43](https://github.com/shivdevwalia/Yorku_Navigator/pull/43) | merged 2026-12-18 |
+| 25 | Shared solid rules, route-check in CI, canopy underside | `feat/p9-solid-rules` | [#45](https://github.com/shivdevwalia/Yorku_Navigator/pull/45) | merged 2026-12-18 |
+| 25 | Vari Hall north link + open archways (NAV-09 steps 1–2) | `feat/p9-passages` | — | in progress |
+| 25 | Bike plans step-free | `feat/p9-bike-route` | [#44](https://github.com/shivdevwalia/Yorku_Navigator/pull/44) | merged 2026-12-18 |
+| 25 | Prop colliders, rider pose, Bethune spawn camera | `feat/p9-props-pose` | — | in progress |
+| 25 | NAV-09 pass-through investigation (report only) | — | — | done (report in "In flight") |
 | 22 | Shadow perf: reuse static shadow depth | `feat/p8-shadow-perf` | — | cancelled (not needed for v1) |
 | 7 | Deterministic test suite under load | `feat/p1-test-stability` | [#13](https://github.com/shivdevwalia/Yorku_Navigator/pull/13) | merged |
 
@@ -366,6 +381,9 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 - Roofs: ridges run along each footprint's long axis (terrace rows get ridges along the row); no domes in real data.
 - World known issues: generic buildings are extruded outlines + window shader (landmarks are custom).
 - Now on React 19 + R3F 9 + drei 10 (PR #34); no manual play-through of sound/touch joystick after the upgrade.
+- Routes (#43): buildings are solid (no interiors) → some detours (spawn→Ross 2.63×, 32 of 4,615 routes > 3×) — wave 25 d
+  investigating. 146 connectors > 15 m only checked against buildings. `validate.ts` warns 9 named buildings have an
+  unlinked non-emergency entrance. route-check.mjs needs the dev server (not the build). Prettier drift in 11 files.
 
 ## Remaining work (see IMPLEMENTATION_PLAN.md phases)
 - **Phase 6 — Polish + life:** done (PRs #18–#20, #22).
@@ -390,3 +408,6 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 ## Open questions for the user
 - Archives of Ontario and tennis courts not matched to a building outline (low priority).
 - `?intro=1` currently overrides deep links (agent's choice) — OK?
+- NAV-09 step 3: real routes through buildings (Vari Hall, York Lanes, Student Centre, Fine Arts, Ross/Central Square)
+  as a door-to-door fade transition during opening hours (~2–3 agent-days; Ross/CSQ links are inferred, ideally
+  checked on the ground). Do it for v1, or stop at the Vari Hall link + archways?

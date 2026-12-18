@@ -175,6 +175,12 @@
   height: 18px;
   accent-color: #e31837;
 }
+.nav-toggle:has(input:disabled) {
+  cursor: default;
+}
+.nav-toggle-note {
+  opacity: 0.75;
+}
 .nav-actions {
   display: flex;
   flex-wrap: wrap;

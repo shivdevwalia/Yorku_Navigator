@@ -7,6 +7,7 @@
  */
 import { create } from 'zustand';
 import { useModeStore } from '../modes/modeStore';
+import type { GroundMode } from '../modes/modeTransitions';
 import { usePlayerStore } from '../player/playerStore';
 import { highlightBuilding, useWorldStore } from '../world/worldStore';
 import type { WorldBuilding } from '../world/worldData';
@@ -66,8 +67,13 @@ interface RouteState {
   destination: RouteDestination | null;
   route: StoreRoute | null;
   status: RouteStatus;
-  /** Avoid steps (the "Step-free route" toggle). */
+  /** Avoid steps (the "Step-free route" toggle; the user's choice, kept while biking). */
   stepFree: boolean;
+  /**
+   * Whether `route` (or the failed plan, for `no-route`) was planned avoiding steps. Bikes always
+   * plan step-free (see `avoidsSteps`), so this can be true while `stepFree` is false.
+   */
+  plannedStepFree: boolean;
   /** Friendly explanation when `status` is `no-route`. */
   message: string | null;
   /** The user pressed Go (the card collapses into the live HUD). */
@@ -97,12 +103,32 @@ interface RouteState {
   cancel: () => void;
   /** Plan again from the player's current position (same destination). */
   reroute: () => void;
+  /** The ground mode changed (walk ↔ bike): plan again if the step rule changed. */
+  onGroundModeChange: () => void;
   teleportToDestination: () => void;
   startFlight: () => void;
   stopFlight: () => void;
   setProgress: (p: RouteProgress | null) => void;
   arrive: () => void;
   finishArrival: () => void;
+}
+
+/**
+ * Plan step-free? The user's toggle, or always on a bike: bikes can't ride stairs. Fly keeps the
+ * ground mode it took off from (`ground`), so taking off or landing never changes the route.
+ */
+export function avoidsSteps(stepFree: boolean, ground: GroundMode): boolean {
+  return stepFree || ground === 'bike';
+}
+
+/** Step-free planning for the current toggle and mode. */
+function currentAvoidSteps(stepFree: boolean): boolean {
+  return avoidsSteps(stepFree, useModeStore.getState().ground);
+}
+
+/** True if a route uses stairs (an instruction of kind `steps`). */
+export function routeHasSteps(route: StoreRoute): boolean {
+  return route.steps.some((s) => s.kind === 'steps');
 }
 
 let ctx: NavContext | null | undefined;
@@ -189,7 +215,12 @@ interface Planned {
   approximateEntrance: boolean;
 }
 
-function plan(b: WorldBuilding, stepFree: boolean, place: StartPlace | null): Planned {
+function plan(
+  b: WorldBuilding,
+  stepFree: boolean,
+  place: StartPlace | null,
+  biking = false,
+): Planned {
   const c = getNavContext();
   if (!c) {
     return {
@@ -209,7 +240,9 @@ function plan(b: WorldBuilding, stepFree: boolean, place: StartPlace | null): Pl
   if (!result.ok) {
     let message = failureMessage(result.reason, b.name);
     if (stepFree && result.reason === 'no-path') {
-      message = `No step-free route to ${b.name}. Try turning off "Step-free route".`;
+      message = biking
+        ? `No step-free route to ${b.name} for the bike. Get off the bike (B) to walk there.`
+        : `No step-free route to ${b.name}. Try turning off "Step-free route".`;
     }
     return { route: null, status: 'no-route', message, approximateEntrance: false };
   }
@@ -237,6 +270,7 @@ const idle = {
 export const useRouteStore = create<RouteState>((set, get) => ({
   ...idle,
   stepFree: false,
+  plannedStepFree: false,
   startPlace: null,
   stations: [],
 
@@ -258,7 +292,8 @@ export const useRouteStore = create<RouteState>((set, get) => ({
     const dest = room ? { ...toDestination(b), room } : toDestination(b);
     set({ ...idle, destination: dest, status: 'routing', startPlace });
     highlightBuilding(b.id);
-    const planned = plan(b, stepFree, startPlace);
+    const avoid = currentAvoidSteps(stepFree);
+    const planned = plan(b, avoid, startPlace, avoid && !stepFree);
     routeRuntime.routeVersion++;
     routeRuntime.along = 0;
     const end = planned.route?.polyline.at(-1);
@@ -266,7 +301,7 @@ export const useRouteStore = create<RouteState>((set, get) => ({
       !startPlace &&
       !!end &&
       isHere(playerStart(), { x: end[0], z: end[1] }, planned.route?.length ?? Infinity);
-    set({ ...planned, progress: null, here });
+    set({ ...planned, plannedStepFree: avoid, progress: null, here });
     syncUrl(dest, stepFree, startPlace);
   },
 
@@ -310,10 +345,22 @@ export const useRouteStore = create<RouteState>((set, get) => ({
     if (!destination) return;
     const b = getNavContext()?.byId.get(destination.id);
     if (!b) return;
-    const planned = plan(b, stepFree, get().startPlace);
+    const avoid = currentAvoidSteps(stepFree);
+    const planned = plan(b, avoid, get().startPlace, avoid && !stepFree);
     routeRuntime.routeVersion++;
     routeRuntime.along = 0;
-    set({ ...planned, progress: null });
+    set({ ...planned, plannedStepFree: avoid, progress: null });
+  },
+
+  onGroundModeChange() {
+    const { destination, route, status, stepFree, plannedStepFree, started, flying } = get();
+    if (!destination || status === 'arrived' || status === 'idle') return;
+    if (!needsReplan(currentAvoidSteps(stepFree), plannedStepFree, route, status)) return;
+    // Previewing: plan again like choosing it (keeps the start place and "You're here").
+    // Under way or during a fly-over: plan again in place (the card stays collapsed, the
+    // fly-over keeps going).
+    if (started || flying) get().reroute();
+    else get().setDestination(destination.id, destination.room);
   },
 
   teleportToDestination() {
@@ -360,6 +407,27 @@ export const useRouteStore = create<RouteState>((set, get) => ({
     routeRuntime.routeVersion++;
   },
 }));
+
+/**
+ * Does a route planned with `plannedStepFree` have to be planned again now that step-free is
+ * `wantStepFree`? A route without stairs is already right for a bike, so mounting keeps it (no
+ * reroute); a step-free plan is replanned when stairs are allowed again, as they may be shorter.
+ */
+export function needsReplan(
+  wantStepFree: boolean,
+  plannedStepFree: boolean,
+  route: StoreRoute | null,
+  status: RouteStatus,
+): boolean {
+  if (wantStepFree === plannedStepFree) return false;
+  if (status === 'no-route' || !route) return true;
+  return wantStepFree ? routeHasSteps(route) : true;
+}
+
+// Walk ↔ bike (directly, or by landing from fly on the other one): re-plan for the new step rule.
+useModeStore.subscribe((s, prev) => {
+  if (s.ground !== prev.ground) useRouteStore.getState().onGroundModeChange();
+});
 
 let deepLinkApplied = false;
 

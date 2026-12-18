@@ -21,6 +21,8 @@ export function DestinationCard() {
   const startPlace = useRouteStore((s) => s.startPlace);
   const here = useRouteStore((s) => s.here);
   const mode = useModeStore((s) => s.mode);
+  // Bikes always plan step-free: the toggle shows as on and locked while biking.
+  const bikeForcesStepFree = useModeStore((s) => s.ground) === 'bike';
   const store = useRouteStore.getState();
 
   if (!destination || flying || status === 'arrived') return null;
@@ -62,10 +64,14 @@ export function DestinationCard() {
       <label className="nav-toggle">
         <input
           type="checkbox"
-          checked={stepFree}
+          checked={stepFree || bikeForcesStepFree}
+          disabled={bikeForcesStepFree}
           onChange={(e) => store.setStepFree(e.target.checked)}
         />
-        <span>Step-free route</span>
+        <span>
+          Step-free route
+          {bikeForcesStepFree && <span className="nav-toggle-note"> · always on by bike</span>}
+        </span>
       </label>
 
       <div className="nav-actions">
