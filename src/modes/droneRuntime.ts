@@ -5,10 +5,16 @@ export const drone = {
   /** Vertical intent −1..1 from keys (E/Space up, Q/Ctrl down) or the on-screen buttons. */
   keyUp: 0,
   touchUp: 0,
-  /** Camera ground position and look yaw while active (read-only for the maps). */
+  /**
+   * Read-only for other modules (minimap, hint strip): the drone camera's position (metres, local
+   * frame), look yaw (forward on the ground = (−sin yaw, −cos yaw), like the orbit camera) and
+   * horizontal speed (m/s). Valid while `active`.
+   */
   x: 0,
+  y: 0,
   z: 0,
   yaw: 0,
+  speed: 0,
 };
 
 export function verticalIntent(): number {

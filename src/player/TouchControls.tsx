@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { LOOK_SENSITIVITY, input, joystick, mergeMoveInput, pressJump, releaseJump } from './input';
+import { useModeStore } from '../modes/modeStore';
 import './player.css';
 
 const JOY_RADIUS = 56; // px: knob travel from the base centre
@@ -15,6 +16,10 @@ export function TouchControls() {
   const stickOrigin = useRef({ x: 0, y: 0 });
   const looks = useRef(new Map<number, { x: number; y: number }>());
   const pinchDist = useRef<number | null>(null);
+  const mode = useModeStore((st) => st.mode); // no Jump while flying the drone
+  useEffect(() => {
+    if (mode === 'fly') releaseJump(); // the button unmounts mid-press
+  }, [mode]);
 
   useEffect(
     () => () => {
@@ -123,20 +128,22 @@ export function TouchControls() {
           <div className="joy-knob" style={{ left: stick.kx, top: stick.ky }} />
         </>
       )}
-      <button
-        type="button"
-        className="jump-button"
-        aria-label="Jump"
-        onPointerDown={(e) => {
-          e.stopPropagation();
-          e.currentTarget.setPointerCapture(e.pointerId);
-          pressJump();
-        }}
-        onPointerUp={releaseJump}
-        onPointerCancel={releaseJump}
-      >
-        Jump
-      </button>
+      {mode !== 'fly' && (
+        <button
+          type="button"
+          className="jump-button"
+          aria-label="Jump"
+          onPointerDown={(e) => {
+            e.stopPropagation();
+            e.currentTarget.setPointerCapture(e.pointerId);
+            pressJump();
+          }}
+          onPointerUp={releaseJump}
+          onPointerCancel={releaseJump}
+        >
+          Jump
+        </button>
+      )}
     </div>
   );
 }
