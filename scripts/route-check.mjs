@@ -3,7 +3,7 @@
 //
 //   export PATH="/c/Program Files/nodejs:$PATH"
 //   npx vite --port 4412 --strictPort            # in another shell; open it once so deps are optimised
-//   node scripts/route-check.mjs --base=http://localhost:4412 [--headed=1] [--only=sim,facing,walk,links]
+//   node scripts/route-check.mjs --base=http://localhost:4412 [--headed=1] [--only=sim,facing,walk,links,review]
 //
 // Checks (each prints a JSON line; exit code 1 if any fails):
 //   sim     every route between coded buildings (both step modes), started where "Go" puts the player,
@@ -14,6 +14,9 @@
 //           must arrive, never stand inside a wall, no reroutes.
 //   links   ?to=BSB Teleport lands outside the walls and arrives; ?to=zzzz&from=QQQ shows "Couldn't find"
 //           and cleans the URL; ?to=CLH%20110 routes to room 110 of Curtis.
+//   review  #43 review fixes: Teleport to DB and TFC (door links along a wall) arrives; flying the drone
+//           with a route and a movement key held for 20 s never reroutes; Teleport while flying does
+//           not turn the drone view.
 // Every URL gets sound=0 and the browser is muted. Headless by default (SwiftShader); --headed=1 uses the GPU.
 import { chromium } from '@playwright/test';
 
@@ -23,7 +26,7 @@ const arg = (name, fallback) => {
 };
 const base = arg('base', 'http://localhost:4412');
 const headed = arg('headed', '0') === '1';
-const only = new Set(arg('only', 'sim,facing,walk,links').split(','));
+const only = new Set(arg('only', 'sim,facing,walk,links,review').split(','));
 const COMMON = 'intro=0&tutorial=0&quality=low&time=12:00&sound=0';
 
 const browser = await chromium.launch({
@@ -342,6 +345,85 @@ if (only.has('links')) {
       : seen?.dest === 'CLH room 110';
     report(`link ?${q}`, ok, seen ?? {});
   }
+}
+
+// ---- review ------------------------------------------------------------------------------------
+if (only.has('review')) {
+  for (const code of ['DB', 'TFC']) {
+    await load(`to=${code}`);
+    await callStore('teleportToDestination');
+    await page.waitForTimeout(1500);
+    const r = await page.evaluate(async () => {
+      const rs = await import('/src/route/routeStore.ts');
+      const ps = await import('/src/player/playerStore.ts');
+      const s = rs.useRouteStore.getState();
+      const p = ps.usePlayerStore.getState().position;
+      const end = s.route?.polyline.at(-1);
+      return {
+        status: s.status,
+        fromDoor: end ? +Math.hypot(p.x - end[0], p.z - end[1]).toFixed(1) : null,
+        depth: rs.getNavContext().solids.depth(p.x, p.z),
+      };
+    });
+    report(`teleport ?to=${code}`, r.status === 'arrived' && r.depth === 0, r);
+  }
+
+  // Fly with a route, holding W for 20 s: the character stands still, which must not count as stuck.
+  await load('to=SCL');
+  await callStore('start');
+  await page.waitForTimeout(500);
+  const fly = await page.evaluate(async () => {
+    const ms = await import('/src/modes/modeStore.ts');
+    const { input } = await import('/src/player/input.ts');
+    const { routeRuntime } = await import('/src/route/runtime.ts');
+    const { drone } = await import('/src/modes/droneRuntime.ts');
+    ms.useModeStore.getState().dispatch('toggleFly');
+    await new Promise((r) => setTimeout(r, 1500));
+    const v0 = routeRuntime.routeVersion;
+    const keys = [
+      [0, 1],
+      [1, 0],
+      [0, -1],
+      [-1, 0],
+    ];
+    for (let i = 0; i < 20; i++) {
+      [input.moveX, input.moveY] = keys[i % 4];
+      await new Promise((r) => setTimeout(r, 1000));
+    }
+    input.moveX = 0;
+    input.moveY = 0;
+    return {
+      mode: ms.useModeStore.getState().mode,
+      droneActive: drone.active,
+      reroutes: routeRuntime.routeVersion - v0,
+    };
+  });
+  report(
+    'fly 20 s with keys: no reroute',
+    fly.mode === 'fly' && fly.droneActive && fly.reroutes === 0,
+    fly,
+  );
+
+  // Still flying: Teleport must not swing the drone view.
+  const tpFly = await page.evaluate(async () => {
+    const rs = await import('/src/route/routeStore.ts');
+    const ms = await import('/src/modes/modeStore.ts');
+    const { drone } = await import('/src/modes/droneRuntime.ts');
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    await wait(1000);
+    const y0 = drone.yaw;
+    rs.useRouteStore.getState().teleportToDestination();
+    await wait(1500);
+    const y1 = drone.yaw;
+    const jump = Math.abs(Math.atan2(Math.sin(y1 - y0), Math.cos(y1 - y0)));
+    ms.useModeStore.getState().dispatch('exitFly');
+    await wait(2500);
+    return {
+      yawJumpDeg: +((jump * 180) / Math.PI).toFixed(1),
+      statusAfterLanding: rs.useRouteStore.getState().status,
+    };
+  });
+  report('teleport while flying: no drone yaw jump', tpFly.yawJumpDeg < 2, tpFly);
 }
 
 report('page errors', errors.length === 0, { errors });
