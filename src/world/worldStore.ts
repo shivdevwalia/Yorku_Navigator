@@ -1,3 +1,4 @@
+import { PLAYER_RADIUS } from '../player/movement';
 import { create } from 'zustand';
 import { isShelterBox } from './props/shelterBoxes';
 import { RealWorld } from './RealWorld';
@@ -85,9 +86,16 @@ export const useWorldStore = create<WorldState>((set, get) => ({
       const data = await loadWorldData((progress, label) => set({ progress, label }));
       // Prop placement pulls in three.js helpers: import it lazily so it lands in the 3D chunks
       // (downloaded in parallel with the data) instead of the first-paint bundle.
-      const [{ propColliders }, { getPropSet, propsDisabled }] = await Promise.all([
+      const [
+        { awningColliders, dropBlocking, propColliders, treeCanopies, treeColliders },
+        { getPropSet, propsDisabled },
+        { placeTrees },
+        { planEntrances },
+      ] = await Promise.all([
         import('./props/propColliders'),
         import('./props/propSet'),
+        import('./treePlacement'),
+        import('./entrances/placement'),
       ]);
       const propsOn = !propsDisabled();
       // With props on, shelter props (and their back-wall colliders) replace the OSM shelter boxes.
@@ -100,8 +108,30 @@ export const useWorldStore = create<WorldState>((set, get) => ({
           bottom: p.minHeight > 0 ? b.base + p.minHeight : undefined,
         })),
       );
-      if (propsOn) solids.push(...propColliders(getPropSet(data))); // lamp posts, shelter walls
+      const propSolids = propsOn ? propColliders(getPropSet(data)) : []; // lamps, shelters, benches, racks, bins, signs
+      // Same deterministic placement as the tree meshes: trunks collide, canopies steer the camera.
+      const trees = placeTrees({
+        points: data.trees.points,
+        woods: data.trees.woods,
+        buildings: data.buildings,
+        paths: data.paths,
+        terrain: data.terrain,
+      });
+      // Props and trunks never block a walkway centreline, a navgraph node or a door.
+      const keepClear = {
+        paths: data.paths,
+        points: [...data.navNodes, ...data.buildings.flatMap((b) => b.entrances)],
+      };
+      solids.push(
+        ...dropBlocking([...propSolids, ...treeColliders(trees)], keepClear, PLAYER_RADIUS),
+      );
+      // Door awnings (same plan as the drawn doors) stop the camera, not the player.
+      const doors = planEntrances(data.buildings, {
+        heightAt: (x, z) => data.terrain.heightAt(x, z),
+      });
+      solids.push(...awningColliders(doors.doors));
       const world = new RealWorld(data.terrain, solids);
+      world.setCanopies(treeCanopies(trees));
       // `?from=` (a code, name, nickname or station) starts the player at that place (default: Vari Hall).
       const fromQuery = parseDeepLink(window.location.search).from;
       const fromPlace = fromQuery ? await resolveFrom(fromQuery, data.buildings) : null;

@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { joystick, keyboard, mergeMoveInput, pressJump, releaseJump } from './input';
+import { joystick, keyboard, mergeMoveInput, onInputClear, pressJump, releaseJump } from './input';
 import { currentMode } from '../modes/modeStore';
 import { usePlayerStore } from './playerStore';
 
@@ -14,12 +14,20 @@ const KEY_DIRS: Record<string, 'up' | 'down' | 'left' | 'right'> = {
   ArrowRight: 'right',
 };
 
-/** Debug "turbo" multiplier toggled with the T key, for crossing the campus quickly while testing. */
+/** Debug "turbo" multiplier toggled with the T key (only with `?debug`), for testing. */
 const TURBO = 3;
 
-/** Wires WASD / arrow keys, Shift (run), Space (jump) and T (turbo) into the shared input state. */
+function debugEnabled(): boolean {
+  return typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('debug');
+}
+
+/**
+ * Wires WASD / arrow keys, Shift (run) and Space (jump) into the shared input state (plus T for
+ * turbo with `?debug`). Focus moving into a dialog or a text field stops the character.
+ */
 export function useKeyboard(): void {
   useEffect(() => {
+    const debug = debugEnabled();
     const down = new Set<'up' | 'down' | 'left' | 'right'>();
 
     const refresh = () => {
@@ -50,7 +58,7 @@ export function useKeyboard(): void {
       } else if (e.code === 'Space') {
         e.preventDefault();
         if (!e.repeat) pressJump();
-      } else if (e.code === 'KeyT' && !e.repeat) {
+      } else if (debug && e.code === 'KeyT' && !e.repeat) {
         const s = usePlayerStore.getState();
         s.setSpeedMultiplier(s.speedMultiplier === 1 ? TURBO : 1);
       }
@@ -76,13 +84,31 @@ export function useKeyboard(): void {
       refresh();
     };
 
+    // A dialog (help, settings …) or a text field (search) took focus: stop walking.
+    const onFocusIn = (e: FocusEvent) => {
+      const t = e.target;
+      if (!(t instanceof HTMLElement)) return;
+      const typing = t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName);
+      if (typing || t.closest('[aria-modal="true"], [role="dialog"]')) {
+        reset();
+        joystick.x = 0;
+        joystick.y = 0;
+        joystick.run = false;
+        mergeMoveInput();
+      }
+    };
+
+    const offClear = onInputClear(() => down.clear());
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
     window.addEventListener('blur', reset);
+    window.addEventListener('focusin', onFocusIn);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', reset);
+      window.removeEventListener('focusin', onFocusIn);
+      offClear();
       reset();
       joystick.x = 0;
       joystick.y = 0;

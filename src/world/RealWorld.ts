@@ -1,4 +1,10 @@
-import { makeObstacle, moveCircle, pointInObstacle, segmentSolidIntervals } from './collision';
+import {
+  makeObstacle,
+  moveCircle,
+  nearestFreePoint,
+  pointInObstacle,
+  segmentSolidIntervals,
+} from './collision';
 import type { Obstacle } from './collision';
 import { DynamicObstacles } from './dynamicObstacles';
 import { SpatialGrid } from './spatialGrid';
@@ -22,6 +28,14 @@ export interface SolidBuilding {
   bottom?: number;
 }
 
+/** A tree canopy for the camera: a sphere (centre and radius, metres, same frame). */
+export interface Canopy {
+  x: number;
+  y: number;
+  z: number;
+  r: number;
+}
+
 /** Buildings lower than this (bus shelters, sheds, canopies) do not block the player or camera. */
 export const MIN_SOLID_HEIGHT = 2.2;
 
@@ -38,6 +52,8 @@ export class RealWorld implements WorldQuery {
   private readonly scratch: number[] = [];
   /** Moving obstacles (buses, cars), updated every frame by the ambient-life layer. */
   readonly dynamic = new DynamicObstacles();
+  private canopies: readonly Canopy[] = [];
+  private canopyGrid: SpatialGrid | null = null;
 
   constructor(
     private readonly terrain: Terrain,
@@ -60,6 +76,60 @@ export class RealWorld implements WorldQuery {
     }
     this.grid = new SpatialGrid(this.obstacles.length, cellSize);
     this.obstacles.forEach((o, i) => this.grid.insert(i, o.minX, o.minZ, o.maxX, o.maxZ));
+  }
+
+  /** Tree canopies the camera should not sit inside or look through (see `canopyObstruction`). */
+  setCanopies(canopies: readonly Canopy[]): void {
+    this.canopies = canopies;
+    const grid = new SpatialGrid(canopies.length, 16);
+    canopies.forEach((c, i) => grid.insert(i, c.x - c.r, c.z - c.r, c.x + c.r, c.z + c.r));
+    this.canopyGrid = canopies.length > 0 ? grid : null;
+  }
+
+  canopyObstruction(from: Vec3, to: Vec3): number | null {
+    const grid = this.canopyGrid;
+    if (!grid) return null;
+    const dx = to.x - from.x;
+    const dy = to.y - from.y;
+    const dz = to.z - from.z;
+    const len2 = dx * dx + dy * dy + dz * dz;
+    if (len2 < 1e-12) return null;
+    const ids = grid.query(
+      Math.min(from.x, to.x),
+      Math.min(from.z, to.z),
+      Math.max(from.x, to.x),
+      Math.max(from.z, to.z),
+      ((this.scratch.length = 0), this.scratch),
+    );
+    let best = Infinity;
+    for (const i of ids) {
+      const c = this.canopies[i]!;
+      // Ray–sphere: |from + t·d − c|² = r², t in [0, 1].
+      const fx = from.x - c.x;
+      const fy = from.y - c.y;
+      const fz = from.z - c.z;
+      const b = fx * dx + fy * dy + fz * dz;
+      const cc = fx * fx + fy * fy + fz * fz - c.r * c.r;
+      if (cc <= 0) {
+        best = 0; // the pivot itself is inside a canopy: nothing to avoid
+        continue;
+      }
+      const disc = b * b - len2 * cc;
+      if (disc < 0) continue;
+      const t = (-b - Math.sqrt(disc)) / len2;
+      if (t >= 0 && t <= 1 && t < best) best = t;
+    }
+    if (best === 0) return null;
+    return best === Infinity ? null : best * Math.sqrt(len2);
+  }
+
+  /** Nearest spot clear of every walk-blocking footprint, or null if `p` is already clear. */
+  nearestFree(p: Vec2, radius: number): Vec2 | null {
+    const m = 90;
+    const ids = this.grid.query(p.x - m, p.z - m, p.x + m, p.z + m, []);
+    const blockers = ids.filter((i) => this.walkBlockers[i]).map((i) => this.obstacles[i]!);
+    if (blockers.length === 0) return null;
+    return nearestFreePoint(p, radius, blockers);
   }
 
   groundHeight(x: number, z: number): number {

@@ -245,7 +245,7 @@ function Confetti() {
       return;
     }
     m.visible = true;
-    const dt = Math.min(delta, 0.05);
+    const dt = Math.min(delta, 0.25); // real-time down to 4 fps
     s.age += dt;
     const pos = geometry.getAttribute('position') as THREE.BufferAttribute;
     const t = state.clock.elapsedTime;

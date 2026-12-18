@@ -163,8 +163,7 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   - A: **merged (#42)**.
   - B `feat/p9-routes`: navgraph edges through solid buildings (NAV-01/09, MODE-17), no-progress reroute,
     teleport/Go/`?from=` placement (NAV-02, GAME-11, WALK-01), arrival radius unify (NAV-05, GAME-09/10), NAV-06/12/13.
-  - C `feat/p9-walking`: dt sub-stepping (PERF-02), faster walk, prop/tree colliders (WALK-02), push-out (WALK-03),
-    camera too close / canopy / awning / roof (NAV-03, MODE-16, WALK-04, WORLD-05/06), WALK-07/10/11/12, MOB-16/17.
+  - C: **merged (#39)**.
   - M: **merged (#36)**.
   - D: **merged (#38)**.
   - E `feat/p9-hud`: px→rem Large text (UI-02), landscape card (MOB-01), tap targets, skip pill, Settings/Help/picker
@@ -213,6 +212,17 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   HUD. `THREE.Clock` warning (from R3F 9) filtered. Night darker (moon/sky dimmed). No-WebGL → 2D without loading 3D
   chunks. Timings taken with CPU at 100% from other agents — re-measure alone later. Screenshots
   `docs/screenshots/p9-render-*.jpg`.
+  Walking (PR #39): player/bike sub-stepped (≤1/30 s, real-time to ~4 fps; gaps >0.25 s cut); camera/intro/fly/life/
+  ribbon cap dt at 0.25 s. Walk = 2.6 m/s jog, Shift 5 m/s (run anim slowed to match); touch run at 60% stick, stick
+  turns gold. Colliders for benches, racks, bins, stop signs, tree trunks (block player, not camera; 15 of ~2,500 that
+  would block walkways/doors left out; tested on real data). Push-out of footprints on spawn/teleport. Camera checks
+  head+knee lines, rises over obstacles before pulling in, fades the character within ~2.6 m; canopies, awnings and
+  shelter roofs block the camera only (fixes Ross/MODE-18 slab). `T` turbo only with `?debug`; no context menu on
+  right-drag; radius 0.45 m; held keys cleared when focus enters a dialog/text field (`clearMovementInput()` in
+  `src/player/input.ts`); joystick clamped on screen; 2nd finger <350 ms = pinch. Follow-ups: Bethune spawn now a high
+  top-down view (character small); bare winter canopies still count for the camera; first fade recompiles a shader
+  (one stutter); 2D collision (tree under a bridge blocks the deck). Merged after a local typecheck + 786 unit tests on
+  main+#39.
 - **Was in flight before:** URGENT render fix (`feat/p8-render-fix`, wave 23): user's first real-GPU run (Iris Xe, prod build) showed a
   black 3D canvas, glitches, very slow walking, 3D labels overlapping the top bar. Agent bisects #32/#33 (MSAA)/#34
   (React 19 / postprocessing 3) on the real GPU and fixes. Shadow-perf agent cancelled (user: not needed for v1).
@@ -283,7 +293,7 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | 23 | Diagnose black screen / slow walk / label overlap on real GPU | `feat/p8-render-fix` | [#35](https://github.com/shivdevwalia/Yorku_Navigator/pull/35) | merged 2026-12-17 (`scripts/gpu-check.mjs` only; diagnosis in PR body + QA_REPORT.md) |
 | 24 | QA fixes: render/perf | `feat/p9-render-perf` | [#42](https://github.com/shivdevwalia/Yorku_Navigator/pull/42) | merged 2026-12-18 |
 | 24 | QA fixes: routes through buildings | `feat/p9-routes` | — | in progress |
-| 24 | QA fixes: walking/camera/collision | `feat/p9-walking` | — | in progress |
+| 24 | QA fixes: walking/camera/collision | `feat/p9-walking` | [#39](https://github.com/shivdevwalia/Yorku_Navigator/pull/39) | merged 2026-12-18 |
 | 24 | QA fixes: fly + bike | `t3/fly-bike-mode-fixes` | [#36](https://github.com/shivdevwalia/Yorku_Navigator/pull/36) | merged 2026-12-18 |
 | 24 | QA fixes: trees, labels, world visuals | `t3/world-visuals` | [#38](https://github.com/shivdevwalia/Yorku_Navigator/pull/38) | merged 2026-12-18 |
 | 24 | QA fixes: HUD/UI/phone | `feat/p9-hud` | — | in progress |

@@ -12,6 +12,7 @@ import {
   dampAngle,
   stepVelocity,
   stepVertical,
+  subSteps,
   targetVelocity,
 } from './movement';
 import { usePlayerStore } from './playerStore';
@@ -55,11 +56,15 @@ export function PlayerController({ world, spawn = { x: 0, z: 0 } }: Props) {
     grounded: true,
     heading: usePlayerStore.getState().heading,
   });
+  /** Check the spawn (and every teleport) for a position inside a solid footprint. */
+  const pendingUnstick = useRef(true);
 
   useFrame((_, delta) => {
     if (useViewStore.getState().mode === 'overview') return; // character stands still while viewing the overview
-    const dt = Math.min(delta, 1 / 20); // avoid huge steps after a tab switch
-    if (dt <= 0) return;
+    // Slow frames are simulated in several short steps so movement stays real-time (and collision
+    // stable) down to ~4 fps; only gaps longer than MAX_FRAME_TIME (tab switches) are cut short.
+    const { count, dt } = subSteps(delta);
+    if (count === 0) return;
     const s = sim.current;
     const tp = teleport.request;
     if (tp) {
@@ -67,11 +72,22 @@ export function PlayerController({ world, spawn = { x: 0, z: 0 } }: Props) {
       teleport.request = null;
       s.x = tp.x;
       s.z = tp.z;
-      s.y = world.groundHeight(tp.x, tp.z);
       s.vx = s.vz = s.vy = 0;
       s.grounded = true;
       s.heading = tp.heading;
       teleport.cameraSnap = true;
+      pendingUnstick.current = true;
+    }
+    if (pendingUnstick.current) {
+      // Never start inside a solid footprint (bad teleport target, "Start here", spawn): step out
+      // to the nearest free spot.
+      pendingUnstick.current = false;
+      const free = world.nearestFree?.({ x: s.x, z: s.z }, PLAYER_RADIUS);
+      if (free) {
+        s.x = free.x;
+        s.z = free.z;
+      }
+      s.y = world.groundHeight(s.x, s.z);
     }
     if (flight.active) return; // standing still while the fly-over camera is away
     const modeState = useModeStore.getState();
@@ -134,45 +150,54 @@ export function PlayerController({ world, spawn = { x: 0, z: 0 } }: Props) {
       return;
     }
     if (mode === 'bike' && bike.current) {
-      const b0 = bike.current;
-      const ahead = world.groundHeight(
-        b0.x + Math.sin(b0.heading) * 1.5,
-        b0.z + Math.cos(b0.heading) * 1.5,
-      );
-      const slope = (ahead - world.groundHeight(b0.x, b0.z)) / 1.5;
-      const b1 = stepBike(
-        b0,
-        { steer: -input.moveX, throttle: input.moveY, boost: input.run },
-        dt,
-        slope,
-      );
-      const commanded = Math.hypot(b1.x - b0.x, b1.z - b0.z);
-      const next = world.resolveCollision({ x: b0.x, z: b0.z }, { x: b1.x, z: b1.z }, BIKE_RADIUS);
-      const actual = Math.hypot(next.x - b0.x, next.z - b0.z);
-      b1.speed = applyCollisionLoss(b1.speed, commanded, actual);
-      b1.x = next.x;
-      b1.z = next.z;
-      bike.current = b1;
-      s.x = b1.x;
-      s.z = b1.z;
-      s.heading = b1.heading;
-      s.vx = Math.sin(b1.heading) * b1.speed;
-      s.vz = Math.cos(b1.heading) * b1.speed;
-      const vert = stepVertical(
-        { y: s.y, vy: s.vy, grounded: s.grounded },
-        world.groundHeight(s.x, s.z),
-        false,
-        dt,
-        0.6,
-      );
-      s.y = vert.y;
-      s.vy = vert.vy;
-      s.grounded = vert.grounded;
+      for (let i = 0; i < count; i++) {
+        const b0 = bike.current;
+        const ahead = world.groundHeight(
+          b0.x + Math.sin(b0.heading) * 1.5,
+          b0.z + Math.cos(b0.heading) * 1.5,
+        );
+        const slope = (ahead - world.groundHeight(b0.x, b0.z)) / 1.5;
+        const b1 = stepBike(
+          b0,
+          { steer: -input.moveX, throttle: input.moveY, boost: input.run },
+          dt,
+          slope,
+        );
+        const commanded = Math.hypot(b1.x - b0.x, b1.z - b0.z);
+        const next = world.resolveCollision(
+          { x: b0.x, z: b0.z },
+          { x: b1.x, z: b1.z },
+          BIKE_RADIUS,
+        );
+        const actual = Math.hypot(next.x - b0.x, next.z - b0.z);
+        b1.speed = applyCollisionLoss(b1.speed, commanded, actual);
+        b1.x = next.x;
+        b1.z = next.z;
+        bike.current = b1;
+        s.x = b1.x;
+        s.z = b1.z;
+        s.heading = b1.heading;
+        s.vx = Math.sin(b1.heading) * b1.speed;
+        s.vz = Math.cos(b1.heading) * b1.speed;
+        const vert = stepVertical(
+          { y: s.y, vy: s.vy, grounded: s.grounded },
+          world.groundHeight(s.x, s.z),
+          false,
+          dt,
+          0.6,
+        );
+        s.y = vert.y;
+        s.vy = vert.vy;
+        s.grounded = vert.grounded;
+      }
+      const b1 = bike.current;
       bikeView.lean = b1.lean;
       bikeView.pedal = b1.pedal;
       bikeView.steer = b1.steer;
       // Pedalling legs: walk cycle while moving, idle when stopped.
-      anim.current.speed = b1.speed > 0.4 ? Math.min(1.7, 0.6 + b1.speed * 0.25) : 0;
+      // Reversing reports a negative speed: pedal (backwards) all the same.
+      const pedalSpeed = Math.abs(b1.speed);
+      anim.current.speed = pedalSpeed > 0.4 ? Math.min(1.7, 0.6 + pedalSpeed * 0.25) : 0;
       anim.current.grounded = s.grounded;
       anim.current.vy = s.vy;
       if (rider.current) {
@@ -207,49 +232,53 @@ export function PlayerController({ world, spawn = { x: 0, z: 0 } }: Props) {
       cameraState.yaw,
       speedMultiplier,
     );
-    const v = stepVelocity({ x: s.vx, z: s.vz }, target, dt, s.grounded);
+    const targetSpeed = Math.hypot(target.x, target.z);
+    let speed = Math.hypot(s.vx, s.vz);
+    for (let i = 0; i < count; i++) {
+      const v = stepVelocity({ x: s.vx, z: s.vz }, target, dt, s.grounded);
 
-    // Move and collide (the world slides us along walls), then use the real displacement as velocity
-    // so we don't build up speed against a wall.
-    const next = world.resolveCollision(
-      { x: s.x, z: s.z },
-      { x: s.x + v.x * dt, z: s.z + v.z * dt },
-      PLAYER_RADIUS,
-    );
-    s.vx = (next.x - s.x) / dt;
-    s.vz = (next.z - s.z) / dt;
-    // Never report more than the commanded velocity (collision push-out can add a little).
-    const cap = Math.hypot(v.x, v.z);
-    const real = Math.hypot(s.vx, s.vz);
-    if (real > cap && real > 1e-6) {
-      s.vx *= cap / real;
-      s.vz *= cap / real;
-    }
-    s.x = next.x;
-    s.z = next.z;
+      // Move and collide (the world slides us along walls), then use the real displacement as
+      // velocity so we don't build up speed against a wall.
+      const next = world.resolveCollision(
+        { x: s.x, z: s.z },
+        { x: s.x + v.x * dt, z: s.z + v.z * dt },
+        PLAYER_RADIUS,
+      );
+      s.vx = (next.x - s.x) / dt;
+      s.vz = (next.z - s.z) / dt;
+      // Never report more than the commanded velocity (collision push-out can add a little).
+      const cap = Math.hypot(v.x, v.z);
+      const real = Math.hypot(s.vx, s.vz);
+      if (real > cap && real > 1e-6) {
+        s.vx *= cap / real;
+        s.vz *= cap / real;
+      }
+      s.x = next.x;
+      s.z = next.z;
 
-    // Vertical: jump (with a short input buffer) and terrain following.
-    const now = performance.now();
-    const wantsJump = now - input.jumpPressedAt < JUMP_BUFFER_MS || input.jumpHeld;
-    const wasGrounded = s.grounded;
-    const vert = stepVertical(
-      { y: s.y, vy: s.vy, grounded: s.grounded },
-      world.groundHeight(s.x, s.z),
-      wantsJump && s.grounded,
-      dt,
-    );
-    if (wasGrounded && !vert.grounded && vert.vy > 0) {
-      anim.current.jumpCount++;
-      input.jumpPressedAt = -Infinity; // consume the buffered press
-    }
-    s.y = vert.y;
-    s.vy = vert.vy;
-    s.grounded = vert.grounded;
+      // Vertical: jump (with a short input buffer) and terrain following.
+      const now = performance.now();
+      const wantsJump = now - input.jumpPressedAt < JUMP_BUFFER_MS || input.jumpHeld;
+      const wasGrounded = s.grounded;
+      const vert = stepVertical(
+        { y: s.y, vy: s.vy, grounded: s.grounded },
+        world.groundHeight(s.x, s.z),
+        wantsJump && s.grounded,
+        dt,
+      );
+      if (wasGrounded && !vert.grounded && vert.vy > 0) {
+        anim.current.jumpCount++;
+        input.jumpPressedAt = -Infinity; // consume the buffered press
+      }
+      s.y = vert.y;
+      s.vy = vert.vy;
+      s.grounded = vert.grounded;
 
-    // Face the direction we are trying to move (not the sliding direction), smoothly.
-    const speed = Math.hypot(s.vx, s.vz);
-    if (Math.hypot(target.x, target.z) > 0.05 && speed > 0.1) {
-      s.heading = dampAngle(s.heading, Math.atan2(target.x, target.z), TURN_RATE, dt);
+      // Face the direction we are trying to move (not the sliding direction), smoothly.
+      speed = Math.hypot(s.vx, s.vz);
+      if (targetSpeed > 0.05 && speed > 0.1) {
+        s.heading = dampAngle(s.heading, Math.atan2(target.x, target.z), TURN_RATE, dt);
+      }
     }
 
     const g = group.current;

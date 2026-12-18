@@ -50,3 +50,37 @@ export function consumeLook(): { yaw: number; pitch: number; zoom: number } {
 }
 
 export const LOOK_SENSITIVITY = 0.0055; // radians per pixel
+
+const clearListeners = new Set<() => void>();
+
+/** Register a callback run by `clearMovementInput` (the keyboard hook forgets its held keys). */
+export function onInputClear(fn: () => void): () => void {
+  clearListeners.add(fn);
+  return () => clearListeners.delete(fn);
+}
+
+/**
+ * Stop all movement: forget held keys, the joystick, run and jump. Call it when a modal, menu or
+ * text field takes over the keyboard (the keyboard hook also does this itself when focus moves
+ * into a dialog or a text field), so the character doesn't keep walking behind it.
+ */
+export function clearMovementInput(): void {
+  keyboard.x = 0;
+  keyboard.y = 0;
+  keyboard.run = false;
+  joystick.x = 0;
+  joystick.y = 0;
+  joystick.run = false;
+  input.jumpHeld = false;
+  input.jumpPressedAt = -Infinity;
+  mergeMoveInput();
+  for (const fn of clearListeners) fn();
+}
+
+/** Set the touch joystick intent (x right, y forward, each −1..1) and merge it into `input`. */
+export function setJoystick(x: number, y: number, run: boolean): void {
+  joystick.x = x;
+  joystick.y = y;
+  joystick.run = run;
+  mergeMoveInput();
+}

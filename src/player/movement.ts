@@ -1,10 +1,37 @@
 /** Pure movement helpers for the third-person controller (no Three.js, no React). */
 
-/** Realistic campus speeds, metres per second. */
-export const WALK_SPEED = 1.4;
-export const RUN_SPEED = 4;
-/** Collision radius of the player, metres. */
-export const PLAYER_RADIUS = 0.4;
+/**
+ * Game speeds, metres per second: the default pace is a brisk jog (a real walk at 1.4 m/s made
+ * crossing campus take ~15 min), Shift runs. Route time estimates still use a real walking pace
+ * (`core/route.ts`).
+ */
+export const WALK_SPEED = 2.6;
+export const RUN_SPEED = 5;
+/** Collision radius of the player, metres (wide enough that the arms stay out of walls). */
+export const PLAYER_RADIUS = 0.45;
+
+/** Largest simulation step (s): slower frames are split into sub-steps of at most this. */
+export const MAX_SIM_STEP = 1 / 30;
+/**
+ * Longest frame (s) that is simulated in real time. Longer gaps (tab switches, compile stalls)
+ * are cut to this so the player never jumps far in one frame; movement stays real-time down to 4 fps.
+ */
+export const MAX_FRAME_TIME = 0.25;
+
+/**
+ * Split a frame's `delta` into `count` equal sub-steps of `dt` seconds each, at most `maxStep`
+ * long, after clamping the frame to `maxFrame`. Returns count 0 for a non-positive delta.
+ */
+export function subSteps(
+  delta: number,
+  maxStep = MAX_SIM_STEP,
+  maxFrame = MAX_FRAME_TIME,
+): { count: number; dt: number } {
+  const frame = Math.min(delta, maxFrame);
+  if (!(frame > 0)) return { count: 0, dt: 0 };
+  const count = Math.max(1, Math.ceil(frame / maxStep - 1e-9));
+  return { count, dt: frame / count };
+}
 
 export const GROUND_ACCEL = 14; // m/s² speeding up on the ground
 export const GROUND_DECEL = 18; // m/s² slowing down on the ground
