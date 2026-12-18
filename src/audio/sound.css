@@ -1,11 +1,13 @@
 .sound-ctl {
   position: fixed;
-  top: calc(var(--m-t) + 46px);
+  top: calc(var(--m-t) + var(--tap) + var(--tap-gap));
   right: var(--m-r);
   z-index: 9;
   display: flex;
   align-items: center;
   gap: 6px;
+  box-sizing: border-box;
+  height: var(--tap);
   padding: 3px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.92);
@@ -13,12 +15,12 @@
 }
 
 .sound-btn {
-  width: 32px;
-  height: 32px;
+  width: calc(var(--tap) - 6px);
+  height: calc(var(--tap) - 6px);
   border: none;
   border-radius: 50%;
   background: transparent;
-  font-size: 16px;
+  font-size: 1rem;
   line-height: 1;
   cursor: pointer;
 }
@@ -51,11 +53,11 @@
 @media (max-width: 900px) {
   .sound-ctl {
     top: var(--row-icons);
-    right: calc(var(--m-r) + 138px);
+    right: calc(var(--m-r) + 3 * (var(--tap) + var(--tap-gap)));
     padding: 0;
   }
   .sound-btn {
-    width: 40px;
-    height: 40px;
+    width: var(--tap);
+    height: var(--tap);
   }
 }

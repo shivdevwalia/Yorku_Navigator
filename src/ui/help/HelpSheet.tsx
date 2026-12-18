@@ -41,12 +41,15 @@ function replayIntro() {
   window.location.assign(url.toString());
 }
 
+/** The keys that open help also close it (UI-03). */
+const HELP_KEYS = ['?', 'h', 'H'] as const;
+
 export function HelpSheet() {
   const touch = useIsTouch();
   const open = useHelpStore((s) => s.open);
   const close = useHelpStore((s) => s.close);
   return (
-    <Modal label="Help and controls" onClose={close}>
+    <Modal label="Help and controls" onClose={close} closeKeys={HELP_KEYS}>
       <div className="hlp-head">
         <h2 className="hlp-title">Help &amp; controls</h2>
         <button type="button" className="hlp-x" onClick={close} aria-label="Close" data-autofocus>

@@ -61,7 +61,7 @@
   background: rgba(227, 24, 55, 0.8);
   color: #fff;
   font:
-    700 14px system-ui,
+    700 0.875rem system-ui,
     sans-serif;
   pointer-events: auto;
   touch-action: none;
@@ -71,13 +71,17 @@
   background: rgba(227, 24, 55, 1);
 }
 
-/* Character picker + help (temporary UI) */
+/* Character picker: top-right. The list is a popup beside / below the toggle, so the toggle never moves and
+   the list never covers the settings / help buttons (UI-05, MOB-08). */
 .picker {
   position: fixed;
   top: var(--m-t);
   right: var(--m-r);
   z-index: 10;
-  font-size: 14px;
+  font-size: 0.875rem;
+}
+.picker:has(.picker-list) {
+  z-index: 35; /* the open list sits above the search bar (30) */
 }
 
 .picker-toggle,
@@ -85,26 +89,37 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 7px 12px;
+  box-sizing: border-box;
+  min-height: var(--tap);
+  padding: 0 14px;
   border: none;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.92);
   color: #222;
   font:
-    600 14px system-ui,
+    600 0.875rem system-ui,
     sans-serif;
+  white-space: nowrap;
   cursor: pointer;
   box-shadow: 0 1px 6px rgba(0, 0, 0, 0.2);
 }
+.picker-item {
+  min-height: 44px;
+  width: 100%;
+}
 
+/* Wide screens: the list opens to the left of the toggle, level with it. */
 .picker-list {
+  position: absolute;
+  top: 0;
+  right: calc(100% + 8px);
   list-style: none;
-  margin: 6px 0 0;
+  margin: 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  align-items: flex-end;
+  gap: 6px;
+  align-items: stretch;
 }
 
 .picker-item.selected {
@@ -112,6 +127,7 @@
 }
 
 .picker-swatch {
+  flex: none;
   width: 12px;
   height: 12px;
   border-radius: 50%;
@@ -127,7 +143,7 @@
   border-radius: 8px;
   background: rgba(0, 0, 0, 0.75);
   color: #fff;
-  font-size: 12px;
+  font-size: 0.75rem;
   pointer-events: none;
   user-select: none;
 }
@@ -155,22 +171,30 @@
 }
 
 @media (max-width: 900px) {
-  /* Character picker: icon-only in the top row. */
+  /* Character picker: icon-only in the top row; the list drops down below it, over the search row. */
   .picker {
     top: var(--row-icons);
   }
   .picker-toggle {
-    width: 40px;
-    height: 40px;
+    width: var(--tap);
+    height: var(--tap);
     padding: 0;
     justify-content: center;
-    font-size: 0;
     gap: 0;
   }
-  /* Non-touch narrow windows: the key hint sits above the mode buttons instead of beside them. */
+  .picker-name {
+    display: none;
+  }
+  .picker-list {
+    top: calc(100% + 8px);
+    right: 0;
+  }
+  /* Non-touch narrow windows: the key hint sits above the mode buttons instead of beside them, and
+     stops short of the minimap (UI-12). */
   .help {
     bottom: calc(var(--hud-bottom) + 52px);
-    max-width: calc(100vw - var(--m-l) - var(--m-r));
+    max-width: calc(100vw - var(--m-l) - var(--m-r) - var(--mm-size, 130px) - 16px);
+    box-sizing: border-box;
   }
 }
 

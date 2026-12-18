@@ -5,6 +5,7 @@ import {
   decideMode,
   loadSettings,
   modeSwitchUrl,
+  motionHint,
   parseSettings,
   resolveReducedMotion,
   routeSummary,
@@ -91,5 +92,15 @@ describe('app mode decision (WebGL fallback rule)', () => {
   });
   it('mode switch keeps other params', () => {
     expect(modeSwitchUrl('?to=VH&mode=3d', '#x', '/', '2d')).toBe('/?to=VH&mode=2d#x');
+  });
+});
+
+describe('motionHint', () => {
+  it('mentions the device only for Auto', () => {
+    expect(motionHint('auto', true)).toMatch(/device.*reduced/);
+    expect(motionHint('auto', false)).toMatch(/device.*full/);
+    expect(motionHint('on', true)).not.toMatch(/device/i);
+    expect(motionHint('on', true)).toMatch(/minimum/);
+    expect(motionHint('off', false)).toMatch(/Full motion/);
   });
 });

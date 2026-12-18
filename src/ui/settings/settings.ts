@@ -82,6 +82,13 @@ export function resolveReducedMotion(choice: MotionChoice, systemPrefersReduced:
   return systemPrefersReduced;
 }
 
+/** Hint under the reduced-motion setting: only "Auto" mentions the device (UI-10). */
+export function motionHint(choice: MotionChoice, reduced: boolean): string {
+  if (choice === 'on') return 'Camera moves and animations are kept to a minimum.';
+  if (choice === 'off') return 'Full motion, even if your device asks for less.';
+  return `Auto follows your device. Currently ${reduced ? 'reduced' : 'full'} motion.`;
+}
+
 /** `m`: "420 m · 5 min"; `min`: "5 min". */
 export function routeSummary(lengthM: number, seconds: number, units: Units): string {
   const t = formatDuration(seconds);

@@ -41,6 +41,10 @@
   height: 20px;
   flex: none;
 }
+/* MOB-04: a press anywhere on the pill focuses the input (SearchBar.tsx). */
+.nav-search-field {
+  cursor: text;
+}
 .nav-search input {
   flex: 1;
   min-width: 0;
@@ -48,8 +52,8 @@
   outline: none;
   background: transparent;
   font:
-    500 16px system-ui,
-    sans-serif; /* 16px stops iOS zooming on focus */
+    500 1rem system-ui,
+    sans-serif; /* 1rem stops iOS zooming on focus */
   color: #1d1d1f;
 }
 .nav-search input::placeholder {
@@ -64,7 +68,7 @@
   background: #f4f4f5;
   color: #666;
   font:
-    600 12px system-ui,
+    600 0.75rem system-ui,
     sans-serif;
   text-align: center;
 }
@@ -92,7 +96,7 @@
   padding: 11px 12px;
   border-radius: 10px;
   color: #1d1d1f;
-  font-size: 15px;
+  font-size: 0.9375rem;
   cursor: pointer;
 }
 .nav-result.active {
@@ -104,9 +108,11 @@
   white-space: nowrap;
 }
 .nav-empty {
+  overflow-wrap: anywhere; /* a very long query wraps instead of scrolling sideways (NAV-14) */
+  overflow-x: hidden;
   padding: 14px 16px;
   color: #555;
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 
 .nav-chip {
@@ -116,7 +122,7 @@
   background: #e31837;
   color: #fff;
   font:
-    700 12px system-ui,
+    700 0.75rem system-ui,
     sans-serif;
   letter-spacing: 0.03em;
 }
@@ -139,13 +145,13 @@
 }
 .nav-card-head h2 {
   margin: 0;
-  font-size: 19px;
+  font-size: 1.1875rem;
   line-height: 1.2;
 }
 .nav-card-sub {
   margin: 6px 0 2px;
   color: #444;
-  font-size: 15px;
+  font-size: 0.9375rem;
 }
 .nav-card-warn {
   margin: 8px 0 2px;
@@ -153,14 +159,14 @@
   border-radius: 10px;
   background: #fff4d6;
   color: #6b4a00;
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 .nav-toggle {
   display: flex;
   align-items: center;
   gap: 8px;
   margin: 10px 0 4px;
-  font-size: 14px;
+  font-size: 0.875rem;
   cursor: pointer;
   user-select: none;
 }
@@ -175,16 +181,31 @@
   gap: 8px;
   margin-top: 10px;
 }
+/* When the card has to scroll (short screens, keyboard open) the actions stay pinned to its bottom edge,
+   so Go / Fly me there / Teleport / Cancel are always reachable (MOB-01). */
+.nav-card .nav-actions {
+  position: sticky;
+  bottom: -14px;
+  z-index: 1;
+  margin: 10px -16px -14px;
+  padding: 8px 16px 14px;
+  border-radius: 0 0 18px 18px;
+  background: #fff;
+}
+.nav-card-times {
+  color: #666;
+  font-size: 0.8125rem;
+}
 .nav-btn {
   flex: 1 1 auto;
-  min-height: 42px;
+  min-height: 44px;
   padding: 0 14px;
   border: 2px solid #e31837;
   border-radius: 999px;
   background: #fff;
   color: #b0102a;
   font:
-    700 14px system-ui,
+    700 0.875rem system-ui,
     sans-serif;
   cursor: pointer;
 }
@@ -222,7 +243,7 @@
   border-radius: 14px;
   background: #ffc72c;
   color: #6b0d20;
-  font-size: 28px;
+  font-size: 1.75rem;
   font-weight: 800;
 }
 .nav-hud-body {
@@ -230,13 +251,13 @@
   min-width: 0;
 }
 .nav-hud-instruction {
-  font-size: 17px;
+  font-size: 1.0625rem;
   font-weight: 700;
   line-height: 1.25;
 }
 .nav-hud-sub {
   margin-top: 2px;
-  font-size: 13px;
+  font-size: 0.8125rem;
   opacity: 0.85;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -244,29 +265,33 @@
 }
 .nav-hud-end {
   flex: none;
-  width: 34px;
-  height: 34px;
+  width: 44px;
+  height: 44px;
   border: none;
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.18);
   color: #fff;
-  font-size: 16px;
+  font-size: 1rem;
   cursor: pointer;
 }
 
+/* Fly-over skip: top centre, where the (hidden) destination card sits, clear of the mode buttons and the
+   minimap at the bottom (MODE-08, MOB-09). */
 .nav-skip {
   position: fixed;
   left: 50%;
-  bottom: max(28px, env(safe-area-inset-bottom));
+  top: calc(var(--m-t) + 60px);
   transform: translateX(-50%);
   z-index: 30;
-  padding: 12px 22px;
+  min-height: 44px;
+  padding: 10px 22px;
+  white-space: nowrap;
   border: none;
   border-radius: 999px;
   background: rgba(0, 0, 0, 0.65);
   color: #fff;
   font:
-    700 15px system-ui,
+    700 0.9375rem system-ui,
     sans-serif;
   cursor: pointer;
 }
@@ -288,11 +313,11 @@
   animation: nav-pop 0.5s cubic-bezier(0.2, 1.4, 0.4, 1) both;
 }
 .nav-arrived-emoji {
-  font-size: 44px;
+  font-size: 2.75rem;
 }
 .nav-arrived-text {
   margin-top: 4px;
-  font-size: 24px;
+  font-size: 1.5rem;
   font-weight: 800;
 }
 @keyframes nav-pop {
@@ -313,6 +338,22 @@
   .nav-hud {
     width: min(520px, calc(100vw - 280px));
   }
+  /* Short windows: scroll inside the card (actions pinned) rather than run under the mode buttons. */
+  .nav-card {
+    max-height: max(150px, calc(100dvh - var(--m-t) - 54px - var(--hud-bottom) - 60px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
+/* Room the card leaves at the bottom: mode buttons and minimap; on touch also the Jump button above it. */
+:root {
+  --card-reserve: 150px;
+}
+@media (pointer: coarse) {
+  :root {
+    --card-reserve: calc(var(--mm-size, 130px) + 14px + 76px + 8px);
+  }
 }
 
 /* Tablets and phones: row 1 = pill + icon buttons, row 2 = search, row 3 = left strip, then the card / HUD. */
@@ -326,15 +367,49 @@
     top: var(--row-search);
   }
   .nav-card,
-  .nav-hud {
+  .nav-hud,
+  .nav-skip {
     top: var(--row-card);
   }
-  /* Taller than the room left above the minimap: scroll inside the card instead of running under it. */
+  /* Taller than the room left above the minimap: scroll inside the card instead of running under it
+     (the actions stay pinned). Never shorter than header + actions, even on a short screen. */
   .nav-card {
-    max-height: calc(100dvh - var(--row-card) - var(--hud-bottom) - 150px);
+    max-height: max(150px, calc(100dvh - var(--row-card) - var(--hud-bottom) - var(--card-reserve)));
     overflow-y: auto;
     overscroll-behavior: contain;
     touch-action: pan-y;
+  }
+}
+
+/* Short landscape screens (phones on their side, ~390 px tall): the three-row top bar would leave the
+   card a sliver (MOB-01). Search moves into row 1 between the pill and the icons, the strip sits in row 2
+   on the left, and the card / turn HUD use the middle column from row 2 down to the attribution strip:
+   clear of the strip and the mode buttons (left) and of Jump and the minimap (right). */
+@media (max-height: 500px) and (min-width: 560px) {
+  /* (the row variables for this layout are set in index.css) */
+  .nav-search {
+    width: min(460px, calc(100vw - 2 * (var(--m-r) + 4 * (var(--tap) + var(--tap-gap)) + 4px)));
+  }
+  .nav-card,
+  .nav-hud {
+    width: min(480px, calc(100vw - 2 * (var(--m-l) + 3 * var(--side) + 30px)));
+  }
+  .nav-card {
+    /* stops above the row of fly ▲▼ buttons (56 px) that drone mode puts left of the minimap */
+    max-height: calc(100dvh - var(--row-card) - var(--hud-bottom) - 64px);
+    padding: 10px 14px;
+  }
+  .nav-card .nav-actions {
+    bottom: -10px;
+    margin: 6px -14px -10px;
+    padding: 6px 14px 10px;
+    flex-wrap: nowrap;
+  }
+  .nav-card .nav-btn {
+    padding: 0 10px;
+  }
+  .nav-results {
+    max-height: calc(100dvh - var(--m-t) - 46px - 16px);
   }
 }
 
@@ -358,14 +433,14 @@ body:has(.cls-panel, .game-panel) .nav-card {
   align-items: center;
   gap: 8px;
   width: 100%;
-  min-height: 38px;
+  min-height: 44px;
   padding: 0 12px;
   border: 1px solid #d6d6db;
   border-radius: 12px;
   background: #f7f7f8;
   color: #1d1d1f;
   font:
-    14px system-ui,
+    0.875rem system-ui,
     sans-serif;
   text-align: left;
   cursor: pointer;
@@ -397,14 +472,14 @@ body:has(.cls-panel, .game-panel) .nav-card {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  min-height: 38px;
+  min-height: 44px;
   padding: 0 10px;
   border: none;
   border-radius: 8px;
   background: transparent;
   color: #1d1d1f;
   font:
-    14px system-ui,
+    0.875rem system-ui,
     sans-serif;
   text-align: left;
   cursor: pointer;
@@ -415,23 +490,23 @@ body:has(.cls-panel, .game-panel) .nav-card {
 }
 .nav-start-input {
   box-sizing: border-box;
-  min-height: 38px;
+  min-height: 44px;
   margin: 4px 0 2px;
   padding: 0 10px;
   border: 1px solid #d6d6db;
   border-radius: 8px;
   font:
-    16px system-ui,
+    1rem system-ui,
     sans-serif;
 }
 .nav-start-empty {
   padding: 6px 10px;
   color: #666;
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 .nav-arrived-room {
   margin-top: 4px;
-  font-size: 15px;
+  font-size: 0.9375rem;
   font-weight: 700;
   text-align: center;
 }

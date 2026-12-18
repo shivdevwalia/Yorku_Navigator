@@ -1,4 +1,4 @@
-import { ensureRoofClearance } from './introClearance';
+import { approachPenalty, ensureRoofClearance, indexRoofs } from './introClearance';
 import type { Roof } from './introClearance';
 import { buildIntroPath } from './introPath';
 import type { IntroPath, V3, Waypoint } from './introPath';
@@ -102,20 +102,50 @@ export function buildIntroWaypoints(buildings: readonly StopBuilding[], opts: Op
     });
   }
 
-  // Swoop-down waypoint: back along the follow camera's line, 3.2× as far and 14 m higher.
-  const { pos: ep, look: el } = opts.end;
-  if (wps.length > 0) {
-    wps.push({
-      pos: {
-        x: el.x + (ep.x - el.x) * 3.2,
-        y: el.y + (ep.y - el.y) * 3.2 + 14,
-        z: el.z + (ep.z - el.z) * 3.2,
-      },
-      look: el,
-    });
-  }
+  // Swoop-down waypoint: back along the follow camera's line, 3.2× as far and 14 m higher. If that
+  // approach skims a roof (the Vari Hall rotunda right beside the default spawn, UI-07), the swoop swings
+  // round the player (and/or climbs) to the nearest direction with a clear approach.
+  if (wps.length > 0) wps.push(chooseSwoop(wps, opts.end, opts.roofs));
   wps.push(opts.end);
   return opts.roofs ? ensureRoofClearance(wps, opts.roofs) : wps;
+}
+
+/** Swoop directions tried, in order of preference (degrees round the player from the follow line). */
+const SWOOP_ANGLES = [0, 30, -30, 60, -60, 90, -90, 120, -120, 150, -150, 180];
+const SWOOP_LIFTS = [14, 30];
+
+function chooseSwoop(
+  before: readonly Waypoint[],
+  end: Waypoint,
+  roofs?: readonly Roof[],
+): Waypoint {
+  const { pos: ep, look: el } = end;
+  const swoop = (deg: number, lift: number): Waypoint => {
+    const a = (deg * Math.PI) / 180;
+    const dx = (ep.x - el.x) * 3.2;
+    const dz = (ep.z - el.z) * 3.2;
+    return {
+      pos: {
+        x: el.x + dx * Math.cos(a) - dz * Math.sin(a),
+        y: el.y + (ep.y - el.y) * 3.2 + lift,
+        z: el.z + dx * Math.sin(a) + dz * Math.cos(a),
+      },
+      look: el,
+    };
+  };
+  if (!roofs || roofs.length === 0) return swoop(0, SWOOP_LIFTS[0]!);
+  const idx = indexRoofs(roofs);
+  const prev = before[before.length - 1];
+  let best = { w: swoop(0, SWOOP_LIFTS[0]!), pen: Infinity };
+  for (const lift of SWOOP_LIFTS) {
+    for (const deg of SWOOP_ANGLES) {
+      const w = swoop(deg, lift);
+      const pen = approachPenalty(prev ? [prev, w, end] : [w, end], idx);
+      if (pen <= 0) return w;
+      if (pen < best.pen) best = { w, pen };
+    }
+  }
+  return best.w;
 }
 
 export function buildIntroPathFromBuildings(
