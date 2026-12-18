@@ -159,9 +159,12 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   (Low 30 / 613k, High 34 / 758k). 621 unit tests, 39 e2e.
 - **In flight (2026-12-18, wave 25 — follow-ups after #43; 4 parallel Opus agents in T3 worktrees, user caps 4–5 at
   once; browsers headless + `--mute-audio` + `sound=0`):**
-  - a `feat/p9-solid-rules`: share one solid predicate between `src/core/walkable.ts` and `src/world/RealWorld.ts`
-    (+ ~50k-point equality test on real data), `scripts/route-check.mjs` (or fast subset) in CI, canopy underside face.
-    Owns walkable.ts, RealWorld.ts, worldData.ts, building mesh, ci.yml, route-check.mjs.
+  - a: **merged (#45)** — solid/walkable rules live only in `src/core/walkable.ts` (`isSolidVolume`, `blocksWalking`,
+    `buildingVolumes`, `buildingSolids`, `footprintBase`), used by routing, RealWorld collision and the building mesh;
+    `src/core/solidParity.test.ts` 50k real points, 0 mismatches (main had 0 too). Routing always ignores
+    `building=shelter`; the game only when props are on. CI job `route-check` (Vite dev server, `--only=sim,facing,
+    links,review --sim-sample=4`, ~1.3k routes, ~4.5 min, parallel to e2e); `walk` group local only. Canopy/overhang
+    slabs have an underside face (no extra draws). 856 tests.
   - b: **merged (#44)** — bike mode always plans step-free (`avoidsSteps(stepFree, ground)` in routeStore; user's toggle
     and `?stepfree=` kept), re-plans once on walk↔bike only if needed (`needsReplan`), fly keeps its take-off ground
     mode; card toggle shows checked/greyed "· always on by bike"; no step-free way → "Get off the bike (B)". SCL/CLH/LAS
@@ -185,7 +188,11 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
     fade transition ("Through Vari Hall · 42 m"), dashed ribbon on roof; hollow interiors rejected. Hours: York Lanes
     M–F 7–24 / weekend 9–17; Fine Arts M–F 6:30–23, weekend 8–20; Student Centre 24/7; Vari Hall/Ross unpublished.
     Report artefacts (scratch, may be cleared): `C:/Users/shivd/AppData/Local/Temp/claude/92ada6907e9be678/9ce441b8-d0ef-4b8c-8288-b02107dc7ba8/scratchpad/`.
-    Plan: launch agent e for steps 1+2 after #45 merges (it touches walkable.ts); step 3 = ask user.
+    Steps 1+2 → agent e (below). Step 3 asked of the user (open question).
+  - e `feat/p9-passages` (launched 2026-12-18): step 1 Vari Hall north `addEdges` link; step 2 `passages` on buildings
+    from OSM `tunnel=building_passage` (Founders, Goldfarb) — non-solid strip below `clear` in walkable.ts, wall split +
+    lintel in the mesh. Owns data-pipeline, buildings/navgraph json, walkable.ts, navClean.ts, buildingMesh/worldData/
+    RealWorld, DATA_FORMAT.md.
   - Then, alone: real-GPU perf re-measure with `scripts/gpu-check.mjs` (High/Low × day/night) — PR #42 numbers were
     taken under heavy load.
 - **Wave 24 (QA fixes, 8 Opus agents) — all merged (#35–#43).** Routes (PR #43, merged 2026-12-18, squash af37967):
@@ -337,7 +344,8 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | 24 | QA fixes: minimap/big map/2D | `feat/p9-maps` | [#40](https://github.com/shivdevwalia/Yorku_Navigator/pull/40) | merged 2026-12-18 |
 | 24 | QA fixes: search/classes/game | `feat/p9-search-game` | [#41](https://github.com/shivdevwalia/Yorku_Navigator/pull/41) | merged 2026-12-18 |
 | 24 | QA fixes: routes (NAV-01 & co) + review fixes | `feat/p9-routes` | [#43](https://github.com/shivdevwalia/Yorku_Navigator/pull/43) | merged 2026-12-18 |
-| 25 | Shared solid rules, route-check in CI, canopy underside | `feat/p9-solid-rules` | [#45](https://github.com/shivdevwalia/Yorku_Navigator/pull/45) | ready, awaiting CI |
+| 25 | Shared solid rules, route-check in CI, canopy underside | `feat/p9-solid-rules` | [#45](https://github.com/shivdevwalia/Yorku_Navigator/pull/45) | merged 2026-12-18 |
+| 25 | Vari Hall north link + open archways (NAV-09 steps 1–2) | `feat/p9-passages` | — | in progress |
 | 25 | Bike plans step-free | `feat/p9-bike-route` | [#44](https://github.com/shivdevwalia/Yorku_Navigator/pull/44) | merged 2026-12-18 |
 | 25 | Prop colliders, rider pose, Bethune spawn camera | `feat/p9-props-pose` | — | in progress |
 | 25 | NAV-09 pass-through investigation (report only) | — | — | done (report in "In flight") |
@@ -400,3 +408,6 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 ## Open questions for the user
 - Archives of Ontario and tennis courts not matched to a building outline (low priority).
 - `?intro=1` currently overrides deep links (agent's choice) — OK?
+- NAV-09 step 3: real routes through buildings (Vari Hall, York Lanes, Student Centre, Fine Arts, Ross/Central Square)
+  as a door-to-door fade transition during opening hours (~2–3 agent-days; Ross/CSQ links are inferred, ideally
+  checked on the ground). Do it for v1, or stop at the Vari Hall link + archways?
