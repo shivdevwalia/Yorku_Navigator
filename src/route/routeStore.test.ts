@@ -125,12 +125,15 @@ describe('live tracking', () => {
     expect(routeRuntime.along).toBeCloseTo(p.along, 3);
   });
 
-  it('arrives within 12 m of the entrance', () => {
+  it('arrives within 6 m of the entrance (the visit radius)', () => {
     useRouteStore.getState().setDestination(scottId);
     const route = useRouteStore.getState().route!;
     const end = route.polyline.at(-1)!;
     setPlayer(end[0] + 8, end[1]);
     tickTracker(1000);
+    expect(useRouteStore.getState().status).toBe('navigating');
+    setPlayer(end[0] + 5, end[1]);
+    tickTracker(1100);
     expect(useRouteStore.getState().status).toBe('arrived');
     useRouteStore.getState().finishArrival();
     expect(useRouteStore.getState().status).toBe('idle');
@@ -195,7 +198,24 @@ describe('start places', () => {
     expect(s.started).toBe(true);
     expect(s.startPlace).toBeNull();
     expect(teleport.request).not.toBeNull();
-    expect(teleport.request!.x).toBeCloseTo(route.polyline[0]![0], 3);
+    // A couple of metres along the route from the station entrance, not on the entrance itself.
+    const a = route.polyline[0]!;
+    const d = Math.hypot(teleport.request!.x - a[0], teleport.request!.z - a[1]);
+    expect(d).toBeGreaterThan(1);
+    expect(d).toBeLessThan(31);
+  });
+
+  it('choosing the building you stand at shows the card instead of arriving; Go arrives (NAV-05)', () => {
+    useRouteStore.getState().setDestination(scottId);
+    const end = useRouteStore.getState().route!.polyline.at(-1)!;
+    setPlayer(end[0] + 3, end[1]);
+    useRouteStore.getState().setDestination(scottId);
+    expect(useRouteStore.getState().here).toBe(true);
+    tickTracker(1000);
+    tickTracker(1500);
+    expect(useRouteStore.getState().status).toBe('navigating');
+    useRouteStore.getState().start();
+    expect(useRouteStore.getState().status).toBe('arrived');
   });
 
   it('starts from a building and ignores a start that is the destination', () => {

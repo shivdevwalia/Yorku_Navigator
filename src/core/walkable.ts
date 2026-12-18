@@ -45,6 +45,21 @@ export interface Footprint {
 
 export type GroundFn = (x: number, z: number) => number;
 
+/** Thickness (m) of a canopy slab (`building=roof`). */
+export const CANOPY_THICKNESS = 1;
+/** Lowest canopy underside (m above the base): clear of the player's head even on a slope. */
+export const CANOPY_MIN_UNDERSIDE = 3;
+
+/**
+ * Underside (m above the base) of a `building=roof` canopy of the given height: the slab is the top
+ * `CANOPY_THICKNESS` metres, never lower than `CANOPY_MIN_UNDERSIDE`. A roof too low for that
+ * (under 3.3 m) stays a plain volume (0).
+ */
+export function canopyUnderside(height: number): number {
+  if (height < CANOPY_MIN_UNDERSIDE + 0.3) return 0;
+  return Math.max(CANOPY_MIN_UNDERSIDE, height - CANOPY_THICKNESS);
+}
+
 /** Lowest ground along the outline (vertices and edge midpoints), like `footprintBase` in the app. */
 function footprintBase(outline: readonly XZ[], ground: GroundFn): number {
   let lo = Infinity;
@@ -56,7 +71,11 @@ function footprintBase(outline: readonly XZ[], ground: GroundFn): number {
   return Number.isFinite(lo) ? lo : 0;
 }
 
-function makeFootprint(id: string, outline: readonly XZ[], holes: readonly (readonly XZ[])[]): Footprint {
+function makeFootprint(
+  id: string,
+  outline: readonly XZ[],
+  holes: readonly (readonly XZ[])[],
+): Footprint {
   let minX = Infinity;
   let minZ = Infinity;
   let maxX = -Infinity;
@@ -91,8 +110,15 @@ export function walkBlockingFootprints(
     if (b.buildingType === 'shelter') continue;
     if (b.outline.length < 3) continue;
     const base = footprintBase(b.outline, ground);
+    const height = b.height > 0.5 ? b.height : 3;
     const volumes: SolidVolumeInput[] = [
-      { outline: b.outline, holes: b.holes ?? [], height: b.height > 0.5 ? b.height : 3 },
+      {
+        outline: b.outline,
+        holes: b.holes ?? [],
+        height,
+        // Canopies (`building=roof`) are raised slabs: see `canopyUnderside`.
+        minHeight: b.buildingType === 'roof' ? canopyUnderside(height) : 0,
+      },
       ...(b.parts ?? []).filter((p) => p.outline.length >= 3 && p.height > 0.5),
     ];
     for (const v of volumes) {
@@ -179,7 +205,9 @@ export class SolidIndex {
 
   /** Footprints whose bounding box may contain points near (x, z). */
   private near(x: number, z: number): readonly number[] {
-    return this.cells.get(this.key(Math.floor(x / this.cellSize), Math.floor(z / this.cellSize))) ?? [];
+    return (
+      this.cells.get(this.key(Math.floor(x / this.cellSize), Math.floor(z / this.cellSize))) ?? []
+    );
   }
 
   /** The footprint containing the point, or null. */
@@ -234,7 +262,14 @@ export class SolidIndex {
    * Metres of the segment that run deeper than `minDepth` inside a solid footprint, sampled every
    * `step` metres. A route grazing a wall by less than `minDepth` is walkable (the player slides).
    */
-  insideLength(ax: number, az: number, bx: number, bz: number, minDepth = 0.5, step = 0.25): number {
+  insideLength(
+    ax: number,
+    az: number,
+    bx: number,
+    bz: number,
+    minDepth = 0.5,
+    step = 0.25,
+  ): number {
     const len = Math.hypot(bx - ax, bz - az);
     if (len < 1e-9) return 0;
     const n = Math.max(1, Math.ceil(len / step));

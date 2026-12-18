@@ -69,6 +69,14 @@ export interface CleanOptions {
   maxEntranceLink?: number;
   /** Cut-off pieces shorter than this in total (m) and without an entrance are just dropped (default 15). */
   minFragment?: number;
+  /** Longest gap link (m) across open ground; 0 disables them (default 25). */
+  gapLink?: number;
+  /** A gap link keeps at least this far (m) from every wall (default 0.8). */
+  gapClearance?: number;
+  /** A gap link is added only when the network way round is longer than both `gapDetour` × its
+   * length and its length + `gapExtra` m (defaults 3 and 40). */
+  gapDetour?: number;
+  gapExtra?: number;
 }
 
 export interface CleanReport {
@@ -81,6 +89,8 @@ export interface CleanReport {
   unreachableEntrances: number;
   /** Doors added (`synthetic`) to buildings whose every door became unreachable. */
   syntheticDoors: number;
+  /** Straight links added across open ground to avoid long detours (step 3b). */
+  gapLinks: number;
   nodesBefore: number;
   nodesAfter: number;
   edgesBefore: number;
@@ -123,6 +133,10 @@ export function cleanNavGraph(
   const maxLink = options.maxLink ?? 25;
   const maxEntranceLink = options.maxEntranceLink ?? 80;
   const minFragment = options.minFragment ?? 15;
+  const gapLink = options.gapLink ?? 25;
+  const gapClearance = options.gapClearance ?? 0.8;
+  const gapDetour = options.gapDetour ?? 3;
+  const gapExtra = options.gapExtra ?? 40;
 
   // -- 1. straight pieces ----------------------------------------------------------------------
   const nodes: WNode[] = nav.nodes.map((n) => ({
@@ -150,7 +164,12 @@ export function cleanNavGraph(
       acc += Math.hypot(coords[i]![0] - coords[i - 1]![0], coords[i]![1] - coords[i - 1]![1]);
       const f = total > 0 ? acc / total : 0;
       const y = na.y !== undefined && nb.y !== undefined ? na.y + f * (nb.y - na.y) : undefined;
-      nodes.push({ x: coords[i]![0], z: coords[i]![1], ...(y !== undefined ? { y } : {}), curve: true });
+      nodes.push({
+        x: coords[i]![0],
+        z: coords[i]![1],
+        ...(y !== undefined ? { y } : {}),
+        curve: true,
+      });
       chain.push(nodes.length - 1);
     }
     chain.push(e.b);
@@ -180,6 +199,7 @@ export function cleanNavGraph(
     resnappedEntrances: 0,
     unreachableEntrances: 0,
     syntheticDoors: 0,
+    gapLinks: 0,
     nodesBefore: nav.nodes.length,
     nodesAfter: 0,
     edgesBefore: nav.edges.length,
@@ -226,7 +246,12 @@ export function cleanNavGraph(
     if (t * len < 0.3) return e.a;
     if ((1 - t) * len < 0.3) return e.b;
     const y = a.y !== undefined && b.y !== undefined ? a.y + t * (b.y - a.y) : undefined;
-    nodes.push({ x: a.x + t * (b.x - a.x), z: a.z + t * (b.z - a.z), ...(y !== undefined ? { y } : {}), curve: false });
+    nodes.push({
+      x: a.x + t * (b.x - a.x),
+      z: a.z + t * (b.z - a.z),
+      ...(y !== undefined ? { y } : {}),
+      curve: false,
+    });
     const m = nodes.length - 1;
     const second: WEdge = { ...e, a: m, b: e.b, length: e.length * (1 - t) };
     e.b = m;
@@ -320,7 +345,13 @@ export function cleanNavGraph(
       for (let i = 0; i < nodes.length; i++) {
         if (label[i] !== c) continue;
         if (solids.depth(nodes[i]!.x, nodes[i]!.z) > 0.3) continue;
-        const hit = nearestClear(nodes[i]!.x, nodes[i]!.z, label, main, best ? Math.min(best.d, maxLink) : maxLink);
+        const hit = nearestClear(
+          nodes[i]!.x,
+          nodes[i]!.z,
+          label,
+          main,
+          best ? Math.min(best.d, maxLink) : maxLink,
+        );
         if (hit && (!best || hit.d < best.d)) best = { from: i, ...hit };
       }
       if (best) {
@@ -343,6 +374,111 @@ export function cleanNavGraph(
       }
     }
     report.droppedFragments = size.length - 1;
+  }
+
+  // -- 3b. gap links -------------------------------------------------------------------------------
+  // With indoor passages gone, open ground that OSM has no path across (a gap between buildings, a
+  // lawn) can leave a pocket whose only way out is a long walk round. The 3D world lets the player
+  // walk on open ground, so join two network nodes by a straight link when it is short, keeps
+  // `gapClearance` from every wall, crosses no other path, and saves a long detour.
+
+  function addGapLinks(): number {
+    const liveIdx = (): number[] => edges.flatMap((e, i) => (e.alive ? [i] : []));
+    const adj = new Map<number, { to: number; len: number }[]>();
+    const link = (a: number, b: number, len: number): void => {
+      if (!adj.has(a)) adj.set(a, []);
+      if (!adj.has(b)) adj.set(b, []);
+      adj.get(a)!.push({ to: b, len });
+      adj.get(b)!.push({ to: a, len });
+    };
+    // Nodes on bridges / in tunnels are not at ground level: never link to them.
+    const layered = new Set<number>();
+    for (const i of liveIdx()) {
+      const e = edges[i]!;
+      link(e.a, e.b, e.length);
+      if (e.layer) layered.add(e.a).add(e.b);
+    }
+    const used = [...adj.keys()].filter((i) => !layered.has(i));
+    // Grid of nodes and of live segments (for the crossing test).
+    const cell = gapLink;
+    const key = (x: number, z: number) => `${Math.floor(x / cell)},${Math.floor(z / cell)}`;
+    const nodeGrid = new Map<string, number[]>();
+    for (const i of used) {
+      const k = key(nodes[i]!.x, nodes[i]!.z);
+      if (!nodeGrid.has(k)) nodeGrid.set(k, []);
+      nodeGrid.get(k)!.push(i);
+    }
+    const segs = liveIdx().map((i) => [edges[i]!.a, edges[i]!.b] as const);
+    const crossesPath = (a: number, b: number): boolean => {
+      const p = nodes[a]!;
+      const q = nodes[b]!;
+      for (const [u, v] of segs) {
+        if (u === a || u === b || v === a || v === b) continue;
+        if (segmentsCross(p, q, nodes[u]!, nodes[v]!)) return true;
+      }
+      return false;
+    };
+    const wallFree = (a: number, b: number): boolean => {
+      const p = nodes[a]!;
+      const q = nodes[b]!;
+      const len = Math.hypot(q.x - p.x, q.z - p.z);
+      const n = Math.max(1, Math.ceil(len / 0.5));
+      for (let k = 0; k <= n; k++) {
+        const t = k / n;
+        if (
+          solids.clearance(p.x + (q.x - p.x) * t, p.z + (q.z - p.z) * t, gapClearance + 0.5) <=
+          gapClearance
+        )
+          return false;
+      }
+      return true;
+    };
+    /** Network distance from a to b if it is below `limit`, else Infinity (bounded Dijkstra). */
+    const within = (a: number, b: number, limit: number): number => {
+      const dist = new Map<number, number>([[a, 0]]);
+      const open: [number, number][] = [[0, a]];
+      while (open.length) {
+        let bi = 0;
+        for (let i = 1; i < open.length; i++) if (open[i]![0] < open[bi]![0]) bi = i;
+        const [d, u] = open.splice(bi, 1)[0]!;
+        if (u === b) return d;
+        if (d > (dist.get(u) ?? Infinity)) continue;
+        for (const { to, len } of adj.get(u) ?? []) {
+          const nd = d + len;
+          if (nd <= limit && nd < (dist.get(to) ?? Infinity)) {
+            dist.set(to, nd);
+            open.push([nd, to]);
+          }
+        }
+      }
+      return Infinity;
+    };
+    // Candidate pairs, shortest first.
+    const cand: [number, number, number][] = [];
+    for (const a of used) {
+      const p = nodes[a]!;
+      const cx = Math.floor(p.x / cell);
+      const cz = Math.floor(p.z / cell);
+      for (let dz = -1; dz <= 1; dz++)
+        for (let dx = -1; dx <= 1; dx++)
+          for (const b of nodeGrid.get(`${cx + dx},${cz + dz}`) ?? []) {
+            if (b <= a) continue;
+            const d = Math.hypot(nodes[b]!.x - p.x, nodes[b]!.z - p.z);
+            if (d >= 1 && d <= gapLink) cand.push([d, a, b]);
+          }
+    }
+    cand.sort((x, y) => x[0] - y[0] || x[1] - y[1] || x[2] - y[2]);
+    let added = 0;
+    for (const [d, a, b] of cand) {
+      const limit = Math.max(gapDetour * d, d + gapExtra);
+      if (within(a, b, limit) < Infinity) continue;
+      if (!wallFree(a, b) || crossesPath(a, b)) continue;
+      addLink(a, b, 'connector');
+      link(a, b, d);
+      segs.push([a, b]);
+      added++;
+    }
+    return added;
   }
 
   // -- 4. doors -----------------------------------------------------------------------------------
@@ -377,7 +513,12 @@ export function cleanNavGraph(
       let door: number;
       if (hit.d < 0.3) door = m;
       else {
-        nodes.push({ x: e.x, z: e.z, ...(nodes[m]!.y !== undefined ? { y: nodes[m]!.y } : {}), curve: false });
+        nodes.push({
+          x: e.x,
+          z: e.z,
+          ...(nodes[m]!.y !== undefined ? { y: nodes[m]!.y } : {}),
+          curve: false,
+        });
         door = nodes.length - 1;
         addLink(door, m);
       }
@@ -423,15 +564,28 @@ export function cleanNavGraph(
     if (!best) continue;
     const m = splitAt(best.hit.edge, best.hit.t);
     finalLabel[m] = finalMain;
-    nodes.push({ x: round2(best.x), z: round2(best.z), ...(nodes[m]!.y !== undefined ? { y: nodes[m]!.y } : {}), curve: false });
+    nodes.push({
+      x: round2(best.x),
+      z: round2(best.z),
+      ...(nodes[m]!.y !== undefined ? { y: nodes[m]!.y } : {}),
+      curve: false,
+    });
     const door = nodes.length - 1;
     addLink(door, m);
     nodes[door]!.b = b.id;
-    const entrance: RawEntrance = { x: round2(best.x), z: round2(best.z), type: 'synthetic', synthetic: true };
+    const entrance: RawEntrance = {
+      x: round2(best.x),
+      z: round2(best.z),
+      type: 'synthetic',
+      synthetic: true,
+    };
     b.entrances.push(entrance);
     entranceNode.set(entrance, door);
     report.syntheticDoors++;
   }
+
+  // Gap links last, so a second run finds nothing new (doors above split edges into new nodes).
+  if (gapLink > 0) report.gapLinks = addGapLinks();
 
   // -- 5. merge curve pieces back, renumber ---------------------------------------------------------
   const live = edges.filter((e) => e.alive);
@@ -440,7 +594,8 @@ export function cleanNavGraph(
     deg[e.a]!++;
     deg[e.b]!++;
   }
-  const keepNode = (i: number): boolean => deg[i]! > 0 && (!nodes[i]!.curve || deg[i] !== 2 || nodes[i]!.b !== undefined);
+  const keepNode = (i: number): boolean =>
+    deg[i]! > 0 && (!nodes[i]!.curve || deg[i] !== 2 || nodes[i]!.b !== undefined);
   // Pieces around each mergeable curve node.
   const incident: number[][] = nodes.map(() => []);
   live.forEach((e, i) => {
@@ -526,7 +681,12 @@ export function cleanNavGraph(
   }
 
   // Stable order (so running the step again gives the same file).
-  outEdges.sort((p, q) => Math.min(p.a, p.b) - Math.min(q.a, q.b) || Math.max(p.a, p.b) - Math.max(q.a, q.b) || p.length - q.length);
+  outEdges.sort(
+    (p, q) =>
+      Math.min(p.a, p.b) - Math.min(q.a, q.b) ||
+      Math.max(p.a, p.b) - Math.max(q.a, q.b) ||
+      p.length - q.length,
+  );
 
   // Entrance tags: exactly the nodes that entrances point at.
   for (const b of buildings) {
@@ -551,6 +711,22 @@ export function cleanNavGraph(
 /** Rounds up to 0.01 m (lengths must never drop below the straight distance). */
 function ceil2(v: number): number {
   return Math.ceil(v * 100 - 1e-6) / 100;
+}
+
+/** True when segments pq and uv properly cross (touching at an end does not count). */
+function segmentsCross(
+  p: { x: number; z: number },
+  q: { x: number; z: number },
+  u: { x: number; z: number },
+  v: { x: number; z: number },
+): boolean {
+  const o = (a: typeof p, b: typeof p, c: typeof p) =>
+    (b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x);
+  const d1 = o(u, v, p);
+  const d2 = o(u, v, q);
+  const d3 = o(p, q, u);
+  const d4 = o(p, q, v);
+  return d1 * d2 < 0 && d3 * d4 < 0;
 }
 
 function round2(v: number): number {

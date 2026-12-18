@@ -8,6 +8,7 @@
 import { SearchIndex, normalizeText } from '../core/search';
 import { buildingToSearchItem } from '../core/search';
 import type { Building } from '../core/data';
+import { routableEntrances } from '../core/route';
 import type { WorldBuilding } from '../world/worldData';
 import { findBuildingByQuery } from './deeplink';
 
@@ -85,12 +86,16 @@ export function stationsFromPois(raw: unknown): StartPlace[] {
   return out.sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
 }
 
-/** A building as a start place: its real entrances (any entrance when none is surveyed). */
+/**
+ * A building as a start place: its real entrances (any entrance when none is surveyed). Doors that
+ * cannot be reached from outside (connecting doors inside a neighbour's walls) are left out.
+ */
 export function buildingPlace(
   b: Pick<WorldBuilding, 'id' | 'name' | 'code' | 'centroid' | 'entrances'>,
 ): StartPlace {
-  const real = b.entrances.filter((e) => !e.synthetic);
-  const pool = real.length > 0 ? real : b.entrances;
+  const doors = routableEntrances(b.entrances);
+  const real = doors.filter((e) => !e.synthetic);
+  const pool = real.length > 0 ? real : doors;
   const points =
     pool.length > 0
       ? pool.map((e) => ({ x: e.x, z: e.z }))

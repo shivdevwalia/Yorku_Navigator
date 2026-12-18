@@ -7,7 +7,7 @@
  * camera would end up inside it (WALK-01).
  */
 
-export type Pt = readonly [number, number];
+export type Pt = readonly [number, number, number?];
 
 /** True when a player can stand at (x, z): outside every wall with room around them. */
 export type FreeFn = (x: number, z: number) => boolean;

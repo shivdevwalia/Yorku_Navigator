@@ -85,6 +85,8 @@ export interface PlanRouteOptions extends AStarOptions {
    * joins the network: the nearest path behind a wall is skipped for one the player can walk to.
    */
   clearLeg?: (ax: number, az: number, bx: number, bz: number) => boolean;
+  /** The start may also join paths up to this much (m) farther than the nearest (default 6). */
+  startAlternatives?: number;
 }
 
 /**
@@ -94,6 +96,9 @@ export interface PlanRouteOptions extends AStarOptions {
  * straight leg to some other path could cross a building.
  */
 export const DOOR_SNAP_DISTANCE = 6;
+
+/** The start may join a path up to this much (m) farther than the nearest one (see planRoute). */
+export const START_ALTERNATIVES_M = 6;
 
 /** Default walking speed (m/s) and extra time factor on steps used by `planRoute`. */
 export const DEFAULT_WALK_SPEED = 1.35;
@@ -440,6 +445,9 @@ function stepText(kind: StepKind, landmark: string | undefined, destName: string
   }
 }
 
+/** The departure direction word looks this many metres ahead along the route. */
+export const DEPART_LOOKAHEAD = 20;
+
 /**
  * Turn-by-turn steps for a (simplified) polyline. Straight stretches produce no step; consecutive
  * same-direction vertices within `turnClusterMeters` are merged into a single turn.
@@ -530,7 +538,23 @@ export function buildSteps(
   maneuvers.sort((a, b) => a.vertex - b.vertex || rank(a) - rank(b));
 
   const steps: RouteStep[] = [];
-  const startBearing = bearing[0]!;
+  // The general direction of the first stretch (DEPART_LOOKAHEAD m), not of the first segment,
+  // which is often a short access leg to the path (NAV-06: "Head west" when the walk goes NNW).
+  // Up to the first announced turn at most, so "Head west, then turn left" stays consistent.
+  const firstTurn = maneuvers.length > 0 ? s[maneuvers[0]!.vertex]! : Infinity;
+  const look = Math.min(DEPART_LOOKAHEAD, firstTurn, s[n - 1]!);
+  let k = 1;
+  while (k < n - 1 && s[k]! < look) k++;
+  const segLen = s[k]! - s[k - 1]!;
+  const f = segLen > 0 ? (look - s[k - 1]!) / segLen : 1;
+  const ahead = [
+    points[k - 1]![0] + (points[k]![0] - points[k - 1]![0]) * f,
+    points[k - 1]![1] + (points[k]![1] - points[k - 1]![1]) * f,
+  ] as const;
+  const startBearing =
+    Math.hypot(ahead[0] - points[0]![0], ahead[1] - points[0]![1]) > 1e-6
+      ? bearingOf(ahead[0] - points[0]![0], ahead[1] - points[0]![1])
+      : bearing[0]!;
   const startLandmark = landmarkOf(points[0]!);
   if (startLandmark) baseAvoid.add(startLandmark);
   let prevLandmark: string | undefined;
@@ -727,11 +751,30 @@ export function planRoute(
     };
   }
 
+  // The start may join any of the few paths within START_ALTERNATIVES_M of the nearest one (that
+  // it can walk to), so it does not walk to the nearest path only to turn back along a parallel one.
+  const startSnaps: EdgeSnap[] = [startSnap];
+  {
+    const tried = new Set<number>([startSnap.edge]);
+    const limit = startSnap.distance + (options.startAlternatives ?? START_ALTERNATIVES_M);
+    for (let k = 0; k < 8 && limit > startSnap.distance; k++) {
+      const alt = graph.nearestPointOnEdge(from.x, from.z, {
+        maxDistance: limit,
+        accept: (e) => !tried.has(e) && accept(e),
+      });
+      if (!alt) break;
+      tried.add(alt.edge);
+      if (!options.clearLeg || options.clearLeg(from.x, from.z, alt.x, alt.z)) startSnaps.push(alt);
+    }
+  }
   // Anchors: a mid-edge point connects to both ends of its edge, priced by the partial edge.
-  const starts: Anchor[] = [
-    { node: startSnap.a, cost: startSnap.distance + startSnap.t * costs[startSnap.edge]! },
-    { node: startSnap.b, cost: startSnap.distance + (1 - startSnap.t) * costs[startSnap.edge]! },
-  ];
+  const starts: Anchor[] = [];
+  const startOwner: number[] = []; // starts[i] belongs to startSnaps[startOwner[i]]
+  startSnaps.forEach((ss, si) => {
+    starts.push({ node: ss.a, cost: ss.distance + ss.t * costs[ss.edge]! });
+    starts.push({ node: ss.b, cost: ss.distance + (1 - ss.t) * costs[ss.edge]! });
+    startOwner.push(si, si);
+  });
   const goals: Anchor[] = [];
   const goalOwner: number[] = []; // goals[i] belongs to candidates[goalOwner[i]]
   candidates.forEach((c, ci) => {
@@ -745,14 +788,13 @@ export function planRoute(
   const found = astar(graph, starts, goals, options, costs);
 
   // Start and entrance on the same edge: walking straight along it may beat any graph path.
-  let direct: { cost: number; ci: number } | undefined;
+  let direct: { cost: number; ci: number; si: number } | undefined;
   candidates.forEach((c, ci) => {
-    if (c.snap.edge !== startSnap.edge) return;
-    const cost =
-      startSnap.distance +
-      c.snap.distance +
-      Math.abs(startSnap.t - c.snap.t) * costs[startSnap.edge]!;
-    if (!direct || cost < direct.cost) direct = { cost, ci };
+    startSnaps.forEach((ss, si) => {
+      if (c.snap.edge !== ss.edge) return;
+      const cost = ss.distance + c.snap.distance + Math.abs(ss.t - c.snap.t) * costs[ss.edge]!;
+      if (!direct || cost < direct.cost) direct = { cost, ci, si };
+    });
   });
 
   if (!found && !direct) {
@@ -776,23 +818,25 @@ export function planRoute(
   let chosen: EntranceCandidate;
   if (direct && (!found || direct.cost <= found.cost)) {
     chosen = candidates[direct.ci]!;
-    push(snapPoint(startSnap), 'access');
+    const ss = startSnaps[direct.si]!;
+    push(snapPoint(ss), 'access');
     push(
       snapPoint(chosen.snap),
-      kindOf(startSnap.edge),
-      Math.abs(startSnap.t - chosen.snap.t) * graph.edgeLength[startSnap.edge]!,
+      kindOf(ss.edge),
+      Math.abs(ss.t - chosen.snap.t) * graph.edgeLength[ss.edge]!,
     );
   } else {
     const r = found!;
     chosen = candidates[goalOwner[r.goalIndex]!]!;
-    push(snapPoint(startSnap), 'access');
+    const ss = startSnaps[startOwner[r.startIndex]!]!;
+    push(snapPoint(ss), 'access');
     // start snap -> first node (partial edge)
     const firstNode = r.nodes[0]!;
-    const startT = firstNode === startSnap.a ? startSnap.t : 1 - startSnap.t;
+    const startT = firstNode === ss.a ? ss.t : 1 - ss.t;
     push(
       pointOf(graph.xs[firstNode]!, graph.zs[firstNode]!, graph.ys?.[firstNode]),
-      kindOf(startSnap.edge),
-      startT * graph.edgeLength[startSnap.edge]!,
+      kindOf(ss.edge),
+      startT * graph.edgeLength[ss.edge]!,
     );
     for (let i = 0; i < r.edges.length; i++) {
       const nd = r.nodes[i + 1]!;

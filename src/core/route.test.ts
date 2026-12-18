@@ -334,7 +334,10 @@ describe('makeLandmarkLookup', () => {
 
 describe('planRoute', () => {
   it('routes to the nearest entrance, mid-edge start, with time and steps', () => {
-    const r = ok(planRoute(graph, { x: 10, z: -5 }, vari, { landmark, ...lengthOnly }));
+    // Only the nearest path as the start (a second one 6 m away would make this 8 m shorter).
+    const r = ok(
+      planRoute(graph, { x: 10, z: -5 }, vari, { landmark, ...lengthOnly, startAlternatives: 0 }),
+    );
     expect(r.entrance.index).toBe(0);
     expect(r.entrance).toMatchObject({ x: 100, z: 118, type: 'main', fallback: false });
     // 5 (access) + 10 (to A) + 141.42 (steps) + 18 (access to entrance)

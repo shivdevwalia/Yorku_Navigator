@@ -2,15 +2,17 @@
  * Live navigation loop (about 10 Hz): where is the player on the route, what is left, is it time
  * to reroute, have they arrived.
  */
+import { input } from '../player/input';
 import { usePlayerStore } from '../player/playerStore';
 import { indexPolyline, nextStepIndex, projectOnPolyline, remainingPolyline } from './polyline';
 import type { PolylineIndex } from './polyline';
 import { playerStart, useRouteStore } from './routeStore';
 import { routeRuntime } from './runtime';
-import { OffRouteDetector, hasArrived } from './tracking';
+import { ARRIVAL_RADIUS, NoProgressDetector, OffRouteDetector, hasArrived } from './tracking';
 import { useWorldStore } from '../world/worldStore';
 
 const detector = new OffRouteDetector();
+const stuck = new NoProgressDetector();
 const indexCache = new WeakMap<object, PolylineIndex>();
 let lastRouteVersion = -1;
 let lastAlong = 0;
@@ -53,6 +55,8 @@ export function tickTracker(now: number): void {
     lastRouteVersion = routeRuntime.routeVersion;
     lastAlong = 0;
     detector.reset();
+    stuck.reset();
+    lastPublish = 0; // publish the new route's numbers on this tick, not the old ones (NAV-13)
   }
   let idx = indexCache.get(s.route);
   if (!idx) {
@@ -66,11 +70,20 @@ export function tickTracker(now: number): void {
   routeRuntime.along = proj.along;
 
   const end = s.route.polyline[s.route.polyline.length - 1]!;
-  if (hasArrived(pos, { x: end[0], z: end[1] })) {
+  const entrance = { x: end[0], z: end[1] };
+  if (s.here) {
+    // Planned while already at the door: arrive only after Go, or after leaving and coming back.
+    if (!hasArrived(pos, entrance, ARRIVAL_RADIUS + 3)) useRouteStore.setState({ here: false });
+  } else if (hasArrived(pos, entrance)) {
     s.arrive();
     return;
   }
   if (detector.update(proj.lateral, now)) {
+    s.reroute();
+    return;
+  }
+  // Pushing against a wall (or wedged) without getting anywhere: plan again from here.
+  if (stuck.update(proj.along, pos, input.moveX !== 0 || input.moveY !== 0, now)) {
     s.reroute();
     return;
   }

@@ -8,6 +8,8 @@ import type { NavGraph } from '../core/navgraph';
 import { makeLandmarkLookup, planRoute } from '../core/route';
 import type { LandmarkLookup, RoutePlan, RouteResult } from '../core/route';
 import { SearchIndex, buildingToSearchItem } from '../core/search';
+import { SolidIndex, walkBlockingFootprints } from '../core/walkable';
+import type { GroundFn } from '../core/walkable';
 import type { SearchResult } from '../core/search';
 import type { WorldData, WorldBuilding } from '../world/worldData';
 
@@ -17,6 +19,19 @@ export interface NavContext {
   buildings: WorldBuilding[];
   byId: Map<string, WorldBuilding>;
   landmark: LandmarkLookup;
+  /** The building footprints the player collides with (see core/walkable.ts). */
+  solids: SolidIndex;
+}
+
+/** True when a straight walk from a to b stays out of every wall (grazing under 0.3 m is fine). */
+export function clearLegFor(solids: SolidIndex) {
+  return (ax: number, az: number, bx: number, bz: number): boolean =>
+    solids.insideLength(ax, az, bx, bz, 0.3, 0.2) === 0;
+}
+
+/** Player-sized free spot: outside every wall with at least `radius` metres around it. */
+export function isFreeFor(solids: SolidIndex, radius = 0.6) {
+  return (x: number, z: number): boolean => solids.clearance(x, z, radius + 0.5) > radius;
 }
 
 /** The core `Building` shape for a world building (outline as [x, z] pairs). */
@@ -43,6 +58,7 @@ export function searchableBuildings(buildings: readonly WorldBuilding[]): WorldB
 export function buildNavContext(
   buildings: readonly WorldBuilding[],
   navRaw: unknown,
+  ground?: GroundFn,
 ): NavContext | null {
   let graph: NavGraph;
   try {
@@ -63,11 +79,14 @@ export function buildNavContext(
     buildings: [...buildings],
     byId: new Map(buildings.map((b) => [b.id, b])),
     landmark: makeLandmarkLookup(buildings.map(toCoreBuilding)),
+    solids: new SolidIndex(walkBlockingFootprints(buildings, ground)),
   };
 }
 
 export function buildNavContextFromWorld(data: WorldData): NavContext | null {
-  return data.navRaw === undefined ? null : buildNavContext(data.buildings, data.navRaw);
+  return data.navRaw === undefined
+    ? null
+    : buildNavContext(data.buildings, data.navRaw, (x, z) => data.terrain.heightAt(x, z));
 }
 
 export interface PlanOptions {
@@ -83,6 +102,7 @@ export function planToBuilding(
   return planRoute(ctx.graph, from, dest, {
     avoidSteps: options.stepFree,
     landmark: ctx.landmark,
+    clearLeg: clearLegFor(ctx.solids),
   });
 }
 

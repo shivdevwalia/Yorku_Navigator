@@ -54,6 +54,34 @@ export function buildDeepLinkSearch(
   return s ? `?${s}` : '';
 }
 
+/** The deep-link parameters this module reads. */
+const LINK_PARAMS = ['to', 'from', 'class'] as const;
+export type LinkParam = (typeof LINK_PARAMS)[number];
+
+/** Link parameters that are present but blank (`?to=`, `?class=%20`). */
+export function blankLinkParams(search: string): LinkParam[] {
+  const p = new URLSearchParams(search);
+  return LINK_PARAMS.filter((k) => p.has(k) && !p.get(k)!.trim());
+}
+
+/**
+ * The search string without the given parameters (and without `stepfree` when no destination is
+ * left), keeping everything else such as `debug`. Returns `''` or a string starting with `?`.
+ */
+export function removeLinkParams(search: string, names: readonly LinkParam[]): string {
+  const p = new URLSearchParams(search);
+  for (const n of names) p.delete(n);
+  if (!p.get('to')?.trim() && !p.get('class')?.trim()) p.delete('stepfree');
+  const s = p.toString().replace(/%2C/gi, ',').replace(/%3A/gi, ':').replace(/\+/g, '%20');
+  return s ? `?${s}` : '';
+}
+
+/** `Couldn't find "zzzz".` / `Couldn't find "zzzz" or "ZZZ".`; long values are shortened. */
+export function notFoundMessage(values: readonly string[]): string {
+  const q = values.map((v) => `“${v.length > 40 ? `${v.slice(0, 39)}…` : v}”`);
+  return `Couldn't find ${q.join(' or ')}.`;
+}
+
 interface Named {
   id: string;
   name: string;
