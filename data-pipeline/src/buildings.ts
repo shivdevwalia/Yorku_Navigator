@@ -39,6 +39,23 @@ export interface Entrance {
   node?: number;
 }
 
+/**
+ * An open passage through a building at ground level (OSM `tunnel=building_passage`: archway,
+ * covered drive-through). The app cuts it out of the building below `clear` (see src/core/passage.ts).
+ */
+export interface BuildingPassage {
+  /** OSM way id (`w123`) or the override's id */
+  id: string;
+  /** centre line, local metres */
+  points: XZ[];
+  /** metres: OSM `width`, else PASSAGE_WIDTH */
+  width: number;
+  /** headroom above the passage floor, metres: OSM `maxheight`, else PASSAGE_CLEAR */
+  clearance: number;
+  /** headroom above the building base (floor rise + clearance), metres; set by the walkable step */
+  clear?: number;
+}
+
 export interface Building {
   id: string;
   name: string | null;
@@ -51,6 +68,8 @@ export interface Building {
   heightSource: HeightSource;
   /** parts with their own heights (OSM `building:part`); omitted when none are known */
   parts?: BuildingPart[];
+  /** open passages through the building; omitted when none */
+  passages?: BuildingPassage[];
   levels: number | null;
   buildingType: string;
   roofShape: string | null;
@@ -88,6 +107,11 @@ export interface BuildingOverride {
   exclude?: boolean;
   /** real entrances missing in OSM; `note` records the evidence */
   addEntrances?: { lat: number; lon: number; type?: string; note?: string }[];
+  /** OSM passages (way ids `w123`) not to cut through this building, or `["*"]` for all of them */
+  removePassages?: string[];
+  /** open passages missing in OSM: centre line as [lat, lon] pairs; `note` records the evidence */
+  /** `clear`: headroom above the passage floor (default 3 m) */
+  addPassages?: { id: string; points: [number, number][]; width?: number; clear?: number; note?: string }[];
   /** free text: basis of the override */
   note?: string;
 }
@@ -399,6 +423,21 @@ export function buildBuildings(osm: OsmData, massing: MassingPoly[], overrides: 
     if (o.match.name) byName.set(norm(o.match.name), [...(byName.get(norm(o.match.name)) ?? []), o]);
   }
 
+  // open passages through buildings (tunnel=building_passage)
+  const passageWays: BuildingPassage[] = [];
+  for (const w of osm.ways.values()) {
+    if (w.tags.tunnel !== 'building_passage') continue;
+    const pts = w.nodes.map((n) => osm.nodes.get(n)).filter((n): n is NonNullable<typeof n> => !!n);
+    if (pts.length < 2) continue;
+    passageWays.push({
+      id: `w${w.id}`,
+      points: pts.map((n) => [r2(n.x), r2(n.z)] as XZ),
+      width: r2(parseMeters(w.tags.width) ?? PASSAGE_WIDTH),
+      clearance: r2(parseMeters(w.tags.maxheight) ?? PASSAGE_CLEAR),
+    });
+  }
+  passageWays.sort((a, c) => (a.id < c.id ? -1 : 1));
+
   const out: Building[] = [];
   for (const r of raws) {
     let outer = r.outer;
@@ -524,6 +563,24 @@ export function buildBuildings(osm: OsmData, massing: MassingPoly[], overrides: 
       }
     }
     if (excluded) continue;
+    // passages: OSM ones that run through the outline (minus removePassages), plus addPassages
+    {
+      const removed = new Set(matches.flatMap((o) => o.removePassages ?? []));
+      const list = removed.has('*') ? [] : passageWays.filter((p) => !removed.has(p.id) && crossesRing(p.points, outer));
+      for (const o of matches)
+        for (const a of o.addPassages ?? []) {
+          list.push({
+            id: a.id,
+            points: a.points.map(([lat, lon]) => {
+              const q = project(lat, lon);
+              return [r2(q.x), r2(q.z)] as XZ;
+            }),
+            width: r2(a.width ?? PASSAGE_WIDTH),
+            clearance: r2(a.clear ?? PASSAGE_CLEAR),
+          });
+        }
+      if (list.length) b.passages = list.map((p) => ({ ...p, points: p.points.map((q) => [...q] as XZ) }));
+    }
     // parts: if they cover most of a building of unknown height, the lowest big part is the base height; only taller parts are kept
     if (!dropParts && partList.length) {
       let base = b.height;
@@ -556,4 +613,22 @@ export function buildBuildings(osm: OsmData, massing: MassingPoly[], overrides: 
   }
   out.sort((a, b) => (a.id < b.id ? -1 : 1));
   return out;
+}
+
+/** Default width / clear height of a passage (same values as src/core/passage.ts). */
+const PASSAGE_WIDTH = 3;
+const PASSAGE_CLEAR = 3;
+
+/** True when a polyline runs inside the ring anywhere (sampled every 0.5 m). */
+function crossesRing(line: XZ[], ring: XZ[]): boolean {
+  for (let i = 0; i + 1 < line.length; i++) {
+    const [ax, az] = line[i]!;
+    const [bx, bz] = line[i + 1]!;
+    const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 0.5));
+    for (let k = 0; k <= n; k++) {
+      const t = k / n;
+      if (pointInRing(ax + (bx - ax) * t, az + (bz - az) * t, ring)) return true;
+    }
+  }
+  return false;
 }

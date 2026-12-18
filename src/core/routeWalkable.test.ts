@@ -99,7 +99,7 @@ describe('routes are walkable in the 3D world (real data)', { timeout: 180_000 }
           Math.floor(f * (far.length - 1))
         ]!;
       console.log(
-        `detour ratio p50 ${q(0.5).toFixed(2)} p90 ${q(0.9).toFixed(2)} p99 ${q(0.99).toFixed(2)} max ${q(1).toFixed(2)}; >3: ${far.filter((r) => r.length / r.crow > 3).length}/${far.length}`,
+        `detour ratio p50 ${q(0.5).toFixed(2)} p90 ${q(0.9).toFixed(2)} p99 ${q(0.99).toFixed(2)} max ${q(1).toFixed(2)}; >3: ${far.filter((r) => r.length / r.crow > 3).length}/${far.length}; >2: ${far.filter((r) => r.length / r.crow > 2).length}`,
       );
       console.log(
         `${rows.length} routes; through walls: ${through.length}; worst inside:`,
@@ -112,10 +112,16 @@ describe('routes are walkable in the 3D world (real data)', { timeout: 180_000 }
       expect(failures, 'routes not found').toBe(0);
       expect(through.map((r) => `${r.from}->${r.to} ${r.inside.toFixed(1)} m`)).toEqual([]);
       // The world's central complex (Vari Hall, Ross, Central Square, Student Centre, canopies) is
-      // solid, so some doors are a real walk around it: measured p50 1.42, p90 2.06, p99 3.45, max 8.1.
-      expect(q(0.9), 'p90 detour ratio').toBeLessThanOrEqual(2.3);
-      expect(q(0.99), 'p99 detour ratio').toBeLessThanOrEqual(4);
-      expect(q(1), 'worst detour ratio').toBeLessThanOrEqual(9);
+      // solid, so some doors are a real walk around it. Measured 2026-12-18 with the Vari Hall north
+      // link and the open archways (Founders, Goldfarb): p50 1.34, p90 1.60, p99 2.37, max 4.14
+      // (was p90 1.68, p99 2.82, max 7.98 before).
+      expect(q(0.9), 'p90 detour ratio').toBeLessThanOrEqual(1.9);
+      expect(q(0.99), 'p99 detour ratio').toBeLessThanOrEqual(3);
+      expect(q(1), 'worst detour ratio').toBeLessThanOrEqual(5);
+      // Vanier -> Founders goes through the Founders archway (was 598-615 m round the block).
+      const vcfc = rows.filter((r) => r.from === 'VC' && r.to === 'FC');
+      expect(vcfc.length).toBeGreaterThan(0);
+      for (const r of vcfc) expect(r.length / r.crow, 'VC->FC').toBeLessThan(3.5);
     },
   );
 });

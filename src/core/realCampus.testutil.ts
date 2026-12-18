@@ -7,6 +7,7 @@ import { Terrain } from '../world/terrain';
 import type { RoutePlan } from './route';
 import { SolidIndex, walkBlockingFootprints } from './walkable';
 import type { SolidBuildingInput } from './walkable';
+import { readPassages } from './passage';
 
 type Pt = [number, number];
 interface RawBuilding {
@@ -16,6 +17,7 @@ interface RawBuilding {
   height: number;
   buildingType?: string;
   parts?: { outline: Pt[]; height: number; minHeight?: number }[];
+  passages?: unknown;
 }
 
 /** Terrain from public/data (int16-le-delta), as the app decodes it. */
@@ -66,6 +68,7 @@ export async function realSolids(): Promise<SolidIndex> {
       height: p.height,
       minHeight: p.minHeight,
     })),
+    passages: readPassages(b.passages),
   }));
   return new SolidIndex(walkBlockingFootprints(input, (x, z) => terrain.heightAt(x, z)));
 }

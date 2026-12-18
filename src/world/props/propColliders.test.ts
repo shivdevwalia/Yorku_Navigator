@@ -4,6 +4,7 @@ import landuseRaw from '../../../public/data/landuse.json?raw';
 import navgraphRaw from '../../../public/data/navgraph.json?raw';
 import propsRaw from '../../../public/data/props.json?raw';
 import treesRaw from '../../../public/data/trees.json?raw';
+import { passageStrips, pointInRing } from '../../core/passage';
 import { PLAYER_RADIUS } from '../../player/movement';
 import {
   closestPointOnSegment,
@@ -130,6 +131,29 @@ describe('prop and tree colliders on the real campus', () => {
       }
     }
     expect(bad.slice(0, 20)).toEqual([]);
+  });
+
+  it('no prop or trunk stands in an open passage (archway), even overhead ones', () => {
+    // Passages are cut out of the building, so "inside a building" no longer keeps props out of them.
+    const strips = built.flatMap((b) =>
+      (b.passages ?? []).flatMap((p) =>
+        passageStrips(p, b.outline, b.passages).map((ring) => ({
+          id: `${b.id}/${p.id ?? '?'}`,
+          ring,
+        })),
+      ),
+    );
+    expect(strips.length).toBeGreaterThan(0);
+    const bad: string[] = [];
+    for (const c of allNew) {
+      for (const { id, ring } of strips) {
+        const hit =
+          c.outline.some((q) => pointInRing(q.x, q.z, ring)) ||
+          ring.some((q) => pointInPolygon(q, c.outline));
+        if (hit) bad.push(`${c.id} in ${id}`);
+      }
+    }
+    expect(bad).toEqual([]);
   });
 
   it('moves the props and trunks that stood on a walking line a short way, never into a building', () => {

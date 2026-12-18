@@ -12,6 +12,7 @@ import { RealWorld } from '../world/RealWorld';
 import type { Terrain } from '../world/terrain';
 import { parseWorldBuildings } from '../world/worldData';
 import type { WorldBuilding } from '../world/worldData';
+import { passageStrips } from './passage';
 import { loadRealTerrain, realSolids } from './realCampus.testutil';
 import { buildingSolids, SolidIndex, walkBlockingFootprints } from './walkable';
 
@@ -58,6 +59,20 @@ function samples(): { x: number; z: number }[] {
       x: a.x + (b.x - a.x) * t - ((b.z - a.z) / len) * off,
       z: a.z + (b.z - a.z) * t + ((b.x - a.x) / len) * off,
     });
+  }
+  // Open passages (archways): 400 points round each strip, where the cut walls are.
+  for (const b of buildings) {
+    for (const p of b.passages ?? []) {
+      for (const strip of passageStrips(p, b.outline, b.passages)) {
+        const xs = strip.map((q) => q.x);
+        const zs = strip.map((q) => q.z);
+        const x0 = Math.min(...xs) - 2;
+        const z0 = Math.min(...zs) - 2;
+        const w = Math.max(...xs) + 2 - x0;
+        const h = Math.max(...zs) + 2 - z0;
+        for (let i = 0; i < 400; i++) pts.push({ x: x0 + r() * w, z: z0 + r() * h });
+      }
+    }
   }
   return pts;
 }

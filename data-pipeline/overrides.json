@@ -1,5 +1,5 @@
 {
-  "_readme": "Manual fixes applied by `npm run build`. Each entry matches a building by OSM name (case-insensitive) or id (e.g. \"w29003851\" / \"r11524916\") and may set: name, code, aliases (merged), height (metres, marks heightSource=override), buildingType, exclude (true drops the building), addEntrances [{lat,lon,type,note}] (real entrances missing in OSM; note = evidence). Only add codes you are sure about; unknown codes stay null. Top-level addEdges [{id,kind,stepFree,layer,points:[[lat,lon],...],snap,note}] adds walkway links missing in OSM (end points are joined to the existing network; the build fails if a link ends up disconnected). Only add links that exist on the ground and put the evidence in note.",
+  "_readme": "Manual fixes applied by `npm run build`. Each entry matches a building by OSM name (case-insensitive) or id (e.g. \"w29003851\" / \"r11524916\") and may set: name, code, aliases (merged), height (metres, marks heightSource=override), buildingType, exclude (true drops the building), addEntrances [{lat,lon,type,note}] (real entrances missing in OSM; note = evidence), removePassages [\"w123\" | \"*\"] (OSM tunnel=building_passage ways not to cut through the building), addPassages [{id,points:[[lat,lon],...],width,clear,note}] (open archways missing in OSM; clear = headroom above the floor, default 3 m). Only add codes you are sure about; unknown codes stay null. Top-level addEdges [{id,kind,stepFree,layer,points:[[lat,lon],...],snap,note}] adds walkway links missing in OSM (end points are joined to the existing network; the build fails if a link ends up disconnected). Only add links that exist on the ground and put the evidence in note.",
   "buildings": [
     {
       "match": {
@@ -589,6 +589,44 @@
         ]
       ],
       "note": "Keeps the Ross east entrance joined to the long interior footway w185940544 (layer 2) as before (the pipeline's automatic connector used to do this; it now snaps to the spur link instead)."
+    },
+    {
+      "id": "vari-hall-north-plaza",
+      "kind": "path",
+      "stepFree": true,
+      "snap": 3,
+      "points": [
+        [
+          43.7733367,
+          -79.5033656
+        ],
+        [
+          43.773338,
+          -79.5033253
+        ]
+      ],
+      "note": "Outdoor link, about 3 m. The covered footways w839671216 / w1545175791 run under the canopy to Vari Hall's north doors and end at node n10187458854 (43.7733367, -79.5033656); on the ground the paved way continues a few metres east onto the open plaza north of Vari Hall. The walkability step (#43) trimmed the last ~4 m of that footway because it grazes a Vari Hall outline corner, which left the canopy footway cut off from the plaza. The link runs outside every solid footprint (0 m inside walls). Cuts the default spawn -> Ross route from ~167 m to ~89 m."
+    },
+    {
+      "id": "vari-hall-forecourt-north",
+      "kind": "plaza",
+      "stepFree": true,
+      "snap": 1.5,
+      "points": [
+        [
+          43.7732826,
+          -79.5033075
+        ],
+        [
+          43.773275,
+          -79.5032886
+        ],
+        [
+          43.7731129,
+          -79.5032686
+        ]
+      ],
+      "note": "Vari Hall's east forecourt is an open paved square recessed between its north-east, rotunda and south-east doors. The pipeline joins a pedestrian area only by straight chords between its boundary nodes, so the forecourt's north corner (where the canopy link vari-hall-north-plaza lands) had one chord, along Vari Hall's wall to the south-east door, and routes walked ~40 m into that door's wall notch and back out (the live walker simulation got stuck there). This chord crosses the open square to footway node n8153700345 in its middle, bending 1.5 m clear of the north-east wall corner; 0.6 m or more from every wall. Inferred desire line across the square, not a surveyed path."
     }
   ]
 }

@@ -38,6 +38,7 @@ The app never calls an outside map service at runtime; it only loads these files
 | `heightMax` | number (optional) | tallest massing part or `parts` entry, only present when it is > 1.5 m above `height` (towers on podiums) |
 | `heightSource` | string | `massing`, `osm-height`, `osm-levels`, `osm-parts`, `massing-block`, `override`, `default` (below) |
 | `parts` | Part[] (optional) | `building:part` volumes that rise above `height` (towers, rotundas) or hang above the ground (overhangs). See below. Absent for most buildings. Old readers can ignore it |
+| `passages` | Passage[] (optional) | open passages through the building at ground level (archways, OSM `tunnel=building_passage`). See below. Absent for most buildings; readers must tolerate it missing |
 | `levels` | number \| null | OSM `building:levels` |
 | `buildingType` | string | OSM `building=*` value (`university`, `dormitory`, `apartments`, `house`, `train_station`, ...); bus shelters are `shelter`. `roof` is a canopy: the app draws and collides it as a slab raised on `canopyUnderside(height)` (top 1 m, underside ≥ 3 m; see `src/core/walkable.ts`), so people walk under it |
 | `roofShape` | string \| null | OSM `roof:shape` if present (rarely: 6 of 1,146 buildings). Raw value (`flat`, `gabled`, `hipped`, `pyramidal`, `skillion`, `round`, ...); the app maps it to a drawn shape and infers one for houses when absent |
@@ -82,6 +83,32 @@ the building's `height`, or that have a `minHeight` (overhangs), are listed.
 | `outline` | Point[] | outer ring (same conventions as buildings) |
 | `height` | number | top of the part above the building base, metres |
 | `minHeight` | number (optional) | bottom of the part above the base, metres (omitted when 0) |
+
+### Passage
+
+An open passage through a building (an archway, a covered drive-through): OSM ways tagged `tunnel=building_passage`
+whose centre line runs inside the building's outline, plus `addPassages` overrides, minus `removePassages`. The app
+cuts the passage out of the building below `clear` and keeps the volume above it (the lintel); see
+`src/core/passage.ts` and `buildingVolumes` in `src/core/walkable.ts`. Routing, the navgraph clean-up, collision and
+the building mesh all use that one rule, so a path through the passage is kept and walkable.
+
+| field | type | meaning |
+|---|---|---|
+| `id` | string | OSM way id (`w123`) or the override's `id` |
+| `points` | Point[] | centre line (≥ 2 points), local metres |
+| `width` | number | metres: OSM `width`, else 3 |
+| `clearance` | number | headroom above the passage floor, metres: OSM `maxheight`, else 3 |
+| `clear` | number | headroom above the building **base** (what the app uses): the rise of the passage floor above the base (highest terrain along the centre line) + `clearance`. Written by the walkable step from the terrain in `public/data`; readers fall back to `clearance`, then 3 |
+
+Geometry: one convex strip per centre-line segment, `width` wide. Ends that open through the wall (outside the
+outline or within 1.5 m of it) run on by `width/2 + 1` m so the strip clears the wall at any angle; other ends
+(inner joints, several ways meeting inside, an inner door) run on by `width/2`, so strips overlap round bends. Each
+strip that overlaps a volume standing below `clear` is cut out of it; the strip's part of the volume above `clear`
+is a raised lintel (an overhang: walked under, hit by the camera, drawn as the passage ceiling). `clear` is kept
+0.5 m below the volume's top. A passage lower than 2.2 m above the ground stays blocked, like a low overhang.
+
+Current data: Founders (`w1133817464`, through w856162986), Goldfarb Centre for Fine Arts (`w868918934`,
+`w1227932396`, `w1227932395` to the inner door) and three private drive-throughs in terrace houses west of campus.
 
 ### Entrance
 
@@ -137,7 +164,8 @@ The 3D world has no interiors: building walls are solid (`src/world/RealWorld.ts
 walkable` (also run by `npm run build`; it needs only `public/data`, not `raw/`) makes the graph match that world.
 Logic: `src/core/navClean.ts`; solid footprints: `src/core/walkable.ts` (same rules as the app's collision: every
 building volume and `parts` entry at least 2.2 m tall, courtyard holes open, overhangs higher than 2.2 m and
-`roof` canopies walkable underneath, bus shelters ignored).
+`roof` canopies walkable underneath, building passages open below their clear height, bus shelters ignored). It
+first sets each passage's `clear` from its `clearance` and the terrain (see Passage).
 
 1. Edge pieces (each straight stretch of `pts`) running more than 0.25 m deeper than 0.5 m inside a solid footprint
    are removed (OSM indoor corridors, passages through buildings).
@@ -259,7 +287,10 @@ Manual fixes applied during `npm run build`:
 `addEntrances: [{lat, lon, type?, note?}]` (real entrances missing in OSM; `note` = evidence), `note` (free text: the basis of the override) and
 `parts: [{id, height? | levels?, remove?}]`. A height/levels override drops the building's OSM `building:part`
 volumes unless `parts` is given (use `"parts": []` to keep them all); listed ids get their height patched or are
-removed. Only put codes in that you are sure about; an unknown code stays `null`.
+removed. `removePassages: ["w123", ...]` (or `["*"]`) drops OSM building passages from the building;
+`addPassages: [{id, points: [[lat, lon], ...], width?, clear?, note}]` adds one missing in OSM (`clear` = headroom
+above the floor, default 3 m; `width` default 3 m; `note` = evidence). Only put codes in that you are sure about; an
+unknown code stays `null`.
 
 Top-level `addEdges` adds walkway links that are missing in OSM (the navgraph is otherwise built only from OSM):
 

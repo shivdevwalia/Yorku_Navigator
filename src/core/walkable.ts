@@ -2,7 +2,9 @@
  * THE solid-building rules, shared by the 3D world and routing so they cannot drift:
  *
  * - `buildingVolumes` – which volumes a building is made of (outline + courtyards up to its height,
- *   then each `parts` entry; `building=roof` canopies are raised slabs, see `canopyUnderside`).
+ *   then each `parts` entry; `building=roof` canopies are raised slabs, see `canopyUnderside`;
+ *   open passages (archways) are cut out of them below their clear height, with a raised lintel
+ *   volume above, see `passage.ts`).
  *   Used for drawing (`src/world/buildingMesh.ts`), collision (`worldStore.ts` → `RealWorld`) and
  *   routing (`walkBlockingFootprints` below).
  * - `buildingSolids` – those volumes in absolute heights (`top`, `bottom`) from the building base.
@@ -16,6 +18,18 @@
  * default), so routing leaves them out. Coordinates are local metres (x east, z south).
  */
 import type { XZ } from './data';
+import {
+  clipToConvex,
+  pointInRing,
+  ringDistance,
+  inCuts,
+  passageStrips,
+  PASSAGE_MIN_LINTEL,
+  ringAreaAbs,
+  solidWalls,
+  wallDistance,
+} from './passage';
+import type { Passage, PassageCut, Wall } from './passage';
 
 /** Buildings lower than this (bus shelters, sheds, low canopies) do not block the player or camera. */
 export const MIN_SOLID_HEIGHT = 2.2;
@@ -60,6 +74,13 @@ export interface BuildingVolume<R extends readonly XZ[] = XZ[]> {
   minHeight: number;
   /** Set on the building's own outline volume (the first one), not on `parts`. */
   main?: boolean;
+  /**
+   * Open passages through this volume (convex strips, see `passage.ts`): not solid from the ground
+   * to their `clear` height. The lintel above is a separate volume (`lintel`).
+   */
+  cuts?: PassageCut[];
+  /** The raised volume over a passage, from its clear height to the roof (after all other volumes). */
+  lintel?: boolean;
 }
 
 export interface VolumeSource<R extends readonly XZ[]> {
@@ -68,6 +89,8 @@ export interface VolumeSource<R extends readonly XZ[]> {
   height: number;
   parts?: readonly { outline: R; holes?: readonly R[]; height: number; minHeight?: number }[];
   buildingType?: string;
+  /** Open passages (OSM `tunnel=building_passage`), see `passage.ts`. */
+  passages?: readonly Passage[];
 }
 
 /**
@@ -75,6 +98,11 @@ export interface VolumeSource<R extends readonly XZ[]> {
  * holes) up to its height, flagged `main`, then each `parts` entry from its `minHeight` to its own
  * height. A `building=roof` (a canopy over a walkway) is a slab raised on `canopyUnderside`, so
  * people walk under it instead of into a solid block. Parts with < 3 points or ≤ 0.5 m are skipped.
+ *
+ * Passages: each strip of a passage that overlaps a volume standing below its clear height is cut
+ * out of that volume (`cuts`), and the strip's part of the volume above the clear height is added
+ * at the end as a raised `lintel` volume (an overhang: walked under, hit by the camera). The clear
+ * height is kept `PASSAGE_MIN_LINTEL` below the volume's top; a lower volume is cut through.
  */
 export function buildingVolumes<R extends readonly XZ[]>(b: VolumeSource<R>): BuildingVolume<R>[] {
   const height = buildingHeight(b.height);
@@ -91,7 +119,36 @@ export function buildingVolumes<R extends readonly XZ[]>(b: VolumeSource<R>): Bu
       minHeight: Math.max(0, p.minHeight ?? 0),
     });
   }
+  if (b.passages && b.passages.length > 0) addPassages(out, b.passages);
   return out;
+}
+
+function addPassages<R extends readonly XZ[]>(
+  volumes: BuildingVolume<R>[],
+  passages: readonly Passage[],
+): void {
+  const lintels: BuildingVolume<R>[] = [];
+  for (const v of volumes) {
+    for (const p of passages) {
+      if (v.minHeight >= p.clear) continue;
+      const clear = Math.min(p.clear, v.height - PASSAGE_MIN_LINTEL);
+      for (const strip of passageStrips(p, v.outline, passages)) {
+        const piece = clipToConvex(v.outline, strip);
+        if (piece.length < 3 || ringAreaAbs(piece) < 0.05) continue;
+        (v.cuts ??= []).push({ ring: strip, clear });
+        if (clear > v.minHeight) {
+          lintels.push({
+            outline: piece as unknown as R,
+            holes: [],
+            height: v.height,
+            minHeight: clear,
+            lintel: true,
+          });
+        }
+      }
+    }
+  }
+  volumes.push(...lintels);
 }
 
 /** A building volume in absolute heights (same frame as the terrain). */
@@ -103,6 +160,8 @@ export interface SolidVolume<R extends readonly XZ[] = XZ[]> {
   top: number;
   /** Underside, for an overhang (`minHeight > 0`); undefined when it stands on the ground. */
   bottom?: number;
+  /** Open passages through the volume (convex rings): not solid (see `BuildingVolume.cuts`). */
+  cuts?: XZ[][];
 }
 
 /** `buildingVolumes` in absolute heights, from the building's `base` (see `footprintBase`). */
@@ -116,6 +175,7 @@ export function buildingSolids<R extends readonly XZ[]>(
     holes: v.holes,
     top: base + v.height,
     bottom: v.minHeight > 0 ? base + v.minHeight : undefined,
+    ...(v.cuts && v.cuts.length > 0 ? { cuts: v.cuts.map((c) => c.ring) } : {}),
   }));
 }
 
@@ -153,6 +213,7 @@ export interface SolidBuildingInput {
   height: number;
   parts?: readonly SolidVolumeInput[];
   buildingType?: string;
+  passages?: readonly Passage[];
 }
 
 export interface Footprint {
@@ -160,6 +221,10 @@ export interface Footprint {
   id: string;
   outline: XZ[];
   holes: XZ[][];
+  /** Open passages (convex rings): not solid. */
+  cuts: XZ[][];
+  /** The walls when there are `cuts` (outline and courtyards minus cuts, plus the passage sides). */
+  walls?: Wall[];
   minX: number;
   minZ: number;
   maxX: number;
@@ -183,6 +248,7 @@ function makeFootprint(
   id: string,
   outline: readonly XZ[],
   holes: readonly (readonly XZ[])[],
+  cuts: readonly (readonly XZ[])[] = [],
 ): Footprint {
   let minX = Infinity;
   let minZ = Infinity;
@@ -198,6 +264,8 @@ function makeFootprint(
     id,
     outline: outline.map((p) => ({ x: p.x, z: p.z })),
     holes: holes.filter((h) => h.length >= 3).map((h) => h.map((p) => ({ x: p.x, z: p.z }))),
+    cuts: cuts.map((c) => c.map((p) => ({ x: p.x, z: p.z }))),
+    ...(cuts.length > 0 ? { walls: solidWalls(outline, holes, cuts) } : {}),
     minX,
     minZ,
     maxX,
@@ -223,36 +291,10 @@ export function walkBlockingFootprints(
     for (const v of buildingSolids(b, base)) {
       const g0 = ground(v.outline[0]!.x, v.outline[0]!.z);
       if (!blocksWalking(v.top, v.bottom, g0)) continue;
-      out.push(makeFootprint(b.id, v.outline, v.holes));
+      out.push(makeFootprint(b.id, v.outline, v.holes, v.cuts));
     }
   }
   return out;
-}
-
-function pointInRing(x: number, z: number, ring: readonly XZ[]): boolean {
-  let inside = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const a = ring[i]!;
-    const b = ring[j]!;
-    if (a.z > z !== b.z > z && x < ((b.x - a.x) * (z - a.z)) / (b.z - a.z) + a.x) inside = !inside;
-  }
-  return inside;
-}
-
-function ringDistance(x: number, z: number, ring: readonly XZ[]): number {
-  let best = Infinity;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const a = ring[j]!;
-    const b = ring[i]!;
-    const dx = b.x - a.x;
-    const dz = b.z - a.z;
-    const len2 = dx * dx + dz * dz;
-    let t = len2 > 0 ? ((x - a.x) * dx + (z - a.z) * dz) / len2 : 0;
-    t = t < 0 ? 0 : t > 1 ? 1 : t;
-    const d = Math.hypot(x - (a.x + t * dx), z - (a.z + t * dz));
-    if (d < best) best = d;
-  }
-  return best;
 }
 
 /** Inside the outline and outside every hole. */
@@ -260,14 +302,20 @@ export function inFootprint(x: number, z: number, f: Footprint): boolean {
   if (x < f.minX || x > f.maxX || z < f.minZ || z > f.maxZ) return false;
   if (!pointInRing(x, z, f.outline)) return false;
   for (const h of f.holes) if (pointInRing(x, z, h)) return false;
-  return true;
+  return !(f.cuts.length > 0 && inCuts(x, z, f.cuts));
+}
+
+/** Distance from a point to the footprint's nearest wall (outline, courtyard or passage side). */
+function wallsDistance(x: number, z: number, f: Footprint): number {
+  if (f.walls) return wallDistance(x, z, f.walls);
+  let d = ringDistance(x, z, f.outline);
+  for (const h of f.holes) d = Math.min(d, ringDistance(x, z, h));
+  return d;
 }
 
 /** Distance from a point inside the footprint to its nearest wall (outline or hole). */
 function depthIn(x: number, z: number, f: Footprint): number {
-  let d = ringDistance(x, z, f.outline);
-  for (const h of f.holes) d = Math.min(d, ringDistance(x, z, h));
-  return d;
+  return wallsDistance(x, z, f);
 }
 
 /** Spatial index over solid footprints with point / segment queries. */
@@ -348,8 +396,7 @@ export class SolidIndex {
             z > f.maxZ + maxDistance
           )
             continue;
-          best = Math.min(best, ringDistance(x, z, f.outline));
-          for (const h of f.holes) best = Math.min(best, ringDistance(x, z, h));
+          best = Math.min(best, wallsDistance(x, z, f));
         }
       }
     return best <= maxDistance ? best : Infinity;

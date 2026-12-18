@@ -5,6 +5,7 @@
  * door faces outward, and the building's primary entrance gets an awning (main entrances and the
  * main door of larger named buildings) and a plaque with its code and name.
  */
+import { solidWalls } from '../../core/passage';
 import { ringArea, buildingVolumes } from '../worldData';
 import type { WorldBuilding } from '../worldData';
 import type { Vec2 } from '../WorldQuery';
@@ -41,11 +42,42 @@ export interface WallHit {
   wallTop: number;
 }
 
-/** Nearest walls (outline and courtyard rings of the main volume) to a point, closest first. */
+/**
+ * Nearest walls (outline and courtyard rings of the main volume) to a point, closest first. Where
+ * open passages are cut through the volume, its walls are the outline minus the openings plus the
+ * passage sides and dead-end walls (`solidWalls`), which stand up to the passage's clear height: a
+ * door is never hung in an archway's opening, and an inner door at the end of a passage sits in
+ * the passage's end wall.
+ */
 export function nearestWalls(b: WorldBuilding, x: number, z: number): WallHit[] {
   const hits: WallHit[] = [];
+  const add = (p: Vec2, q: Vec2, nx: number, nz: number, wallTop: number) => {
+    const dx = q.x - p.x;
+    const dz = q.z - p.z;
+    const len = Math.hypot(dx, dz);
+    if (len < 0.3) return;
+    const t = Math.max(0, Math.min(len, ((x - p.x) * dx + (z - p.z) * dz) / len));
+    const px = p.x + (dx / len) * t;
+    const pz = p.z + (dz / len) * t;
+    const dist = Math.hypot(x - px, z - pz);
+    if (dist > SNAP_RANGE) return;
+    hits.push({ x: px, z: pz, nx, nz, tx: dx / len, tz: dz / len, t, len, dist, wallTop });
+  };
   // Doors go on the building's own walls; parts (towers, rotundas) mostly sit inside or on them.
   for (const vol of buildingVolumes(b).slice(0, 1)) {
+    const top = b.base + vol.height;
+    if (vol.cuts && vol.cuts.length > 0) {
+      const cuts = vol.cuts;
+      for (const w of solidWalls(
+        vol.outline,
+        vol.holes,
+        cuts.map((c) => c.ring),
+      )) {
+        const wallTop = w.cut === undefined ? top : Math.min(top, b.base + cuts[w.cut]!.clear);
+        add({ x: w.ax, z: w.az }, { x: w.bx, z: w.bz }, w.nx, w.nz, wallTop);
+      }
+      continue;
+    }
     const rings: [readonly Vec2[], 1 | -1][] = [
       [vol.outline, 1],
       ...vol.holes.map((h): [readonly Vec2[], 1 | -1] => [h, -1]),
@@ -55,27 +87,9 @@ export function nearestWalls(b: WorldBuilding, x: number, z: number): WallHit[] 
       for (let i = 0; i < ring.length; i++) {
         const p = ring[i]!;
         const q = ring[(i + 1) % ring.length]!;
-        const dx = q.x - p.x;
-        const dz = q.z - p.z;
-        const len = Math.hypot(dx, dz);
-        if (len < 0.3) continue;
-        const t = Math.max(0, Math.min(len, ((x - p.x) * dx + (z - p.z) * dz) / len));
-        const px = p.x + (dx / len) * t;
-        const pz = p.z + (dz / len) * t;
-        const dist = Math.hypot(x - px, z - pz);
-        if (dist > SNAP_RANGE) continue;
-        hits.push({
-          x: px,
-          z: pz,
-          nx: (s * dz) / len,
-          nz: (-s * dx) / len,
-          tx: dx / len,
-          tz: dz / len,
-          t,
-          len,
-          dist,
-          wallTop: b.base + vol.height,
-        });
+        const len = Math.hypot(q.x - p.x, q.z - p.z);
+        if (len < 1e-9) continue;
+        add(p, q, (s * (q.z - p.z)) / len, (-s * (q.x - p.x)) / len, top);
       }
     }
   }

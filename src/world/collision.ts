@@ -2,6 +2,13 @@
  * Pure 2D collision math (circle vs polygon, segment vs polygon). No Three.js, no React.
  * Works in the horizontal plane: Vec2 `{x, z}` with x = east, z = south.
  */
+import {
+  inCuts,
+  segmentInCuts,
+  solidWalls,
+  subtractIntervals as cutIntervals,
+} from '../core/passage';
+import type { Wall } from '../core/passage';
 import type { Vec2 } from './WorldQuery';
 
 const EPS = 1e-9;
@@ -17,9 +24,17 @@ export interface Obstacle {
   readonly winding: 1 | -1;
   /** Courtyards: the obstacle is solid inside `points` but not inside any hole. */
   readonly holes?: readonly Obstacle[];
+  /** Open passages (convex rings, may reach past the outline): not solid. */
+  readonly cuts?: readonly (readonly Vec2[])[];
+  /** With `cuts`: the walls (outline and holes minus the cuts, plus the passage sides). */
+  readonly walls?: readonly Wall[];
 }
 
-export function makeObstacle(points: readonly Vec2[], holes?: readonly Obstacle[]): Obstacle {
+export function makeObstacle(
+  points: readonly Vec2[],
+  holes?: readonly Obstacle[],
+  cuts?: readonly (readonly Vec2[])[],
+): Obstacle {
   if (points.length < 3) throw new Error('An obstacle needs at least 3 points');
   let minX = Infinity;
   let maxX = -Infinity;
@@ -36,9 +51,17 @@ export function makeObstacle(points: readonly Vec2[], holes?: readonly Obstacle[
     area2 += p.x * q.z - q.x * p.z;
   }
   const winding = area2 >= 0 ? 1 : -1;
-  return holes && holes.length > 0
-    ? { points, minX, maxX, minZ, maxZ, winding, holes }
-    : { points, minX, maxX, minZ, maxZ, winding };
+  const ob: Obstacle =
+    holes && holes.length > 0
+      ? { points, minX, maxX, minZ, maxZ, winding, holes }
+      : { points, minX, maxX, minZ, maxZ, winding };
+  if (!cuts || cuts.length === 0) return ob;
+  const walls = solidWalls(
+    points,
+    (holes ?? []).map((h) => h.points),
+    cuts,
+  );
+  return { ...ob, cuts, walls };
 }
 
 /** Axis-aligned rectangle as an obstacle. */
@@ -76,7 +99,7 @@ export function pointInPolygon(p: Vec2, points: readonly Vec2[]): boolean {
 export function pointInObstacle(p: Vec2, ob: Obstacle): boolean {
   if (!pointInPolygon(p, ob.points)) return false;
   if (ob.holes) for (const h of ob.holes) if (pointInPolygon(p, h.points)) return false;
-  return true;
+  return !(ob.cuts && inCuts(p.x, p.z, ob.cuts));
 }
 
 /**
@@ -105,8 +128,22 @@ export function pushOutOfObstacle(p: Vec2, r: number, ob: Obstacle): Vec2 | null
       }
     }
   };
-  scan(ob);
-  if (ob.holes) for (const h of ob.holes) scan(h);
+  let wall: Wall | null = null;
+  if (ob.walls) {
+    // Passages cut through: the walls are a list of segments with their own normals.
+    for (const w of ob.walls) {
+      const q = closestPointOnSegment(p, { x: w.ax, z: w.az }, { x: w.bx, z: w.bz });
+      const d2 = (q.x - p.x) ** 2 + (q.z - p.z) ** 2;
+      if (d2 < bestD2) {
+        bestD2 = d2;
+        best = q;
+        wall = w;
+      }
+    }
+  } else {
+    scan(ob);
+    if (ob.holes) for (const h of ob.holes) scan(h);
+  }
   const inside = pointInObstacle(p, ob);
   if (!inside && bestD2 >= r * r) return null;
 
@@ -117,6 +154,8 @@ export function pushOutOfObstacle(p: Vec2, r: number, ob: Obstacle): Vec2 | null
   }
   // Inside (or exactly on the boundary): leave through the nearest edge, out of the solid. That is
   // the ring's outward normal for the outline and the opposite way (into the courtyard) for a hole.
+  if (wall) return { x: best.x + wall.nx * r, z: best.z + wall.nz * r };
+  if (ob.walls) return null; // no walls at all (the cuts open everything)
   const pts = bestRing.points;
   const a = pts[bestEdge]!;
   const b = pts[(bestEdge + 1) % pts.length]!;
@@ -247,6 +286,7 @@ export function segmentSolidIntervals(a: Vec2, b: Vec2, ob: Obstacle): [number, 
   if (ob.holes) {
     for (const h of ob.holes) out = subtractIntervals(out, segmentInsideIntervals(a, b, h.points));
   }
+  if (ob.cuts) out = cutIntervals(out, segmentInCuts(a, b, ob.cuts));
   return out;
 }
 
