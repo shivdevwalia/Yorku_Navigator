@@ -341,3 +341,15 @@
     -webkit-box-orient: vertical;
   }
 }
+
+/* Touch / narrow screens: Start quest / Stop / Reset progress and the ✕ are 44 px tap targets (MOB-10). */
+@media (pointer: coarse), (max-width: 900px) {
+  .game-btn {
+    height: 44px;
+  }
+  .game-x {
+    width: 44px;
+    height: 44px;
+    margin: -6px -6px -6px 0; /* the bigger ✕ doesn't push the header down or in */
+  }
+}

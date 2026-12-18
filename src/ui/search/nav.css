@@ -178,6 +178,13 @@
 .nav-toggle:has(input:disabled) {
   cursor: default;
 }
+/* Touch / narrow: the whole step-free row is a 44 px tap target (MOB-10). */
+@media (pointer: coarse), (max-width: 900px) {
+  .nav-toggle {
+    min-height: 44px;
+    margin: 2px 0 0;
+  }
+}
 .nav-toggle-note {
   opacity: 0.75;
 }
