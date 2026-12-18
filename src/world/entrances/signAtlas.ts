@@ -86,17 +86,17 @@ function drawPlaque(
   const font = (px: number, weight: string) =>
     `${weight} ${Math.round(px)}px system-ui, "Segoe UI", Arial, sans-serif`;
   if (s.code) {
-    const lines = wrapName(s.name, 22);
+    const lines = wrapName(s.name, 18);
     const two = lines.length > 1;
-    g.font = font(h * 0.42, '800');
-    g.fillText(s.code, cx, y + h * (two ? 0.27 : 0.33));
-    g.font = font(h * (two ? 0.17 : 0.22), '600');
-    lines.forEach((l, k) => g.fillText(l, cx, y + h * (two ? 0.57 + k * 0.2 : 0.76), w * 0.82));
+    g.font = font(h * (two ? 0.36 : 0.4), '800');
+    g.fillText(s.code, cx, y + h * (two ? 0.24 : 0.3), w * 0.82);
+    g.font = font(h * (two ? 0.2 : 0.25), '700');
+    lines.forEach((l, k) => g.fillText(l, cx, y + h * (two ? 0.56 + k * 0.22 : 0.72), w * 0.82));
   } else {
-    const lines = wrapName(s.name, 16);
+    const lines = wrapName(s.name, 15);
     const two = lines.length > 1;
-    g.font = font(h * (two ? 0.27 : 0.34), '700');
-    lines.forEach((l, k) => g.fillText(l, cx, y + h * (two ? 0.34 + k * 0.32 : 0.5), w * 0.82));
+    g.font = font(h * (two ? 0.3 : 0.36), '700');
+    lines.forEach((l, k) => g.fillText(l, cx, y + h * (two ? 0.32 + k * 0.36 : 0.5), w * 0.82));
   }
 }
 
