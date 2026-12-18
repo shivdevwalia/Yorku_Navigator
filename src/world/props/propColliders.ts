@@ -5,7 +5,9 @@
  * Tree canopies are separate camera-only spheres (`treeCanopies`): the follow camera rises over
  * them instead of sitting inside the leaves.
  */
+import { closestPointOnSegment, makeObstacle, pushOutOfObstacle } from '../collision';
 import type { Canopy, SolidBuilding } from '../RealWorld';
+import { SpatialGrid } from '../spatialGrid';
 import type { TreeInstance } from '../treePlacement';
 import type { Vec2 } from '../WorldQuery';
 import type { PropInstance, PropSet } from './placement';
@@ -154,4 +156,62 @@ export function treeCanopies(trees: readonly TreeInstance[]): Canopy[] {
     }
   }
   return out;
+}
+
+/** What must stay walkable: walkway centrelines (flat x,z pairs) and single points (nodes, doors). */
+export interface KeepClear {
+  paths: readonly { kind: string; layer: number; pts: readonly number[] }[];
+  points: readonly Vec2[];
+}
+
+/**
+ * Drop the colliders that would block a walkway centreline or a point that must stay reachable
+ * (navgraph nodes, entrances) for a player of radius `radius`. Props are placed beside walkways,
+ * but a few (bus-stop signs on the sidewalk, benches at path corners) touch the walking line; a
+ * prop you can walk through is better than a path you can't use.
+ */
+export function dropBlocking(
+  colliders: readonly SolidBuilding[],
+  keep: KeepClear,
+  radius: number,
+): SolidBuilding[] {
+  const segs: number[] = [];
+  for (const p of keep.paths) {
+    if (p.layer !== 0 || p.kind === 'plaza') continue;
+    for (let i = 0; i + 3 < p.pts.length; i += 2) {
+      segs.push(p.pts[i]!, p.pts[i + 1]!, p.pts[i + 2]!, p.pts[i + 3]!);
+    }
+  }
+  const nSegs = segs.length / 4;
+  const grid = new SpatialGrid(nSegs + keep.points.length, 16);
+  for (let i = 0; i < nSegs; i++) {
+    const [ax, az, bx, bz] = [segs[i * 4]!, segs[i * 4 + 1]!, segs[i * 4 + 2]!, segs[i * 4 + 3]!];
+    grid.insert(i, Math.min(ax, bx), Math.min(az, bz), Math.max(ax, bx), Math.max(az, bz));
+  }
+  keep.points.forEach((p, k) => grid.insert(nSegs + k, p.x, p.z, p.x, p.z));
+  const scratch: number[] = [];
+  return colliders.filter((c) => {
+    const ob = makeObstacle(c.outline);
+    scratch.length = 0;
+    const ids = grid.query(
+      ob.minX - radius,
+      ob.minZ - radius,
+      ob.maxX + radius,
+      ob.maxZ + radius,
+      scratch,
+    );
+    const probes = [{ x: (ob.minX + ob.maxX) / 2, z: (ob.minZ + ob.maxZ) / 2 }, ...c.outline];
+    for (const i of ids) {
+      if (i >= nSegs) {
+        if (pushOutOfObstacle(keep.points[i - nSegs]!, radius, ob)) return false;
+        continue;
+      }
+      const a = { x: segs[i * 4]!, z: segs[i * 4 + 1]! };
+      const b = { x: segs[i * 4 + 2]!, z: segs[i * 4 + 3]! };
+      for (const p of probes) {
+        if (pushOutOfObstacle(closestPointOnSegment(p, a, b), radius, ob)) return false;
+      }
+    }
+    return true;
+  });
 }

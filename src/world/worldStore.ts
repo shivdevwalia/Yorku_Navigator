@@ -1,3 +1,4 @@
+import { PLAYER_RADIUS } from '../player/movement';
 import { create } from 'zustand';
 import { isShelterBox } from './props/shelterBoxes';
 import { RealWorld } from './RealWorld';
@@ -83,7 +84,7 @@ export const useWorldStore = create<WorldState>((set, get) => ({
       // Prop placement pulls in three.js helpers: import it lazily so it lands in the 3D chunks
       // (downloaded in parallel with the data) instead of the first-paint bundle.
       const [
-        { propColliders, treeCanopies, treeColliders },
+        { dropBlocking, propColliders, treeCanopies, treeColliders },
         { getPropSet, propsDisabled },
         { placeTrees },
       ] = await Promise.all([
@@ -102,7 +103,7 @@ export const useWorldStore = create<WorldState>((set, get) => ({
           bottom: p.minHeight > 0 ? b.base + p.minHeight : undefined,
         })),
       );
-      if (propsOn) solids.push(...propColliders(getPropSet(data))); // lamps, shelters, benches, racks, bins, signs
+      const propSolids = propsOn ? propColliders(getPropSet(data)) : []; // lamps, shelters, benches, racks, bins, signs
       // Same deterministic placement as the tree meshes: trunks collide, canopies steer the camera.
       const trees = placeTrees({
         points: data.trees.points,
@@ -111,7 +112,14 @@ export const useWorldStore = create<WorldState>((set, get) => ({
         paths: data.paths,
         terrain: data.terrain,
       });
-      solids.push(...treeColliders(trees));
+      // Props and trunks never block a walkway centreline, a navgraph node or a door.
+      const keepClear = {
+        paths: data.paths,
+        points: [...data.navNodes, ...data.buildings.flatMap((b) => b.entrances)],
+      };
+      solids.push(
+        ...dropBlocking([...propSolids, ...treeColliders(trees)], keepClear, PLAYER_RADIUS),
+      );
       const world = new RealWorld(data.terrain, solids);
       world.setCanopies(treeCanopies(trees));
       // `?from=` (a code, name, nickname or station) starts the player at that place (default: Vari Hall).
