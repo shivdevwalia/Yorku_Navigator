@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { RealWorld } from './RealWorld';
-import { findSpawn, outwardNormal } from './spawn';
+import { cameraHasRoom, cameraRoom, findSpawn, outwardNormal } from './spawn';
 import { Terrain } from './terrain';
 import type { NavPath, WorldBuilding } from './worldData';
 
@@ -87,6 +87,27 @@ describe('findSpawn', () => {
       { id: 'b', outline: sq(2, 13, 18, 30), top: 20 }, // blocks the space in front of the entrance
     ]);
     expect(findSpawn([vh], nodes, blocked, 'VH')).toMatchObject({ x: 40, z: 40 });
+  });
+
+  it('prefers a start where the follow camera has room behind the player (MODE-16)', () => {
+    // A start place without an outline (a `?from=` place): the nearest clear node stands with its
+    // back 1 m from a wall, so the camera could only sit overhead; the next one has open space.
+    const place: WorldBuilding = { ...vh, code: '__from', outline: [], centroid: { x: 10, z: 30 } };
+    place.entrances = [{ x: 10, z: 30, type: 'yes' }];
+    const walled = new RealWorld(terrain, [
+      { id: vh.id, outline: vh.outline, top: vh.top },
+      { id: 'wall', outline: sq(0, 42, 20, 50), top: 15 }, // south of the first node
+    ]);
+    const cramped = { x: 10, z: 41 };
+    const open = { x: 10, z: 22 };
+    // Facing the place (north from the first, south from the second).
+    expect(cameraRoom(walled, cramped, Math.PI)).toBeLessThan(2);
+    expect(cameraHasRoom(walled, cramped, Math.PI)).toBe(false);
+    expect(cameraRoom(walled, open, 0)).toBeCloseTo(8, 5);
+    const s = findSpawn([place], [cramped, open], walled, '__from');
+    expect(s).toMatchObject(open);
+    // With no roomy node at all it still uses the nearest clear one.
+    expect(findSpawn([place], [cramped], walled, '__from')).toMatchObject(cramped);
   });
 
   it('falls back when the building code is unknown', () => {

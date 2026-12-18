@@ -5,6 +5,7 @@ import type { WorldQuery } from '../world/WorldQuery';
 import { cameraState } from './cameraState';
 import { CharacterModel } from './CharacterModel';
 import type { AnimInput } from './CharacterModel';
+import { RIDE } from './riderPose';
 import { input } from './input';
 import {
   PLAYER_RADIUS,
@@ -139,6 +140,7 @@ export function PlayerController({ world, spawn = { x: 0, z: 0 } }: Props) {
       group.current?.position.set(s.x, s.y, s.z);
       if (group.current) group.current.rotation.y = s.heading;
       anim.current.speed = 0;
+      anim.current.riding = onBike;
       if (bike.current) bike.current.speed = 0;
       s.vx = s.vz = 0;
       usePlayerStore.getState().setKinematics({
@@ -194,14 +196,15 @@ export function PlayerController({ world, spawn = { x: 0, z: 0 } }: Props) {
       bikeView.lean = b1.lean;
       bikeView.pedal = b1.pedal;
       bikeView.steer = b1.steer;
-      // Pedalling legs: walk cycle while moving, idle when stopped.
-      // Reversing reports a negative speed: pedal (backwards) all the same.
-      const pedalSpeed = Math.abs(b1.speed);
-      anim.current.speed = pedalSpeed > 0.4 ? Math.min(1.7, 0.6 + pedalSpeed * 0.25) : 0;
+      // Riding pose; the legs pedal with the (signed) wheel angle, so reversing pedals backwards.
+      anim.current.speed = Math.abs(b1.speed);
+      anim.current.riding = true;
+      anim.current.wheelAngle = b1.pedal;
       anim.current.grounded = s.grounded;
       anim.current.vy = s.vy;
       if (rider.current) {
         rider.current.position.y = RIDER_SEAT_HEIGHT;
+        rider.current.position.z = -RIDE.seatBack; // on the saddle, behind the bike's centre
         rider.current.rotation.z = -b1.lean;
       }
       group.current?.position.set(s.x, s.y, s.z);
@@ -223,6 +226,7 @@ export function PlayerController({ world, spawn = { x: 0, z: 0 } }: Props) {
     }
     if (rider.current) {
       rider.current.position.y = 0;
+      rider.current.position.z = 0;
       rider.current.rotation.z = 0;
     }
 
@@ -287,6 +291,7 @@ export function PlayerController({ world, spawn = { x: 0, z: 0 } }: Props) {
       g.rotation.y = s.heading;
     }
     anim.current.speed = speed;
+    anim.current.riding = onBike;
     anim.current.grounded = s.grounded;
     anim.current.vy = s.vy;
 

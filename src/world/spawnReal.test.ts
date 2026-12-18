@@ -11,11 +11,11 @@ import { buildNavContext, isFreeFor, planToBuilding } from '../route/navContext'
 import type { NavContext } from '../route/navContext';
 import { arrivalStandPoint, hasRoomAhead, startStandPoint } from '../route/standPoint';
 import type { FreeFn } from '../route/standPoint';
-import { buildingPlace } from '../route/startPoint';
+import { buildingPlace, resolveStartQuery } from '../route/startPoint';
 import { hasArrived } from '../route/tracking';
 import { RealWorld } from './RealWorld';
 import type { SolidBuilding } from './RealWorld';
-import { findSpawn } from './spawn';
+import { cameraHasRoom, findSpawn } from './spawn';
 import type { Spawn } from './spawn';
 import { buildingVolumes, parseNavGeometry, parseWorldBuildings } from './worldData';
 import type { NavPath, WorldBuilding } from './worldData';
@@ -69,6 +69,30 @@ describe('placing the player on the real campus', { timeout: 180_000 }, () => {
       if (!standsWell(s)) bad.push(`${b.code} (${s.x.toFixed(1)}, ${s.z.toFixed(1)})`);
     }
     expect(bad).toEqual([]);
+  });
+
+  it('?from= starts give the follow camera room behind the player (MODE-16: Bethune)', () => {
+    // As worldStore does it: the place's door stand points, dressed as an outline-less building.
+    const cramped: string[] = [];
+    for (const b of coded) {
+      const place = resolveStartQuery(b.code!, buildings, [])!;
+      const start: WorldBuilding = {
+        ...b,
+        code: '__from',
+        outline: [],
+        holes: [],
+        centroid: place.points[0]!,
+        entrances: place.points.map((p) => ({ x: p.x, z: p.z, type: 'yes', synthetic: false })),
+        parts: [],
+      };
+      const s = findSpawn([start], nodes, world, '__from', undefined, paths);
+      if (!standsWell(s)) cramped.push(`${b.code} stands badly`);
+      if (!cameraHasRoom(world, s, s.heading)) cramped.push(b.code!);
+    }
+    console.log(`?from= starts without camera room: ${cramped.length}/${coded.length}`, cramped);
+    expect(cramped).not.toContain('BC');
+    // Was 11 problems before (5 without camera room, BC among them); CC has no clear node with room ahead.
+    expect(cramped.length).toBeLessThanOrEqual(1);
   });
 
   it('teleports in front of every destination, outside its walls', () => {

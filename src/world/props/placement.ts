@@ -4,13 +4,22 @@
  * shelters, TTC pylons at subway entrances). Pure logic: no Three.js. Everything is derived from the
  * data and `hash.ts`, so the same data always gives the same props.
  */
-import { closestPointOnSegment, pointInPolygon } from '../collision';
+import { PLAYER_RADIUS } from '../../player/movement';
+import {
+  closestPointOnSegment,
+  makeObstacle,
+  pointInObstacle,
+  pointInPolygon,
+  type Obstacle,
+} from '../collision';
 import { pathHalfWidth } from '../groundLayers';
 import { hash2, hashString, mulberry32 } from '../hash';
 import { SpatialGrid } from '../spatialGrid';
 import { makeObstructions } from '../treePlacement';
 import type { LandusePolygon, NavPath } from '../worldData';
 import type { Vec2 } from '../WorldQuery';
+import { clearOfLines, NUDGE } from './clearOfLines';
+import { makeLineIndex, propFootprint, propOutline } from './propColliders';
 import type { PropsData } from './propsData';
 import { isShelterBox, shelterRunOffsets } from './shelterBoxes';
 
@@ -55,6 +64,13 @@ export interface PlaceInput {
   landuse: readonly LandusePolygon[];
   /** Height of the visible terrain mesh. */
   terrain: { meshHeightAt(x: number, z: number): number };
+  /**
+   * Points that must stay standable besides the entrances (the navgraph nodes). Props are moved off
+   * these, the entrances and every walkway centreline (see `clearWalkLines`).
+   */
+  keepPoints?: readonly Vec2[];
+  /** Move props off the walking lines (default true; false is for tests and measurements). */
+  clearLines?: boolean;
 }
 
 /** Tunable spacing (metres) and limits. Exported for the tests. */
@@ -612,7 +628,102 @@ export function placeProps(input: PlaceInput): PropSet {
     }
   }
 
+  if (input.clearLines !== false) clearWalkLines(out, input, { buildingObst, groundObst, inWater });
   return out;
+}
+
+/** What `clearWalkLines` did: props shifted off a line, and props left on one (no free spot). */
+export interface ClearStats {
+  moved: number;
+  stuck: number;
+}
+
+/**
+ * Move every solid prop whose collider blocks a walking line (any walkway centreline the router uses,
+ * a navgraph node or an entrance) the smallest distance that clears it. The new spot stays out of
+ * buildings and water, off any other prop, and off walkway surfaces unless the prop already stood on
+ * one (a plaza bench). Props with no free spot within `NUDGE.maxShift` stay put; `dropBlocking` then
+ * drops their collider.
+ */
+function clearWalkLines(
+  out: PropSet,
+  input: PlaceInput,
+  ctx: {
+    buildingObst: ReturnType<typeof makeObstructions>;
+    groundObst: ReturnType<typeof makeObstructions>;
+    inWater: (x: number, z: number) => boolean;
+  },
+): ClearStats {
+  const lines = makeLineIndex(
+    {
+      paths: input.paths,
+      points: [...(input.keepPoints ?? []), ...input.buildings.flatMap((b) => b.entrances)],
+    },
+    PLAYER_RADIUS,
+  );
+  // Every solid prop's footprint, so a moved prop never lands on another one.
+  const items: { kind: PropKind; i: number; ob: Obstacle }[] = [];
+  for (const kind of PROP_KINDS) {
+    out[kind].forEach((p, i) => items.push({ kind, i, ob: makeObstacle(propFootprint(kind, p)) }));
+  }
+  const pad = NUDGE.maxShift + 2;
+  const grid = new SpatialGrid(items.length, 16);
+  items.forEach((it, id) =>
+    grid.insert(id, it.ob.minX - pad, it.ob.minZ - pad, it.ob.maxX + pad, it.ob.maxZ + pad),
+  );
+  const overlaps = (a: Obstacle, b: Obstacle): boolean =>
+    a.minX <= b.maxX &&
+    b.minX <= a.maxX &&
+    a.minZ <= b.maxZ &&
+    b.minZ <= a.maxZ &&
+    (a.points.some((p) => pointInObstacle(p, b)) || b.points.some((p) => pointInObstacle(p, a)));
+  const scratch: number[] = [];
+  const stats: ClearStats = { moved: 0, stuck: 0 };
+  items.forEach((it, self) => {
+    const p = out[it.kind][it.i]!;
+    const at = (x: number, z: number) => ({ ...p, x, z });
+    const fp = (x: number, z: number) => propFootprint(it.kind, at(x, z));
+    if (!lines.blocks(fp(p.x, p.z))) return;
+    const onWalk = ctx.groundObst.blocked(p.x, p.z, 0);
+    // Lamps keep their spacing (or at least the gap they already had).
+    const lampGap = (x: number, z: number): number =>
+      out.lamp.reduce(
+        (m, o, j) => (j === it.i ? m : Math.min(m, Math.hypot(o.x - x, o.z - z))),
+        Infinity,
+      );
+    const minLampGap = it.kind === 'lamp' ? Math.min(PLACEMENT.lampMinGap, lampGap(p.x, p.z)) : 0;
+    const ok = (x: number, z: number): boolean => {
+      if (ctx.inWater(x, z)) return false;
+      if (it.kind === 'lamp' && lampGap(x, z) < minLampGap) return false;
+      if (!onWalk && ctx.groundObst.blocked(x, z, 0)) return false;
+      const body = propOutline(it.kind, at(x, z));
+      if ([{ x, z }, ...body].some((v) => ctx.buildingObst.blocked(v.x, v.z, 0.15))) return false;
+      const ob = makeObstacle(fp(x, z));
+      scratch.length = 0;
+      for (const id of grid.query(x, z, x, z, scratch)) {
+        if (id === self) continue;
+        const o = items[id]!;
+        // A run of shelters stands wall to wall.
+        if (it.kind === 'shelter' && o.kind === 'shelter') continue;
+        if (overlaps(ob, o.ob)) return false;
+      }
+      return true;
+    };
+    const spot = clearOfLines(p.x, p.z, fp, lines, ok);
+    if (!spot) {
+      stats.stuck++;
+      return;
+    }
+    out[it.kind][it.i] = {
+      ...p,
+      x: spot.x,
+      z: spot.z,
+      y: input.terrain.meshHeightAt(spot.x, spot.z),
+    };
+    it.ob = makeObstacle(fp(spot.x, spot.z));
+    stats.moved++;
+  });
+  return stats;
 }
 
 export function propTotal(set: PropSet): number {
