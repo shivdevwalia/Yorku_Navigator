@@ -118,7 +118,8 @@ for (const vp of VIEWPORTS) {
 
     test(`${vp.name}: HUD and panels have ≥${MIN} px tap targets (MOB-10)`, async ({ page }) => {
       const shot = async (name: string) => {
-        if (vp.screenshots) await page.screenshot({ path: `docs/screenshots/tap-targets-${name}.png` });
+        if (vp.screenshots)
+          await page.screenshot({ path: `docs/screenshots/tap-targets-${name}.png` });
       };
       await page.goto(`/?${CALM}&sound=0&to=VH&from=Scott%20Library`);
       await waitReady(page);
