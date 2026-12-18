@@ -18,6 +18,7 @@ attribute vec2 aNormal;
 uniform float uHalf;
 varying float vDist;
 varying float vSide;
+varying float vView;
 void main() {
   vDist = aDist;
   vSide = aSide;
@@ -26,6 +27,7 @@ void main() {
   float d = length(mv.xyz);
   float extra = max(0.0, d * 0.007 - uHalf);
   vec3 p = position + vec3(aNormal.x, 0.0, aNormal.y) * extra + vec3(0.0, d * 0.002, 0.0);
+  vView = d;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
 }`;
 
@@ -36,6 +38,7 @@ uniform vec3 uRed;
 uniform vec3 uGold;
 varying float vDist;
 varying float vSide;
+varying float vView;
 void main() {
   float behind = vDist - uStart;
   if (behind < -0.5) discard;
@@ -49,6 +52,8 @@ void main() {
   float alpha = (1.0 - smoothstep(0.78, 1.0, edge)) * (0.55 + 0.4 * core + 0.3 * chevron);
   // Fade in over the first metres ahead of the player so it does not poke through the character.
   alpha *= smoothstep(-0.5, 2.5, behind);
+  // Fade out right under a low camera (bike, steep zoom) so it never reads as a solid slab.
+  alpha *= smoothstep(1.5, 5.0, vView);
   gl_FragColor = vec4(col, min(alpha, 0.95));
 }`;
 

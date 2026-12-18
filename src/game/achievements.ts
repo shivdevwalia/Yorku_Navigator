@@ -1,3 +1,4 @@
+import { torontoTime } from '../core/schedule';
 import { countedBuildings, findAll } from './catalog';
 import type { BuildingMatcher } from './catalog';
 import type { GameSave } from './save';
@@ -38,8 +39,9 @@ function countVisited(c: AchievementContext): number {
   return countedBuildings(c.buildings).filter((b) => seen.has(b.id)).length;
 }
 
+/** 9 pm – 5 am on campus, i.e. Toronto time (like the sky and classes), not the browser's clock. */
 export function isNight(d: Date): boolean {
-  const h = d.getHours();
+  const h = Math.floor(torontoTime(d).minutes / 60);
   return h >= 21 || h < 5;
 }
 

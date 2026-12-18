@@ -6,13 +6,7 @@ import * as THREE from 'three';
 import { windUniforms } from '../atmosphere/wind';
 import { seasonUniforms } from '../season/seasonState';
 import { STYLE } from './style';
-import {
-  TREE_HASH_FN,
-  TREE_IS_LEAF,
-  TREE_LEAF_DISCARD,
-  TREE_VERTEX_PARS,
-  treeVertexBody,
-} from './treeShader';
+import { TREE_VERTEX_PARS, treeVertexBody } from './treeShader';
 
 let gradient: THREE.DataTexture | null = null;
 
@@ -49,9 +43,9 @@ export function createSurfaceMaterial(opts: SurfaceOptions = {}): THREE.MeshToon
 
 /**
  * Material for the instanced trees (vertex colours, flat facets) with:
- *   - wind sway in the vertex shader (bending grows with height�, phase from the instance position),
- *   - season: autumn recolour, bare deciduous trees in winter (leaf cells discarded), snow on
- *     upward-facing leaves.
+ *   - wind sway in the vertex shader (bending grows with height², phase from the instance position),
+ *   - season: autumn recolour of the (solid) canopy; bare deciduous trees in winter (the canopy is
+ *     collapsed in the vertex shader, leaving trunk + branches), snow on upward-facing surfaces.
  * `evergreen` trees (conifers) keep their needles and sway a little less.
  */
 export function createTreeMaterial(evergreen = false): THREE.MeshToonMaterial {
@@ -66,26 +60,28 @@ export function createTreeMaterial(evergreen = false): THREE.MeshToonMaterial {
         '#include <common>',
         `#include <common>
 uniform float uSnow;
-uniform float uLeaves;
 uniform vec3 uFoliage;
 uniform float uFoliageRecolor;
 varying vec3 vTPos;
 varying vec3 vTNormal;
-varying float vTHash;${TREE_HASH_FN}`,
+varying float vTHash;
+varying float vTPart;`,
       )
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
 {
   vec3 c = diffuseColor.rgb;
-  float leaf = ${TREE_IS_LEAF};
-  if (leaf > 0.5) {
-    ${evergreen ? '' : TREE_LEAF_DISCARD}
+  float up = clamp(vTNormal.y, -1.0, 1.0);
+  if (vTPart > 0.5 && vTPart < 1.5) {
     float luma = dot(c, vec3(0.299, 0.587, 0.114));
     vec3 autumn = vec3(luma) * uFoliage * vec3(1.0, 0.65 + 0.7 * vTHash, 1.0) * 1.15;
     c = mix(c * uFoliage, autumn, uFoliageRecolor);
-    float top = smoothstep(${evergreen ? '0.2, 0.55' : '-0.2, 0.5'}, vTNormal.y);
+    float top = smoothstep(${evergreen ? '0.2, 0.55' : '-0.2, 0.5'}, up);
     c = mix(c, vec3(0.94, 0.96, 1.0), uSnow * top * ${evergreen ? '0.85' : '0.9'});
+  } else if (vTPart > 1.5) {
+    // Bare branches: snow-dusted on their upper side.
+    c = mix(c, vec3(0.93, 0.95, 1.0), uSnow * (0.2 + 0.6 * smoothstep(-0.1, 0.5, up)));
   } else {
     c = mix(c, vec3(0.93, 0.95, 1.0), uSnow * 0.25 * step(0.5, vTPos.y));
   }
@@ -93,50 +89,24 @@ varying float vTHash;${TREE_HASH_FN}`,
 }`,
       );
   };
-  material.customProgramCacheKey = () => `yorku-tree-v1-${evergreen ? 'e' : 'd'}`;
+  material.customProgramCacheKey = () => `yorku-tree-v2-${evergreen ? 'e' : 'd'}`;
   return material;
 }
 
 /**
  * Shadow-pass twin of {@link createTreeMaterial} (assign as the instanced mesh's `customDepthMaterial`).
- * Same wind sway and the same leaf cut-out, so a bare winter tree casts only its trunk and the few
- * remaining leaf clusters, and a leafy tree keeps its canopy shadow. Conifers never drop leaves, so
- * they use three's plain depth material and do not need this.
+ * Same wind sway and the same canopy drop, so a bare winter tree casts only its trunk and branches,
+ * and a leafy tree keeps its canopy shadow. Conifers never drop leaves, so they use three's plain
+ * depth material and do not need this.
  */
 export function createTreeDepthMaterial(): THREE.MeshDepthMaterial {
-  // vertexColors makes three declare the `color` attribute, which the leaf test reads.
-  const material = new THREE.MeshDepthMaterial({ vertexColors: true });
+  const material = new THREE.MeshDepthMaterial();
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, windUniforms, seasonUniforms);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>${TREE_VERTEX_PARS}
-varying float vTLeaf;`)
-      .replace(
-        '#include <begin_vertex>',
-        `#include <begin_vertex>${treeVertexBody(false)}
-{
-  vec3 c = color;
-  vTLeaf = ${TREE_IS_LEAF};
-}`,
-      );
-    shader.fragmentShader = shader.fragmentShader
-      .replace(
-        '#include <common>',
-        `#include <common>
-uniform float uLeaves;
-varying vec3 vTPos;
-varying vec3 vTNormal;
-varying float vTHash;
-varying float vTLeaf;${TREE_HASH_FN}`,
-      )
-      .replace(
-        '#include <clipping_planes_fragment>',
-        `#include <clipping_planes_fragment>
-if (vTLeaf > 0.5) {
-  ${TREE_LEAF_DISCARD}
-}`,
-      );
+      .replace('#include <common>', `#include <common>${TREE_VERTEX_PARS}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>${treeVertexBody(false)}`);
   };
-  material.customProgramCacheKey = () => 'yorku-tree-depth-v1';
+  material.customProgramCacheKey = () => 'yorku-tree-depth-v2';
   return material;
 }

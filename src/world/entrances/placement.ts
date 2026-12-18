@@ -12,8 +12,9 @@ import type { Vec2 } from '../WorldQuery';
 /** Door geometry size (m) at scale 1: see `doorGeometry.ts`. */
 export const DOOR_WIDTH = 1.7;
 export const DOOR_HEIGHT = 2.4;
-export const SIGN_WIDTH = 1.7;
-export const SIGN_HEIGHT = 0.64;
+/** Plaque size (m): big enough to read at the default follow distance (WORLD-12). */
+export const SIGN_WIDTH = 2.4;
+export const SIGN_HEIGHT = 0.9;
 /** Wall segments farther than this from an entrance are not considered. */
 export const SNAP_RANGE = 7;
 /** A wall must be at least this long (m) to carry a door. */
