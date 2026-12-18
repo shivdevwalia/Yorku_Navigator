@@ -267,7 +267,7 @@ function Pedestrians({
   useFrame((_, delta) => {
     const quality = useQualityStore.getState().quality;
     const want = pedestrianCount(LIFE_COUNTS[quality].pedestrians, lightingState.windowGlow);
-    updatePedestrians(mesh.current, sim, graph, terrain, Math.min(delta, 0.1), want, shadows);
+    updatePedestrians(mesh.current, sim, graph, terrain, Math.min(delta, 0.25), want, shadows);
   });
 
   if (graph.edges.length === 0) return null;
@@ -421,7 +421,7 @@ function Traffic({
   const carMesh = useRef<THREE.InstancedMesh>(null);
 
   useFrame((_, delta) => {
-    const dt = Math.min(delta, 0.1);
+    const dt = Math.min(delta, 0.25); // real-time down to 4 fps
     const counts = LIFE_COUNTS[useQualityStore.getState().quality];
     const busShadow = { list: shadows, base: slots.busBase, size: SHADOW_SIZE.bus };
     const carShadow = { list: shadows, base: slots.carBase, size: SHADOW_SIZE.car };
