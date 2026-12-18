@@ -4,7 +4,7 @@
 every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 
 ## Current status
-- **Current phase:** **Phase 7 done** 2026-12-15 (leaderboards skipped — needs a backend); **Phase 8 in progress**. Agent work done through PR #49 (2026-12-18); remaining Phase 8 items need the user (see "Next up").
+- **Current phase:** **Phase 7 done** 2026-12-15 (leaderboards skipped — needs a backend); **Phase 8 in progress**. Agent work done through PR #51 (2026-12-18); remaining Phase 8 items need the user (see "Next up").
 - **Built so far:** app scaffold (Vite + React 18 + TS + R3F 8 + drei 9 + zustand), `src/core/geo.ts`
   projection with tests, CI (typecheck, lint, test, build) on GitHub Actions.
   Core navigation lib in `src/core`: `data.ts` (tolerant loaders for navgraph/buildings JSON),
@@ -157,14 +157,15 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   explicit `postprocessing` 6.39.6 peer; lockfile regenerated. Gzip 1024.7 → 1083.5 kB (vendor-react +20.8 kB, also
   on the 2D path; R3F+drei +16 kB; PostFx chunk +22 kB from `n8ao`, High bloom only). `?debug` draws/tris unchanged
   (Low 30 / 613k, High 34 / 758k). 621 unit tests, 39 e2e.
-- **In flight (2026-12-18):** g2 **merged (#50)** — `src/player/riderFeet.ts`: each leg tilts at the hip and stretches
+- **Nothing in flight** (2026-12-18). Last: g2 **merged (#50)** — `src/player/riderFeet.ts`: each leg tilts at the hip and stretches
   (0.85–1.23×) so the ball of the foot stays on its pedal (<2 cm, forward + reverse); bottom bracket moved lower/forward
-  (y 0.58, z −0.10), cranks 0.07 (`bikeCrank.ts`); 923 tests. Old leg swing in riderPose only used by a test now. Agent g (`feat/p9-bike-polish`) cancelled because the user doesn't want teleport-on-bike changes. Agent h
-  `feat/p9-tap-targets`: MOB-10 leftovers.
+  (y 0.58, z −0.10), cranks 0.07 (`bikeCrank.ts`); 923 tests. Old leg swing in riderPose only used by a test now. Agent g (`feat/p9-bike-polish`) cancelled because the user doesn't want teleport-on-bike changes. Agent h **merged (#51)**:
+  MOB-10 — every tap target ≥44×44 on touch / ≤900 px screens (quests/progress buttons + ✕, classes ✕/row buttons/
+  inputs/day toggles, step-free row, footer links); desktop mouse sizes unchanged; `e2e/tap-targets.spec.ts` measures
+  all controls at 360×740 / 844×390 / 768×1024 + overflow (exception: links inside About text, WCAG 2.5.8).
 - **QA_REPORT audit (2026-12-18, main bc9a1b2, read-only agent; code + tests + headless spot checks):** of 133 IDs + 6
   user reports: **131 fixed, 6 partly, 1 not addressed, 1 not reproduced**. Partly: NAV-09 (outdoor options left —
-  covered ways/Fine Arts corridors need imagery/ground checks; indoor routes declined), MOB-10 (Start quest/Reset 32 px,
-  quest/progress ✕ 30 px, Classes ✕ 36 px landscape/iPad, class form buttons 36 px → agent h), MAP-06 (no street labels:
+  covered ways/Fine Arts corridors need imagery/ground checks; indoor routes declined), MOB-10 (→ fixed #51), MAP-06 (no street labels:
   minimap data has no road names), MODE-14 (feet on pedals → fixed #50), WALK-11 (radius 0.45 m only; arm clipping unchecked),
   WALK-12 (Esc in search needs 2 presses — standard, fine). Not reproduced: MODE-13 horizon speckle (watch on real GPU).
   Not addressed: user's "audio beeps" (volumes untuned by ear — needs the user). Lightly verified: MOB-17 pinch (no
@@ -390,7 +391,7 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | 26 | Bike polish: feet on pedals + teleport facing on bike | `feat/p9-bike-polish` | — | cancelled (user: no teleport-on-bike change) |
 | 26 | Rider feet on pedals | `feat/p9-bike-feet` | [#50](https://github.com/shivdevwalia/Yorku_Navigator/pull/50) | merged 2026-12-18 |
 | 26 | QA_REPORT status audit (read-only) | — | — | done (131/139 fixed; see "In flight") |
-| 26 | MOB-10 tap-target leftovers | `feat/p9-tap-targets` | — | in progress |
+| 26 | MOB-10 tap-target leftovers | `feat/p9-tap-targets` | [#51](https://github.com/shivdevwalia/Yorku_Navigator/pull/51) | merged 2026-12-18 |
 | 25 | Bike crank/pedal animation synced to rider legs | `feat/p9-bike-cranks` | [#48](https://github.com/shivdevwalia/Yorku_Navigator/pull/48) | merged 2026-12-18 |
 | 25 | Bike plans step-free | `feat/p9-bike-route` | [#44](https://github.com/shivdevwalia/Yorku_Navigator/pull/44) | merged 2026-12-18 |
 | 25 | Prop colliders, rider pose, Bethune spawn camera | `feat/p9-props-pose` | [#46](https://github.com/shivdevwalia/Yorku_Navigator/pull/46) | merged 2026-12-18 |
