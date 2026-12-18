@@ -177,6 +177,19 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   head d75ba7a: 0 of 4,851 routes stuck in walker sim, start facing 0° off). Independent reviewer running. Known
   follow-ups: DB teleport lands 28.5 m out; walkable.ts duplicates RealWorld solid rules (share one predicate);
   146 connectors >15 m only checked against buildings; route-check.mjs not in CI; NAV-09 detours (spawn→Ross 2.63×).
+  2026-12-18 independent review of #43 (head d75ba7a): **merge after small fixes**. Verified: 833 tests, route-check
+  4,851/0 stuck, 8 bot routes arrive (main got stuck on 3 of them), arrival 6 m feels right, canopies genuine, no
+  connector crosses water/roads. Fix BEFORE merge: (1) Teleport to DB (28.5 m) / TFC (19.5 m) stops outside the
+  arrival radius — `arrivalStandPoint` (src/route/standPoint.ts:113) only tries on-line points; try ±0.6–1.5 m
+  laterally, cap at ARRIVAL_RADIUS−0.5, fallback 3 m point (regression vs main); (2) fly mode: no-progress detector
+  (src/route/tracker.ts:86) fires spurious reroutes — count only in walk/bike. Small, same branch: (3) teleportFacing
+  (routeStore.ts:154) pushes into input.lookYaw → drone view jumps ~66° when teleporting while flying, ignored in
+  overview — pass a yaw in the teleport request applied by CameraRig; (5) gap links up the Pond Road bank are 20–28%
+  slope but step-free — reject links with |Δh| > ~12% of length; (6) "You're here" uses straight-line 12 m — also
+  require short route length. After merge: (4) share/tie RealWorld vs walkable.ts solid rules (test sampling ~50k
+  points); (7) bike follows the walking route incl. steps — plan step-free in bike mode; 34 props lost collision
+  (racks by Vari Hall at (−114,11)…(−96,73) walk-through); canopy underside face; route-check headless in CI; DB door
+  connector hugs the wall (navClean door re-snap needs ~0.6 m clearance).
   Merge order plan: A and B first (blockers), then others; agents merge origin/main before finishing.
 - **Wave 24 merged so far:** Fly + bike (PR #36): drone drag/touch look + wheel/pinch dolly (MODE-01); launch glides
   ~16 m behind / 14 m above the player looking down, red map-pin beacon over the player while flying (1 draw); drone
