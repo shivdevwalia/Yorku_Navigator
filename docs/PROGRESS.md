@@ -169,8 +169,14 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
     and `?stepfree=` kept), re-plans once on walk↔bike only if needed (`needsReplan`), fly keeps its take-off ground
     mode; card toggle shows checked/greyed "· always on by bike"; no step-free way → "Get off the bike (B)". SCL/CLH/LAS
     from spawn: steps 3/3/2 → 0 on bike, original route back on foot. 869 tests. `scripts/bike-route-check.mjs` (live).
-  - c `feat/p9-props-pose`: restore the 34 prop colliders #43 dropped (move props off route lines instead), MODE-14
-    rider pose, Bethune spawn camera (high top-down). Owns `src/world/props/*`, props pipeline/data, `src/player/*`.
+  - c: **merged (#46)** — props on route lines are now *moved* off them at placement time (≤3 m, deterministic,
+    never into buildings/water/other props; `src/world/props/clearOfLines.ts`, `placement.ts`; trunks in
+    `src/world/treePlacement.ts`): 61 colliders that main was dropping (19 lamps, 13 racks, 12 benches, 3 shelters,
+    3 signs, 11 trees) all restored, 0 dropped (`dropBlocking` kept as safety net); Vari Hall racks solid again.
+    props.json/pipeline unchanged. MODE-14 rider pose (`src/player/riderPose.ts`): hands on bars, lean, legs pedal with
+    wheel incl. reversing; arms scaled to 78% while riding. MODE-16 Bethune spawn (`?from=Bethune`): start points now
+    need room behind for the follow camera (`spawn.ts`); `?from=` issues 11 → 1 of 50 (CC: no room ahead, as before).
+    884 tests, route-check 4,851 / 0 stuck. Screenshots `docs/screenshots/rider-pose*.png`, `spawn-bethune-*.png`.
   - d (research, no PR): **done 2026-12-18.** Baseline (coded pairs >60 m, normal mode, 2,380 pairs): p50 1.34, p90
     1.67, p99 2.81, max 7.76, 14 pairs >3×, 96 >2×. 102 OSM walkways run inside solid footprints (removed by #43).
     Ranked fixes: (1) **Vari Hall north link** — a 3 m outdoor `addEdges` link from OSM n10187458854 (43.7733367,
@@ -347,7 +353,7 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | 25 | Shared solid rules, route-check in CI, canopy underside | `feat/p9-solid-rules` | [#45](https://github.com/shivdevwalia/Yorku_Navigator/pull/45) | merged 2026-12-18 |
 | 25 | Vari Hall north link + open archways (NAV-09 steps 1–2) | `feat/p9-passages` | — | in progress |
 | 25 | Bike plans step-free | `feat/p9-bike-route` | [#44](https://github.com/shivdevwalia/Yorku_Navigator/pull/44) | merged 2026-12-18 |
-| 25 | Prop colliders, rider pose, Bethune spawn camera | `feat/p9-props-pose` | — | in progress |
+| 25 | Prop colliders, rider pose, Bethune spawn camera | `feat/p9-props-pose` | [#46](https://github.com/shivdevwalia/Yorku_Navigator/pull/46) | merged 2026-12-18 |
 | 25 | NAV-09 pass-through investigation (report only) | — | — | done (report in "In flight") |
 | 22 | Shadow perf: reuse static shadow depth | `feat/p8-shadow-perf` | — | cancelled (not needed for v1) |
 | 7 | Deterministic test suite under load | `feat/p1-test-stability` | [#13](https://github.com/shivdevwalia/Yorku_Navigator/pull/13) | merged |
@@ -380,6 +386,8 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   PR head matches the agent's worktree before merging.
 - Roofs: ridges run along each footprint's long axis (terrace rows get ridges along the row); no domes in real data.
 - World known issues: generic buildings are extruded outlines + window shader (landmarks are custom).
+- Bike: cranks/pedals don't animate with the rider's legs (`src/modes/bikeGeometry.ts`). PR #46 committed refreshed
+  e2e/layout screenshots in `docs/screenshots/` (e2e rewrites them) — harmless churn.
 - Now on React 19 + R3F 9 + drei 10 (PR #34); no manual play-through of sound/touch joystick after the upgrade.
 - Routes (#43): buildings are solid (no interiors) → some detours (spawn→Ross 2.63×, 32 of 4,615 routes > 3×) — wave 25 d
   investigating. 146 connectors > 15 m only checked against buildings. `validate.ts` warns 9 named buildings have an
