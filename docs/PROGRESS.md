@@ -160,9 +160,7 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 - **In flight (2026-12-17, wave 24 — QA fixes, 8 parallel Opus agents in T3 worktrees, PRs to main):** each owns a
   slice of [QA_REPORT.md](QA_REPORT.md) and its files (ownership list is in each brief; brief preamble kept in the
   orchestrator session). PR #35 (gpu-check harness) merged first.
-  - A `feat/p9-render-perf`: black screen on High at night (WORLD-01/UI-01/PERF-01), pixel cap + adaptive DPR, no
-    MSAA/half-res bloom, shader prewarm, Auto sampler, context-loss/black-frame watchdog, F3 overlay, THREE.Clock,
-    darker night, MAP-05 WebGL detection in main.tsx.
+  - A: **merged (#42)**.
   - B `feat/p9-routes`: navgraph edges through solid buildings (NAV-01/09, MODE-17), no-progress reroute,
     teleport/Go/`?from=` placement (NAV-02, GAME-11, WALK-01), arrival radius unify (NAV-05, GAME-09/10), NAV-06/12/13.
   - C `feat/p9-walking`: dt sub-stepping (PERF-02), faster walk, prop/tree colliders (WALK-02), push-out (WALK-03),
@@ -204,6 +202,17 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   toasts blocked while open; minimap rotate follows camera; 44 px touch targets; 2D reads/writes `?to/from/class/
   stepfree`, route kept on 3D↔2D toggle, no-match + "already there" messages, phone layout (one-line header, suggestions
   over map, footer hides while typing). `e2e/maps.spec.ts`. No street labels (no road names in data). 734 tests.
+  Render/perf (PR #42): **black-screen root cause fixed** — `buildingMaterial.ts` divided by `gfH` = 0 (houses have no
+  storefront row) for wall pixels below the base → NaN, spread over the frame by mipmap bloom. Fixed at source (+ no
+  `normalize(0)`); post-fx buffers now 8-bit sRGB (can't hold NaN; note D3D strips `isnan()`); black-frame watchdog
+  (1-row async readback every 2 s, ~6 s black → Low + notice). Night MSAA off (was ~4 ms at 2×, ~10 ms at 4×),
+  half-res bloom, per-quality canvas pixel cap: High night 2000×1000 18.2 → 12.1 ms (p95 66.8 → 17.2); 3840×1950
+  33.3 → 13.3 ms. Shaders + composer compiled behind the loading screen (screen stays up a bit longer). Auto quality:
+  continuous rolling sampler, ignores compile hitches, lowers DPR before Low. Settings quality pick now beats
+  `?quality=` (runtime High↔Low works). Context-loss notice (Reload / Low / 2D). F3 counts all passes, moved clear of
+  HUD. `THREE.Clock` warning (from R3F 9) filtered. Night darker (moon/sky dimmed). No-WebGL → 2D without loading 3D
+  chunks. Timings taken with CPU at 100% from other agents — re-measure alone later. Screenshots
+  `docs/screenshots/p9-render-*.jpg`.
 - **Was in flight before:** URGENT render fix (`feat/p8-render-fix`, wave 23): user's first real-GPU run (Iris Xe, prod build) showed a
   black 3D canvas, glitches, very slow walking, 3D labels overlapping the top bar. Agent bisects #32/#33 (MSAA)/#34
   (React 19 / postprocessing 3) on the real GPU and fixes. Shadow-perf agent cancelled (user: not needed for v1).
@@ -272,7 +281,7 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | 20 | Post-fx MSAA + seasonal tree shadows | `feat/p8-atmosphere-followups` | [#33](https://github.com/shivdevwalia/Yorku_Navigator/pull/33) | merged |
 | 21 | React 19 + R3F 9 + drei 10 + postprocessing 3 | `feat/p8-react19` | [#34](https://github.com/shivdevwalia/Yorku_Navigator/pull/34) | merged |
 | 23 | Diagnose black screen / slow walk / label overlap on real GPU | `feat/p8-render-fix` | [#35](https://github.com/shivdevwalia/Yorku_Navigator/pull/35) | merged 2026-12-17 (`scripts/gpu-check.mjs` only; diagnosis in PR body + QA_REPORT.md) |
-| 24 | QA fixes: render/perf | `feat/p9-render-perf` | — | in progress |
+| 24 | QA fixes: render/perf | `feat/p9-render-perf` | [#42](https://github.com/shivdevwalia/Yorku_Navigator/pull/42) | merged 2026-12-18 |
 | 24 | QA fixes: routes through buildings | `feat/p9-routes` | — | in progress |
 | 24 | QA fixes: walking/camera/collision | `feat/p9-walking` | — | in progress |
 | 24 | QA fixes: fly + bike | `t3/fly-bike-mode-fixes` | [#36](https://github.com/shivdevwalia/Yorku_Navigator/pull/36) | merged 2026-12-18 |
