@@ -287,10 +287,7 @@ describe('route QA on the real campus data', () => {
       for (const id of ['w1444061802' /* Calumet College */, 'w29004314' /* Central Utilities */]) {
         const b = byId(id);
         expect(b.entrances.length).toBeGreaterThan(0);
-        expect(
-          b.entrances.some((e) => !e.synthetic),
-          b.name,
-        ).toBe(true);
+        expect(b.entrances.some((e) => !e.synthetic), b.name).toBe(true);
       }
     });
   });
