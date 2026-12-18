@@ -58,3 +58,40 @@ jobs:
             playwright-report/
             test-results/
           retention-days: 7
+
+  route-check:
+    # Live-app route checks (scripts/route-check.mjs) against the Vite dev server: facing, deep links,
+    # Teleport, #43 review cases and a sampled walker simulation (every 4th start building, ~1.3k
+    # routes). Runs next to `check` and `e2e`. The full set (all routes, real-controller walks) is
+    # run locally: `node scripts/route-check.mjs` (see the script header).
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Cache Playwright browsers
+        id: pw-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - name: Install Chromium (with system deps)
+        if: steps.pw-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+      - name: Install system deps only (browser cached)
+        if: steps.pw-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
+      - name: Start the Vite dev server
+        run: |
+          nohup npx vite --port 4412 --strictPort > vite.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://localhost:4412/ > /dev/null && exit 0; sleep 1; done
+          cat vite.log; exit 1
+      - name: Route checks
+        run: node scripts/route-check.mjs --base=http://localhost:4412 --only=sim,facing,links,review --sim-sample=4
+      - name: Vite log
+        if: failure()
+        run: cat vite.log

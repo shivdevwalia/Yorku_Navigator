@@ -4,6 +4,8 @@
 //   export PATH="/c/Program Files/nodejs:$PATH"
 //   npx vite --port 4412 --strictPort            # in another shell; open it once so deps are optimised
 //   node scripts/route-check.mjs --base=http://localhost:4412 [--headed=1] [--only=sim,facing,walk,links,review]
+//        [--sim-sample=N]   sim: start from every Nth coded building only (default 1 = all); CI uses a sample
+//        [--channel=chrome] browser channel; `bundled` = Playwright's own Chromium (default in CI)
 //
 // Checks (each prints a JSON line; exit code 1 if any fails):
 //   sim     every route between coded buildings (both step modes), started where "Go" puts the player,
@@ -27,10 +29,12 @@ const arg = (name, fallback) => {
 const base = arg('base', 'http://localhost:4412');
 const headed = arg('headed', '0') === '1';
 const only = new Set(arg('only', 'sim,facing,walk,links,review').split(','));
+const simSample = Math.max(1, Number(arg('sim-sample', '1')) || 1);
+const channel = arg('channel', process.env.CI ? 'bundled' : 'chrome');
 const COMMON = 'intro=0&tutorial=0&quality=low&time=12:00&sound=0';
 
 const browser = await chromium.launch({
-  channel: 'chrome',
+  ...(channel === 'bundled' ? {} : { channel }),
   headless: !headed,
   args: [
     '--mute-audio',
@@ -44,9 +48,13 @@ const page = await browser.newPage({ viewport: { width: 1000, height: 600 } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e).slice(0, 300)));
 let failed = false;
+const tStart = Date.now();
+let tLast = tStart;
 const report = (name, ok, data) => {
   if (!ok) failed = true;
-  console.log(JSON.stringify({ check: name, ok, ...data }));
+  const now = Date.now();
+  console.log(JSON.stringify({ check: name, ok, s: Math.round((now - tLast) / 1000), ...data }));
+  tLast = now;
 };
 
 /** Polls `fn` in the page until it returns truthy (page.waitForFunction does not await promises). */
@@ -117,7 +125,7 @@ const facing = () =>
 // ---- sim ---------------------------------------------------------------------------------------
 if (only.has('sim')) {
   await load('');
-  const r = await page.evaluate(async () => {
+  const r = await page.evaluate(async (simSample) => {
     const rs = await import('/src/route/routeStore.ts');
     const nc = await import('/src/route/navContext.ts');
     const ws = await import('/src/world/worldStore.ts');
@@ -169,7 +177,8 @@ if (only.has('sim')) {
     }
     let routes = 0;
     const stuck = [];
-    for (const a of coded) {
+    for (const [ai, a] of coded.entries()) {
+      if (ai % simSample !== 0) continue;
       const door = routableEntrances(a.entrances)[0];
       if (!door) continue;
       for (const b of coded) {
@@ -188,7 +197,7 @@ if (only.has('sim')) {
       }
     }
     return { routes, stuck: stuck.length, examples: stuck.slice(0, 15) };
-  });
+  }, simSample);
   report('sim', r.stuck === 0, r);
 }
 
@@ -427,5 +436,6 @@ if (only.has('review')) {
 }
 
 report('page errors', errors.length === 0, { errors });
+console.log(JSON.stringify({ total_s: Math.round((Date.now() - tStart) / 1000), failed }));
 await browser.close();
 process.exit(failed ? 1 : 0);
