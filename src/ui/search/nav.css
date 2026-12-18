@@ -406,7 +406,8 @@
     width: min(480px, calc(100vw - 2 * (var(--m-l) + 3 * var(--side) + 30px)));
   }
   .nav-card {
-    max-height: calc(100dvh - var(--row-card) - var(--hud-bottom) - 8px);
+    /* stops above the row of fly ▲▼ buttons (56 px) that drone mode puts left of the minimap */
+    max-height: calc(100dvh - var(--row-card) - var(--hud-bottom) - 64px);
     padding: 10px 14px;
   }
   .nav-card .nav-actions {

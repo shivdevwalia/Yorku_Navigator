@@ -212,7 +212,7 @@
 .game-toasts {
   position: fixed;
   left: 50%;
-  bottom: calc(var(--hud-bottom) + 150px);
+  bottom: var(--toast-bottom, calc(var(--hud-bottom) + 150px)); /* index.css: above Jump on touch */
   transform: translateX(-50%);
   z-index: 50;
   display: flex;
