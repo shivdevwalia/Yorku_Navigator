@@ -26,7 +26,7 @@ const CHARACTER_HEIGHT = 1.9;
  * HUD elements labels must not cover (UI-L1). Existing classes of the HUD, plus an opt-in
  * `data-hud-exclude` attribute for new elements. Queried every ~500 ms, not every frame.
  */
-export const HUD_SELECTOR = [
+const HUD_SELECTOR = [
   '[data-hud-exclude]',
   '.overlay',
   '.nav-search',
