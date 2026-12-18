@@ -166,8 +166,7 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   - C: **merged (#39)**.
   - M: **merged (#36)**.
   - D: **merged (#38)**.
-  - E `feat/p9-hud`: px→rem Large text (UI-02), landscape card (MOB-01), tap targets, skip pill, Settings/Help/picker
-    modals, sheets, intro dome/title, help wording.
+  - E: **merged (#37)**.
   - P: **merged (#40)**.
   - F: **merged (#41)**.
   Merge order plan: A and B first (blockers), then others; agents merge origin/main before finishing.
@@ -223,6 +222,14 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   top-down view (character small); bare winter canopies still count for the camera; first fade recompiles a shader
   (one stutter); 2D collision (tree under a bridge blocks the deck). Merged after a local typecheck + 786 unit tests on
   main+#39.
+  HUD/UI (PR #37): all UI font sizes in rem (Large = 1.25× everywhere; 3D labels, intro title and narrow-screen
+  title pill stay px); landscape/short screens: search moves to the top row, card in the middle, Go/Fly/Teleport/
+  Cancel pinned at the card bottom; 44 px touch targets; H/? closes help, `,` closes settings, Settings is a real modal,
+  dialogs call `clearMovementInput()`; picker closes on Esc/outside + one-panel rule; phone sheets close on outside tap;
+  intro clearance uses the 18 m rotunda + picks a clear final swoop (tested on real data), title on a dark plate, skip
+  glide on wall-clock time; Skip-flyover pill at the top, no "(Esc)" on touch; tab order; help lists `,`, Tab, bike
+  reverse, fly wheel/pinch, touch wording; card shows walk + bike time. Headless checks only (intro not seen on the
+  real GPU). 795 unit tests.
 - **Was in flight before:** URGENT render fix (`feat/p8-render-fix`, wave 23): user's first real-GPU run (Iris Xe, prod build) showed a
   black 3D canvas, glitches, very slow walking, 3D labels overlapping the top bar. Agent bisects #32/#33 (MSAA)/#34
   (React 19 / postprocessing 3) on the real GPU and fixes. Shadow-perf agent cancelled (user: not needed for v1).
@@ -296,7 +303,7 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | 24 | QA fixes: walking/camera/collision | `feat/p9-walking` | [#39](https://github.com/shivdevwalia/Yorku_Navigator/pull/39) | merged 2026-12-18 |
 | 24 | QA fixes: fly + bike | `t3/fly-bike-mode-fixes` | [#36](https://github.com/shivdevwalia/Yorku_Navigator/pull/36) | merged 2026-12-18 |
 | 24 | QA fixes: trees, labels, world visuals | `t3/world-visuals` | [#38](https://github.com/shivdevwalia/Yorku_Navigator/pull/38) | merged 2026-12-18 |
-| 24 | QA fixes: HUD/UI/phone | `feat/p9-hud` | — | in progress |
+| 24 | QA fixes: HUD/UI/phone | `feat/p9-hud` | [#37](https://github.com/shivdevwalia/Yorku_Navigator/pull/37) | merged 2026-12-18 |
 | 24 | QA fixes: minimap/big map/2D | `feat/p9-maps` | [#40](https://github.com/shivdevwalia/Yorku_Navigator/pull/40) | merged 2026-12-18 |
 | 24 | QA fixes: search/classes/game | `feat/p9-search-game` | [#41](https://github.com/shivdevwalia/Yorku_Navigator/pull/41) | merged 2026-12-18 |
 | 22 | Shadow perf: reuse static shadow depth | `feat/p8-shadow-perf` | — | cancelled (not needed for v1) |
