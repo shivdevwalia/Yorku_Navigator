@@ -158,8 +158,18 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   on the 2D path; R3F+drei +16 kB; PostFx chunk +22 kB from `n8ao`, High bloom only). `?debug` draws/tris unchanged
   (Low 30 / 613k, High 34 / 758k). 621 unit tests, 39 e2e.
 - **In flight (2026-12-18):** agent g2 `feat/p9-bike-feet` — rider feet track the pedals (leg stretch, like the arms);
-  agent g (`feat/p9-bike-polish`) cancelled because the user doesn't want teleport-on-bike changes. QA audit agent
-  (read-only): status of every `docs/QA_REPORT.md` ID vs PRs #35–#49 and main. Wave 25 (2026-12-18) all merged (#44–#49): follow-ups after #43; Opus agents in T3 worktrees, user caps 4–5 at
+  agent g (`feat/p9-bike-polish`) cancelled because the user doesn't want teleport-on-bike changes. Agent h
+  `feat/p9-tap-targets`: MOB-10 leftovers.
+- **QA_REPORT audit (2026-12-18, main bc9a1b2, read-only agent; code + tests + headless spot checks):** of 133 IDs + 6
+  user reports: **131 fixed, 6 partly, 1 not addressed, 1 not reproduced**. Partly: NAV-09 (outdoor options left —
+  covered ways/Fine Arts corridors need imagery/ground checks; indoor routes declined), MOB-10 (Start quest/Reset 32 px,
+  quest/progress ✕ 30 px, Classes ✕ 36 px landscape/iPad, class form buttons 36 px → agent h), MAP-06 (no street labels:
+  minimap data has no road names), MODE-14 (feet on pedals → g2), WALK-11 (radius 0.45 m only; arm clipping unchecked),
+  WALK-12 (Esc in search needs 2 presses — standard, fine). Not reproduced: MODE-13 horizon speckle (watch on real GPU).
+  Not addressed: user's "audio beeps" (volumes untuned by ear — needs the user). Lightly verified: MOB-17 pinch (no
+  touch test), UI-07/08 intro (headless only), GAME-07/toasts (not seen on screen), WORLD-11 (warning filtered, not
+  migrated), WORLD-08 (judgement). Needs user: real phone (all MOB-*), night on own laptop, ground checks, sound by ear.
+  Wave 25 (2026-12-18) all merged (#44–#49): follow-ups after #43; Opus agents in T3 worktrees, user caps 4–5 at
   once; browsers headless + `--mute-audio` + `sound=0`):**
   - a: **merged (#45)** — solid/walkable rules live only in `src/core/walkable.ts` (`isSolidVolume`, `blocksWalking`,
     `buildingVolumes`, `buildingSolids`, `footprintBase`), used by routing, RealWorld collision and the building mesh;
@@ -378,7 +388,8 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | 25 | Real-GPU perf re-measure (report only) | `feat/p9-perf-remeasure` | [#49](https://github.com/shivdevwalia/Yorku_Navigator/pull/49) | merged 2026-12-18 |
 | 26 | Bike polish: feet on pedals + teleport facing on bike | `feat/p9-bike-polish` | — | cancelled (user: no teleport-on-bike change) |
 | 26 | Rider feet on pedals | `feat/p9-bike-feet` | — | in progress |
-| 26 | QA_REPORT status audit (read-only) | — | — | in progress |
+| 26 | QA_REPORT status audit (read-only) | — | — | done (131/139 fixed; see "In flight") |
+| 26 | MOB-10 tap-target leftovers | `feat/p9-tap-targets` | — | in progress |
 | 25 | Bike crank/pedal animation synced to rider legs | `feat/p9-bike-cranks` | [#48](https://github.com/shivdevwalia/Yorku_Navigator/pull/48) | merged 2026-12-18 |
 | 25 | Bike plans step-free | `feat/p9-bike-route` | [#44](https://github.com/shivdevwalia/Yorku_Navigator/pull/44) | merged 2026-12-18 |
 | 25 | Prop colliders, rider pose, Bethune spawn camera | `feat/p9-props-pose` | [#46](https://github.com/shivdevwalia/Yorku_Navigator/pull/46) | merged 2026-12-18 |
