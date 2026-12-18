@@ -606,6 +606,27 @@
         ]
       ],
       "note": "Outdoor link, about 3 m. The covered footways w839671216 / w1545175791 run under the canopy to Vari Hall's north doors and end at node n10187458854 (43.7733367, -79.5033656); on the ground the paved way continues a few metres east onto the open plaza north of Vari Hall. The walkability step (#43) trimmed the last ~4 m of that footway because it grazes a Vari Hall outline corner, which left the canopy footway cut off from the plaza. The link runs outside every solid footprint (0 m inside walls). Cuts the default spawn -> Ross route from ~167 m to ~89 m."
+    },
+    {
+      "id": "vari-hall-forecourt-north",
+      "kind": "plaza",
+      "stepFree": true,
+      "snap": 1.5,
+      "points": [
+        [
+          43.7732826,
+          -79.5033075
+        ],
+        [
+          43.773275,
+          -79.5032886
+        ],
+        [
+          43.7731129,
+          -79.5032686
+        ]
+      ],
+      "note": "Vari Hall's east forecourt is an open paved square recessed between its north-east, rotunda and south-east doors. The pipeline joins a pedestrian area only by straight chords between its boundary nodes, so the forecourt's north corner (where the canopy link vari-hall-north-plaza lands) had one chord, along Vari Hall's wall to the south-east door, and routes walked ~40 m into that door's wall notch and back out (the live walker simulation got stuck there). This chord crosses the open square to footway node n8153700345 in its middle, bending 1.5 m clear of the north-east wall corner; 0.6 m or more from every wall. Inferred desire line across the square, not a surveyed path."
     }
   ]
 }
