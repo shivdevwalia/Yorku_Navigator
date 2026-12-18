@@ -195,7 +195,9 @@ export function PlayerController({ world, spawn = { x: 0, z: 0 } }: Props) {
       bikeView.pedal = b1.pedal;
       bikeView.steer = b1.steer;
       // Pedalling legs: walk cycle while moving, idle when stopped.
-      anim.current.speed = b1.speed > 0.4 ? Math.min(1.7, 0.6 + b1.speed * 0.25) : 0;
+      // Reversing reports a negative speed: pedal (backwards) all the same.
+      const pedalSpeed = Math.abs(b1.speed);
+      anim.current.speed = pedalSpeed > 0.4 ? Math.min(1.7, 0.6 + pedalSpeed * 0.25) : 0;
       anim.current.grounded = s.grounded;
       anim.current.vy = s.vy;
       if (rider.current) {
