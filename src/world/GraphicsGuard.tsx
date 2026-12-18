@@ -94,14 +94,14 @@ export function GraphicsGuard() {
         return;
       }
       if (fence) {
-        const status = g.clientWaitSync(fence, 0, 0);
-        if (status === g.TIMEOUT_EXPIRED) return;
+        if (g.getSyncParameter(fence, g.SYNC_STATUS) !== g.SIGNALED) return;
         g.deleteSync(fence);
         fence = null;
-        if (status === g.WAIT_FAILED) return;
         g.bindBuffer(g.PIXEL_PACK_BUFFER, pbo);
         g.getBufferSubData(g.PIXEL_PACK_BUFFER, 0, out);
         g.bindBuffer(g.PIXEL_PACK_BUFFER, null);
+        g.deleteBuffer(pbo);
+        pbo = null;
         if (feedBlack(streak, allBlack(out))) onBlack();
         return;
       }
@@ -110,16 +110,13 @@ export function GraphicsGuard() {
       // Only judge the live game view: not behind the loading screen, not in a hidden tab.
       if (!useWorldStore.getState().rendered || document.visibilityState !== 'visible') return;
       const w = g.drawingBufferWidth;
-      if (!pbo || out.length !== w * 4) {
-        if (pbo) g.deleteBuffer(pbo);
-        out = new Uint8Array(w * 4);
-        pbo = g.createBuffer();
-        g.bindBuffer(g.PIXEL_PACK_BUFFER, pbo);
-        g.bufferData(g.PIXEL_PACK_BUFFER, out.byteLength, g.STREAM_READ);
-        g.bindBuffer(g.PIXEL_PACK_BUFFER, null);
-      }
+      if (out.length !== w * 4) out = new Uint8Array(w * 4);
+      // A fresh buffer per check, written once and read once: reusing one makes Chrome drop its fast
+      // readback copy ("written again before being read back").
+      pbo = g.createBuffer();
       gl.setRenderTarget(null); // read the canvas (keeps three's framebuffer cache in sync)
       g.bindBuffer(g.PIXEL_PACK_BUFFER, pbo);
+      g.bufferData(g.PIXEL_PACK_BUFFER, out.byteLength, g.STREAM_READ);
       g.readPixels(0, sampleRow(g.drawingBufferHeight), w, 1, g.RGBA, g.UNSIGNED_BYTE, 0);
       g.bindBuffer(g.PIXEL_PACK_BUFFER, null);
       fence = g.fenceSync(g.SYNC_GPU_COMMANDS_COMPLETE, 0);

@@ -128,7 +128,7 @@ async function measure(buf) {
 // Never make noise on the dev machine: the game's synthesized audio is off for every check.
 const url = `${base}/?${query}${/(^|&)sound=/.test(query) ? '' : '&sound=0'}`;
 const t0 = Date.now();
-await page.goto(url);
+await page.goto(url, { timeout: 120_000 });
 let loaded = true;
 try {
   await page.locator('.loading.done').waitFor({ state: 'attached', timeout: 120_000 });
