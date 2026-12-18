@@ -25,6 +25,13 @@ describe('atmosphere', () => {
     expect(at(-20).bloom).toBeGreaterThan(0.9);
     expect(at(-20).vignette).toBeGreaterThan(at(60).vignette);
   });
+  it('night is clearly darker than dusk and day, but not black', () => {
+    const lum = (deg: number) => at(deg).lightIntensity + at(deg).hemiIntensity;
+    expect(lum(-20)).toBeLessThan(lum(-3));
+    expect(lum(-20)).toBeLessThan(lum(40) * 0.5);
+    expect(at(-20).hemiIntensity).toBeGreaterThan(0.4);
+    expect(at(-20).lightIntensity).toBeGreaterThan(0.3);
+  });
   it('brings the fog in at night and in snowy haze', () => {
     expect(at(-20).fogFar).toBeLessThan(at(60).fogFar);
     expect(at(60, 'winter').fogFar).toBeLessThan(at(60, 'summer').fogFar);

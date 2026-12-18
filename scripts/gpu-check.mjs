@@ -9,7 +9,7 @@
 //        --query="quality=high&time=12:00" [--channel=chrome|msedge] [--seconds=10] [--out=docs/screenshots]
 //
 // Options: --toggle=1 (switch quality at runtime), --losectx=1 (force context loss + restore), --timeline=N (sample the
-// canvas every N s), --uncapped=1 (no vsync: measures real GPU cost), --walk=1. Every URL gets sound=0 and the browser is muted.
+// canvas every N s), --keys=o (press keys after load), --uncapped=1 (no vsync: measures real GPU cost), --walk=1. Every URL gets sound=0 and the browser is muted.
 // Exit code 1 when the canvas is black, the context was lost, or an error was logged.
 import { chromium } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
@@ -128,7 +128,7 @@ async function measure(buf) {
 // Never make noise on the dev machine: the game's synthesized audio is off for every check.
 const url = `${base}/?${query}${/(^|&)sound=/.test(query) ? '' : '&sound=0'}`;
 const t0 = Date.now();
-await page.goto(url);
+await page.goto(url, { timeout: 120_000 });
 let loaded = true;
 try {
   await page.locator('.loading.done').waitFor({ state: 'attached', timeout: 120_000 });
@@ -136,6 +136,11 @@ try {
   loaded = false;
 }
 const loadMs = Date.now() - t0;
+// --keys=o,v: keys pressed once after load (e.g. `o` = overview, `v` = fly), 400 ms apart.
+for (const k of arg('keys', '').split(',').filter(Boolean)) {
+  await page.waitForTimeout(400);
+  await page.keyboard.press(k);
+}
 if (walk) await page.keyboard.down('w');
 await page.evaluate(() => (window.__frames.length = 0));
 // --losectx=1: force a WebGL context loss (WEBGL_lose_context) and then a restore, to see whether the app recovers.
