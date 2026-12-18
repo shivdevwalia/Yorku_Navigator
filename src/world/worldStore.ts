@@ -84,13 +84,15 @@ export const useWorldStore = create<WorldState>((set, get) => ({
       // Prop placement pulls in three.js helpers: import it lazily so it lands in the 3D chunks
       // (downloaded in parallel with the data) instead of the first-paint bundle.
       const [
-        { dropBlocking, propColliders, treeCanopies, treeColliders },
+        { awningColliders, dropBlocking, propColliders, treeCanopies, treeColliders },
         { getPropSet, propsDisabled },
         { placeTrees },
+        { planEntrances },
       ] = await Promise.all([
         import('./props/propColliders'),
         import('./props/propSet'),
         import('./treePlacement'),
+        import('./entrances/placement'),
       ]);
       const propsOn = !propsDisabled();
       // With props on, shelter props (and their back-wall colliders) replace the OSM shelter boxes.
@@ -120,6 +122,11 @@ export const useWorldStore = create<WorldState>((set, get) => ({
       solids.push(
         ...dropBlocking([...propSolids, ...treeColliders(trees)], keepClear, PLAYER_RADIUS),
       );
+      // Door awnings (same plan as the drawn doors) stop the camera, not the player.
+      const doors = planEntrances(data.buildings, {
+        heightAt: (x, z) => data.terrain.heightAt(x, z),
+      });
+      solids.push(...awningColliders(doors.doors));
       const world = new RealWorld(data.terrain, solids);
       world.setCanopies(treeCanopies(trees));
       // `?from=` (a code, name, nickname or station) starts the player at that place (default: Vari Hall).

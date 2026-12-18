@@ -36,7 +36,13 @@ export const TRUNK_RADIUS = 0.22;
  */
 const LOW_PROP_TOP = 2.5;
 
-function rect(p: PropInstance, cx: number, cz: number, hx: number, hz: number): Vec2[] {
+function rect(
+  p: Pick<PropInstance, 'x' | 'z' | 'yaw' | 'scale'>,
+  cx: number,
+  cz: number,
+  hx: number,
+  hz: number,
+): Vec2[] {
   // Local (x, z) → world: x' = x·cos + z·sin, z' = −x·sin + z·cos (rotation about +y by yaw).
   const c = Math.cos(p.yaw) * p.scale;
   const s = Math.sin(p.yaw) * p.scale;
@@ -122,6 +128,36 @@ export function propColliders(
       outline: hexagon(p.x, p.z, SIGN_RADIUS * p.scale),
       top: p.y + 2.7 * p.scale,
       blocksCamera: false,
+    });
+  });
+  return out;
+}
+
+/** Door awning slab (door's local frame, +z out of the wall), matching `entrances/doorGeometry.ts`. */
+export const AWNING = { hx: 1.65, z0: 0, z1: 1.6, bottom: 2.4, top: 2.7 } as const;
+
+/**
+ * Door awnings as overhead obstacles: they never block walking (they hang above head height) but the
+ * camera must not look through them (seen from above, one hid the player at the Ross spawn).
+ */
+export function awningColliders(
+  doors: readonly {
+    x: number;
+    y: number;
+    z: number;
+    yaw: number;
+    scale: number;
+    awning: boolean;
+  }[],
+): SolidBuilding[] {
+  const out: SolidBuilding[] = [];
+  doors.forEach((d, i) => {
+    if (!d.awning) return;
+    out.push({
+      id: `prop:awning:${i}`,
+      outline: rect(d, 0, (AWNING.z0 + AWNING.z1) / 2, AWNING.hx, (AWNING.z1 - AWNING.z0) / 2),
+      bottom: d.y + AWNING.bottom * d.scale,
+      top: d.y + AWNING.top * d.scale,
     });
   });
   return out;
