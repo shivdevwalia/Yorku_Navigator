@@ -364,7 +364,7 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | 24 | QA fixes: routes (NAV-01 & co) + review fixes | `feat/p9-routes` | [#43](https://github.com/shivdevwalia/Yorku_Navigator/pull/43) | merged 2026-12-18 |
 | 25 | Shared solid rules, route-check in CI, canopy underside | `feat/p9-solid-rules` | [#45](https://github.com/shivdevwalia/Yorku_Navigator/pull/45) | merged 2026-12-18 |
 | 25 | Vari Hall north link + open archways (NAV-09 steps 1–2) | `feat/p9-passages` | [#47](https://github.com/shivdevwalia/Yorku_Navigator/pull/47) | review: merge; fix agent merging main + minors |
-| 25 | Bike crank/pedal animation synced to rider legs | `feat/p9-bike-cranks` | [#48](https://github.com/shivdevwalia/Yorku_Navigator/pull/48) | ready, awaiting CI |
+| 25 | Bike crank/pedal animation synced to rider legs | `feat/p9-bike-cranks` | [#48](https://github.com/shivdevwalia/Yorku_Navigator/pull/48) | merged 2026-12-18 |
 | 25 | Bike plans step-free | `feat/p9-bike-route` | [#44](https://github.com/shivdevwalia/Yorku_Navigator/pull/44) | merged 2026-12-18 |
 | 25 | Prop colliders, rider pose, Bethune spawn camera | `feat/p9-props-pose` | [#46](https://github.com/shivdevwalia/Yorku_Navigator/pull/46) | merged 2026-12-18 |
 | 25 | NAV-09 pass-through investigation (report only) | — | — | done (report in "In flight") |
@@ -400,7 +400,7 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 - Roofs: ridges run along each footprint's long axis (terrace rows get ridges along the row); no domes in real data.
 - World known issues: generic buildings are extruded outlines + window shader (landmarks are custom).
 - Teleport while riding the bike ignores `teleportFacing` (PlayerController keeps the bike's own state) — pre-existing.
-- Bike (PR #48): cranks/pedals turn with the rider's leg phase (`src/modes/bikeCrank.ts`, `poseCranks` rewrites ~0.6k
+- Bike (PR #48, merged): cranks/pedals turn with the rider's leg phase (`src/modes/bikeCrank.ts`, `poseCranks` rewrites ~0.6k
   verts of the merged frame; same draws); crank moved up under the saddle (stylised high-crank frame); also fixed #46's
   rider pose accumulating every frame (CharacterModel). Feet aren't exactly on the pedals (one-bone legs, no knee) —
   follow-up: stretch legs to the pedal like the arms. PR #46 committed refreshed
