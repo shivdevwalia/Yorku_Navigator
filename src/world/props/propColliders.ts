@@ -10,7 +10,7 @@ import type { Canopy, SolidBuilding } from '../RealWorld';
 import { SpatialGrid } from '../spatialGrid';
 import type { TreeInstance } from '../treePlacement';
 import type { Vec2 } from '../WorldQuery';
-import type { PropInstance, PropSet } from './placement';
+import type { PropInstance, PropKind, PropSet } from './placement';
 
 /** Half size of the lamp post footprint (m). */
 export const LAMP_HALF = 0.22;
@@ -68,6 +68,33 @@ export function hexagon(x: number, z: number, r: number): Vec2[] {
   return out;
 }
 
+type Placed = Pick<PropInstance, 'x' | 'z' | 'yaw' | 'scale'>;
+
+/** The outline a prop blocks walking with (a shelter's back wall; the open front can be stepped into). */
+export function propFootprint(kind: PropKind, p: Placed): Vec2[] {
+  switch (kind) {
+    case 'lamp':
+      return rect(p, 0, 0, LAMP_HALF, LAMP_HALF);
+    case 'shelter':
+      return rect(p, 0, SHELTER_BACK_Z, SHELTER_HALF_LENGTH, SHELTER_BACK_HALF);
+    case 'bench':
+      return rect(p, 0, BENCH.cz, BENCH.hx, BENCH.hz);
+    case 'bikeRack':
+      return rect(p, 0, 0, BIKE_RACK.hx, BIKE_RACK.hz);
+    case 'bin':
+      return hexagon(p.x, p.z, BIN_RADIUS * p.scale);
+    case 'sign':
+      return hexagon(p.x, p.z, SIGN_RADIUS * p.scale);
+  }
+}
+
+/** The whole ground plan of a prop as drawn (a shelter's roof covers its open front too). */
+export function propOutline(kind: PropKind, p: Placed): Vec2[] {
+  return kind === 'shelter'
+    ? rect(p, 0, SHELTER_ROOF.cz, SHELTER_ROOF.hx, SHELTER_ROOF.hz)
+    : propFootprint(kind, p);
+}
+
 /** Solid props as `RealWorld` obstacles. Ids start with `prop:` so they are never mistaken for buildings. */
 export function propColliders(
   set: Pick<PropSet, 'lamp' | 'shelter'> &
@@ -77,7 +104,7 @@ export function propColliders(
   set.lamp.forEach((p, i) => {
     out.push({
       id: `prop:lamp:${i}`,
-      outline: rect(p, 0, 0, LAMP_HALF, LAMP_HALF),
+      outline: propFootprint('lamp', p),
       top: p.y + 4.6,
       blocksCamera: false,
     });
@@ -85,7 +112,7 @@ export function propColliders(
   set.shelter.forEach((p, i) => {
     out.push({
       id: `prop:shelter:${i}`,
-      outline: rect(p, 0, SHELTER_BACK_Z, SHELTER_HALF_LENGTH, SHELTER_BACK_HALF),
+      outline: propFootprint('shelter', p),
       top: p.y + 3,
       blocksCamera: false,
     });
@@ -101,7 +128,7 @@ export function propColliders(
   set.bench?.forEach((p, i) => {
     out.push({
       id: `prop:bench:${i}`,
-      outline: rect(p, 0, BENCH.cz, BENCH.hx, BENCH.hz),
+      outline: propFootprint('bench', p),
       top: p.y + LOW_PROP_TOP,
       blocksCamera: false,
     });
@@ -109,7 +136,7 @@ export function propColliders(
   set.bikeRack?.forEach((p, i) => {
     out.push({
       id: `prop:bikeRack:${i}`,
-      outline: rect(p, 0, 0, BIKE_RACK.hx, BIKE_RACK.hz),
+      outline: propFootprint('bikeRack', p),
       top: p.y + LOW_PROP_TOP,
       blocksCamera: false,
     });
@@ -117,7 +144,7 @@ export function propColliders(
   set.bin?.forEach((p, i) => {
     out.push({
       id: `prop:bin:${i}`,
-      outline: hexagon(p.x, p.z, BIN_RADIUS * p.scale),
+      outline: propFootprint('bin', p),
       top: p.y + LOW_PROP_TOP,
       blocksCamera: false,
     });
@@ -125,7 +152,7 @@ export function propColliders(
   set.sign?.forEach((p, i) => {
     out.push({
       id: `prop:sign:${i}`,
-      outline: hexagon(p.x, p.z, SIGN_RADIUS * p.scale),
+      outline: propFootprint('sign', p),
       top: p.y + 2.7 * p.scale,
       blocksCamera: false,
     });
@@ -210,21 +237,19 @@ export interface KeepClear {
   points: readonly Vec2[];
 }
 
+/** Tests whether a footprint blocks a walkway centreline or a keep-clear point for a player of `radius`. */
+export interface LineIndex {
+  blocks(outline: readonly Vec2[]): boolean;
+}
+
 /**
- * Drop the colliders that would block a walkway centreline or a point that must stay reachable
- * (navgraph nodes, entrances) for a player of radius `radius`. Props are placed beside walkways,
- * but a few (bus-stop signs on the sidewalk, benches at path corners) touch the walking line; a
- * prop you can walk through is better than a path you can't use.
+ * Index of every line the router uses (all walkway centrelines, including plaza crossings and mapped
+ * tunnels/bridges, which the player walks at ground level in this world) and every point that must stay
+ * standable (navgraph nodes, entrances).
  */
-export function dropBlocking(
-  colliders: readonly SolidBuilding[],
-  keep: KeepClear,
-  radius: number,
-): SolidBuilding[] {
+export function makeLineIndex(keep: KeepClear, radius: number): LineIndex {
   const segs: number[] = [];
   for (const p of keep.paths) {
-    // Every walkway the router uses: plaza crossings (straight lines over the open space) and mapped
-    // tunnels/bridges too, which the player walks at ground level in this world.
     for (let i = 0; i + 3 < p.pts.length; i += 2) {
       segs.push(p.pts[i]!, p.pts[i + 1]!, p.pts[i + 2]!, p.pts[i + 3]!);
     }
@@ -237,29 +262,46 @@ export function dropBlocking(
   }
   keep.points.forEach((p, k) => grid.insert(nSegs + k, p.x, p.z, p.x, p.z));
   const scratch: number[] = [];
-  return colliders.filter((c) => {
-    if (c.bottom !== undefined) return true; // overhead (shelter roofs): never in the way
-    const ob = makeObstacle(c.outline);
-    scratch.length = 0;
-    const ids = grid.query(
-      ob.minX - radius,
-      ob.minZ - radius,
-      ob.maxX + radius,
-      ob.maxZ + radius,
-      scratch,
-    );
-    const probes = [{ x: (ob.minX + ob.maxX) / 2, z: (ob.minZ + ob.maxZ) / 2 }, ...c.outline];
-    for (const i of ids) {
-      if (i >= nSegs) {
-        if (pushOutOfObstacle(keep.points[i - nSegs]!, radius, ob)) return false;
-        continue;
+  return {
+    blocks(outline) {
+      const ob = makeObstacle(outline);
+      scratch.length = 0;
+      const ids = grid.query(
+        ob.minX - radius,
+        ob.minZ - radius,
+        ob.maxX + radius,
+        ob.maxZ + radius,
+        scratch,
+      );
+      const probes = [{ x: (ob.minX + ob.maxX) / 2, z: (ob.minZ + ob.maxZ) / 2 }, ...outline];
+      for (const i of ids) {
+        if (i >= nSegs) {
+          if (pushOutOfObstacle(keep.points[i - nSegs]!, radius, ob)) return true;
+          continue;
+        }
+        const a = { x: segs[i * 4]!, z: segs[i * 4 + 1]! };
+        const b = { x: segs[i * 4 + 2]!, z: segs[i * 4 + 3]! };
+        for (const p of probes) {
+          if (pushOutOfObstacle(closestPointOnSegment(p, a, b), radius, ob)) return true;
+        }
       }
-      const a = { x: segs[i * 4]!, z: segs[i * 4 + 1]! };
-      const b = { x: segs[i * 4 + 2]!, z: segs[i * 4 + 3]! };
-      for (const p of probes) {
-        if (pushOutOfObstacle(closestPointOnSegment(p, a, b), radius, ob)) return false;
-      }
-    }
-    return true;
-  });
+      return false;
+    },
+  };
+}
+
+/**
+ * Drop the colliders that would block a walkway centreline or a point that must stay reachable
+ * (navgraph nodes, entrances) for a player of radius `radius`. Props and trees are moved off those
+ * lines when they are placed (`clearOfLines`), so this is only a safety net for the few that found
+ * no free spot nearby: a prop you can walk through is better than a path you can't use.
+ */
+export function dropBlocking(
+  colliders: readonly SolidBuilding[],
+  keep: KeepClear,
+  radius: number,
+): SolidBuilding[] {
+  const lines = makeLineIndex(keep, radius);
+  // Overhead colliders (shelter roofs) are never in the way.
+  return colliders.filter((c) => c.bottom !== undefined || !lines.blocks(c.outline));
 }

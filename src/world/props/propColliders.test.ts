@@ -5,16 +5,24 @@ import navgraphRaw from '../../../public/data/navgraph.json?raw';
 import propsRaw from '../../../public/data/props.json?raw';
 import treesRaw from '../../../public/data/trees.json?raw';
 import { PLAYER_RADIUS } from '../../player/movement';
-import { closestPointOnSegment, makeObstacle, pushOutOfObstacle } from '../collision';
+import {
+  closestPointOnSegment,
+  makeObstacle,
+  pointInPolygon,
+  pushOutOfObstacle,
+} from '../collision';
 import { RealWorld } from '../RealWorld';
 import { Terrain } from '../terrain';
 import { placeTrees } from '../treePlacement';
 import { parseLanduse, parseNavGeometry, parseTrees, parseWorldBuildings } from '../worldData';
-import { placeProps } from './placement';
+import { clearOfLines, NUDGE } from './clearOfLines';
+import { PROP_KINDS, placeProps } from './placement';
 import {
   awningColliders,
   dropBlocking,
+  makeLineIndex,
   propColliders,
+  propOutline,
   treeCanopies,
   treeColliders,
 } from './propColliders';
@@ -30,28 +38,47 @@ describe('prop and tree colliders on the real campus', () => {
   const nav = parseNavGeometry(JSON.parse(navgraphRaw));
   const landuse = parseLanduse(JSON.parse(landuseRaw));
   const props = parseProps(JSON.parse(propsRaw));
-  const set = placeProps({ props, buildings: built, paths: nav.paths, landuse, terrain: flat });
+  const placeInput = {
+    props,
+    buildings: built,
+    paths: nav.paths,
+    landuse,
+    terrain: flat,
+    keepPoints: nav.nodes,
+  };
+  const set = placeProps(placeInput);
+  const unmoved = placeProps({ ...placeInput, clearLines: false });
   const trees = parseTrees(JSON.parse(treesRaw));
-  const placed = placeTrees({
+  const treeInput = {
     points: trees.points,
     woods: trees.woods,
     buildings: built,
     paths: nav.paths,
     terrain: flat,
-  });
-  const allNew = [...propColliders({ ...set, lamp: [], shelter: [] }), ...treeColliders(placed)];
+  };
+  const placed = placeTrees(treeInput);
+  const unmovedTrees = placeTrees({ ...treeInput, clearLines: false });
+  const allNew = [...propColliders(set), ...treeColliders(placed)];
   const keep = {
     paths: nav.paths,
     points: [...nav.nodes, ...built.flatMap((b) => b.entrances)],
   };
   const newColliders = dropBlocking(allNew, keep, PLAYER_RADIUS);
 
-  it('has a collider for every bench, rack, bin, sign and tree', () => {
-    const n = set.bench.length + set.bikeRack.length + set.bin.length + set.sign.length;
+  it('has a collider for every prop and tree (props are moved off the walking lines, not dropped)', () => {
+    const n =
+      set.lamp.length +
+      set.shelter.length * 2 +
+      set.bench.length +
+      set.bikeRack.length +
+      set.bin.length +
+      set.sign.length;
     expect(allNew.length).toBe(n + placed.length);
-    // Only a handful touch a walking line and are dropped.
-    expect(allNew.length - newColliders.length).toBeLessThan(0.05 * allNew.length);
-    expect(newColliders.every((c) => c.blocksCamera === false)).toBe(true);
+    // Every prop and trunk that stood on a walking line found a free spot nearby: none is dropped.
+    expect(allNew.length - newColliders.length).toBe(0);
+    expect(
+      newColliders.every((c) => c.blocksCamera === false || c.id.startsWith('prop:shelterRoof')),
+    ).toBe(true);
     // Low props report a top above RealWorld's MIN_SOLID_HEIGHT so they are not dropped.
     const world = new RealWorld(flat, newColliders);
     const id = newColliders.find((c) => c.id.startsWith('prop:bench:'))!.id;
@@ -60,7 +87,10 @@ describe('prop and tree colliders on the real campus', () => {
   });
 
   it('no new collider blocks a walkway centreline, a navgraph node or an entrance', () => {
-    const obs = newColliders.map((c) => ({ id: c.id, ob: makeObstacle(c.outline) }));
+    // Overhead colliders (shelter roofs) are walked under.
+    const obs = newColliders
+      .filter((c) => c.bottom === undefined)
+      .map((c) => ({ id: c.id, ob: makeObstacle(c.outline) }));
     const bad: string[] = [];
     // Navgraph nodes (spawn and route points) and entrances must be standable.
     const points = [
@@ -102,10 +132,89 @@ describe('prop and tree colliders on the real campus', () => {
     expect(bad.slice(0, 20)).toEqual([]);
   });
 
+  it('moves the props and trunks that stood on a walking line a short way, never into a building', () => {
+    const moved: Record<string, number> = {};
+    let maxShift = 0;
+    const bad: string[] = [];
+    const inBuilding = (v: { x: number; z: number }) =>
+      built.some((b) => pointInPolygon(v, b.outline));
+    for (const k of PROP_KINDS) {
+      expect(set[k].length).toBe(unmoved[k].length);
+      set[k].forEach((p, i) => {
+        const o = unmoved[k][i]!;
+        const d = Math.hypot(p.x - o.x, p.z - o.z);
+        if (d === 0) return;
+        moved[k] = (moved[k] ?? 0) + 1;
+        maxShift = Math.max(maxShift, d);
+        expect(p.yaw).toBe(o.yaw);
+        for (const v of [p, ...propOutline(k, p)]) if (inBuilding(v)) bad.push(`${k} ${i}`);
+      });
+    }
+    let treesMoved = 0;
+    placed.forEach((t, i) => {
+      const o = unmovedTrees[i]!;
+      const d = Math.hypot(t.x - o.x, t.z - o.z);
+      if (d === 0) return;
+      treesMoved++;
+      maxShift = Math.max(maxShift, d);
+      if (inBuilding(t)) bad.push(`tree ${i}`);
+    });
+    expect(bad).toEqual([]);
+    console.log('moved off walking lines', { ...moved, tree: treesMoved }, 'max shift', maxShift);
+    // The PR #43 audit: 50 props and 11 trunks stood on a line (34 of them newly after #43).
+    expect(Object.values(moved).reduce((a, b) => a + b, 0)).toBeGreaterThanOrEqual(40);
+    expect(treesMoved).toBeGreaterThanOrEqual(8);
+    expect(maxShift).toBeLessThanOrEqual(NUDGE.maxShift + 1e-9);
+  });
+
+  it('keeps the Vari Hall bike racks solid', () => {
+    // A row of mapped racks on the plaza west of Vari Hall stood on the plaza crossings.
+    const world = new RealWorld(flat, newColliders);
+    for (const [x, z] of [
+      [-114.3, 10.6],
+      [-113.0, 15.1],
+      [-108.8, 27.0],
+      [-95.8, 68.3],
+      [-94.6, 73.0],
+    ] as const) {
+      const r = set.bikeRack.find((p) => Math.hypot(p.x - x, p.z - z) < NUDGE.maxShift + 0.1);
+      expect(r, `rack near ${x},${z}`).toBeDefined();
+      expect(world.buildingAt(r!.x, r!.z)).toMatch(/^prop:bikeRack:/);
+    }
+  });
+
   it('builds canopy spheres above head height', () => {
     const canopies = treeCanopies(placed);
     expect(canopies.length).toBeGreaterThanOrEqual(placed.length);
     for (const c of canopies) expect(c.y - c.r).toBeGreaterThan(0.9);
+  });
+});
+
+describe('clearOfLines', () => {
+  const lines = makeLineIndex(
+    { paths: [{ kind: 'footway', layer: 0, pts: [-10, 0, 10, 0] }], points: [] },
+    PLAYER_RADIUS,
+  );
+  const post = (x: number, z: number) => [
+    { x: x - 0.2, z: z - 0.2 },
+    { x: x + 0.2, z: z - 0.2 },
+    { x: x + 0.2, z: z + 0.2 },
+    { x: x - 0.2, z: z + 0.2 },
+  ];
+  it('keeps a post that blocks nothing where it is', () => {
+    expect(clearOfLines(0, 2, post, lines, () => true)).toEqual({ x: 0, z: 2 });
+  });
+  it('moves a post on the line the shortest way off it', () => {
+    const p = clearOfLines(0, 0.1, post, lines, () => true)!;
+    expect(lines.blocks(post(p.x, p.z))).toBe(false);
+    expect(Math.hypot(p.x, p.z - 0.1)).toBeLessThanOrEqual(0.2 + 0.45 + 0.2 + 0.2);
+    // Deterministic.
+    expect(clearOfLines(0, 0.1, post, lines, () => true)).toEqual(p);
+  });
+  it('respects the spot test and gives up when nothing is free', () => {
+    const p = clearOfLines(0, 0, post, lines, (_x, z) => z < 0)!;
+    expect(p.z).toBeLessThan(0);
+    expect(clearOfLines(0, 0, post, lines, () => false)).toBeNull();
   });
 });
 

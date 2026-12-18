@@ -1,10 +1,13 @@
 /** Where trees go: OSM tree points plus a deterministic Poisson-ish scatter inside wooded areas. */
+import { PLAYER_RADIUS } from '../player/movement';
 import { mulberry32 } from './hash';
 import { pathHalfWidth } from './groundLayers';
 import { closestPointOnSegment, pointInPolygon } from './collision';
 import { SpatialGrid } from './spatialGrid';
 import type { Terrain } from './terrain';
 import type { LandusePolygon, NavPath, TreePoint, WorldBuilding } from './worldData';
+import { clearOfLines } from './props/clearOfLines';
+import { hexagon, makeLineIndex, TRUNK_RADIUS } from './props/propColliders';
 import type { Vec2 } from './WorldQuery';
 
 export const TREE_VARIANTS = 3;
@@ -112,13 +115,16 @@ const CONIFER = /pine|spruce|fir|cedar|conifer|larch|picea|pinus|abies|thuja/i;
 export interface PlaceTreesInput {
   points: readonly TreePoint[];
   woods: readonly LandusePolygon[];
-  buildings: readonly Pick<WorldBuilding, 'outline'>[];
+  /** Entrances (when given) are kept clear of trunks, like every walkway centreline. */
+  buildings: readonly (Pick<WorldBuilding, 'outline'> & { entrances?: readonly Vec2[] })[];
   paths: readonly NavPath[];
   terrain: Terrain;
   /** Cap on procedurally scattered trees. */
   maxScattered?: number;
   /** Spacing of the jittered scatter grid (m). */
   spacing?: number;
+  /** Move trunks off the walking lines (default true; false is for tests and measurements). */
+  clearLines?: boolean;
 }
 
 export function placeTrees(input: PlaceTreesInput): TreeInstance[] {
@@ -179,5 +185,41 @@ export function placeTrees(input: PlaceTreesInput): TreeInstance[] {
   } else {
     out.push(...scattered);
   }
+  return input.clearLines === false ? out : keepLinesClear(out, input, obstructions);
+}
+
+/**
+ * Shift trunks that stand on a walking line (any walkway centreline the router uses, its nodes or an
+ * entrance) the smallest distance that clears it, never onto a building, a walkway or another trunk.
+ * Trunks with no free spot nearby stay put (their collider is then dropped by `dropBlocking`).
+ */
+function keepLinesClear(
+  trees: TreeInstance[],
+  input: PlaceTreesInput,
+  obstructions: Obstructions,
+): TreeInstance[] {
+  const points: Vec2[] = [];
+  for (const p of input.paths) {
+    for (let i = 0; i + 1 < p.pts.length; i += 2) points.push({ x: p.pts[i]!, z: p.pts[i + 1]! });
+  }
+  for (const b of input.buildings) if (b.entrances) points.push(...b.entrances);
+  const lines = makeLineIndex({ paths: input.paths, points }, PLAYER_RADIUS);
+  const trunk = (t: TreeInstance, x: number, z: number) => hexagon(x, z, TRUNK_RADIUS * t.scale);
+  const out = trees.slice();
+  out.forEach((t, i) => {
+    if (!lines.blocks(trunk(t, t.x, t.z))) return;
+    const spot = clearOfLines(
+      t.x,
+      t.z,
+      (x, z) => trunk(t, x, z),
+      lines,
+      (x, z) =>
+        !obstructions.blocked(x, z, 0.2) &&
+        out.every(
+          (o) => o === t || Math.hypot(o.x - x, o.z - z) > TRUNK_RADIUS * (o.scale + t.scale) + 0.3,
+        ),
+    );
+    if (spot) out[i] = { ...t, x: spot.x, z: spot.z, y: input.terrain.heightAt(spot.x, spot.z) };
+  });
   return out;
 }
