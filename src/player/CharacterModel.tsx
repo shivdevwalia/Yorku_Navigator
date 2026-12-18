@@ -8,6 +8,8 @@ import { CHARACTERS, CHARACTER_SCALE, characterUrl } from './characters';
 import { cameraState } from './cameraState';
 import { dampFactor } from './movement';
 import { usePlayerStore } from './playerStore';
+import { RIDE, crankAngle, riderPose } from './riderPose';
+import type { BoneOffset } from './riderPose';
 
 /** Per-frame animation inputs, written by the controller and read here. */
 export interface AnimInput {
@@ -16,6 +18,31 @@ export interface AnimInput {
   vy: number;
   /** Increments each time a jump starts, so the jump clip restarts. */
   jumpCount: number;
+  /** Seated on the bike: the idle clip plus the riding pose (`riderPose.ts`) instead of walking. */
+  riding?: boolean;
+  /** Bike wheel angle (rad, signed): the legs pedal with it, backwards when reversing. */
+  wheelAngle?: number;
+}
+
+const RIDE_BLEND_RATE = 8; // 1/s
+type LimbName = 'torso' | 'head' | 'armLeft' | 'armRight' | 'legLeft' | 'legRight';
+const LIMB_BONES: Record<LimbName, string> = {
+  torso: 'torso',
+  head: 'head',
+  armLeft: 'arm-left',
+  armRight: 'arm-right',
+  legLeft: 'leg-left',
+  legRight: 'leg-right',
+};
+const LIMBS = Object.keys(LIMB_BONES) as LimbName[];
+const poseEuler = new THREE.Euler();
+const poseQuat = new THREE.Quaternion();
+
+/** Add a pitch/roll offset to a bone's animated rotation, about its parent's (the body's) axes. */
+function addPose(bone: THREE.Object3D | undefined, p: BoneOffset): void {
+  if (!bone || (p.x === 0 && p.z === 0)) return;
+  poseEuler.set(p.x, 0, p.z, 'XYZ');
+  bone.quaternion.premultiply(poseQuat.setFromEuler(poseEuler));
 }
 
 type ClipName = 'idle' | 'walk' | 'sprint' | 'jump' | 'fall';
@@ -67,7 +94,7 @@ export function CharacterModel({ characterId, anim }: Props) {
   const info = CHARACTERS.find((c) => c.id === characterId) ?? CHARACTERS[0]!;
   const gltf = useGLTF(characterUrl(info));
 
-  const { root, mixer, actions, materials } = useMemo(() => {
+  const { root, mixer, actions, materials, bones } = useMemo(() => {
     const root = cloneSkinned(gltf.scene) as THREE.Object3D;
     const materials: THREE.Material[] = [];
     root.traverse((o) => {
@@ -98,7 +125,12 @@ export function CharacterModel({ characterId, anim }: Props) {
       actions.jump.setLoop(THREE.LoopOnce, 1);
       actions.jump.clampWhenFinished = true;
     }
-    return { root, mixer, actions, materials };
+    const bones: Partial<Record<LimbName, THREE.Object3D>> = {};
+    for (const limb of LIMBS) {
+      const bone = root.getObjectByName(LIMB_BONES[limb]);
+      if (bone) bones[limb] = bone;
+    }
+    return { root, mixer, actions, materials, bones };
   }, [gltf]);
 
   useEffect(() => () => void mixer.stopAllAction(), [mixer]);
@@ -108,6 +140,7 @@ export function CharacterModel({ characterId, anim }: Props) {
     weights: { idle: 1, walk: 0, sprint: 0, jump: 0, fall: 0 },
     jumpCount: 0,
     opacity: 1,
+    ride: 0,
   });
 
   useFrame((_, delta) => {
@@ -124,7 +157,10 @@ export function CharacterModel({ characterId, anim }: Props) {
 
     // Target blend weights.
     const target: Record<ClipName, number> = { idle: 0, walk: 0, sprint: 0, jump: 0, fall: 0 };
-    if (!a.grounded) {
+    if (a.riding) {
+      // Seated: no walk cycle (the legs pedal, see below).
+      target.idle = 1;
+    } else if (!a.grounded) {
       const jumpDone = !actions.jump || actions.jump.time >= actions.jump.getClip().duration - 0.02;
       if (a.vy > 0.5 && !jumpDone) target.jump = 1;
       else target.fall = 1;
@@ -157,6 +193,17 @@ export function CharacterModel({ characterId, anim }: Props) {
     applyFade(root, materials, st, cameraState.characterOpacity);
 
     mixer.update(dt);
+
+    // Riding pose on top of the idle clip, blended in and out as the rider gets on and off.
+    st.ride += ((a.riding ? 1 : 0) - st.ride) * dampFactor(RIDE_BLEND_RATE, dt);
+    if (st.ride > 0.001) {
+      const pose = riderPose(crankAngle(a.wheelAngle ?? 0), st.ride);
+      for (const limb of LIMBS) addPose(bones[limb], pose[limb]);
+    }
+    // Shorter arms while seated, so the hands end on the grips (the clips never scale the arms).
+    const armScale = 1 + (RIDE.armScale - 1) * st.ride;
+    bones.armLeft?.scale.setScalar(armScale);
+    bones.armRight?.scale.setScalar(armScale);
   });
 
   // Kenney models already face +Z in their local space, which is our heading 0: no extra rotation.
