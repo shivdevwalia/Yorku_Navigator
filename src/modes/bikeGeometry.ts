@@ -22,10 +22,14 @@ function paint(g: THREE.BufferGeometry, c: THREE.Color): THREE.BufferGeometry {
   return g;
 }
 
-/** A thin tube from `a` to `b`. */
+/** Stylized tubes are drawn thicker than a real bike's so the frame reads from behind (MODE-14). */
+const TUBE_THICKEN = 1.7;
+
+/** A tube from `a` to `b`. */
 function tube(a: THREE.Vector3, b: THREE.Vector3, r: number, c: THREE.Color): THREE.BufferGeometry {
   const len = a.distanceTo(b);
-  const g = new THREE.CylinderGeometry(r, r, len, 6, 1);
+  const rr = r * TUBE_THICKEN;
+  const g = new THREE.CylinderGeometry(rr, rr, len, 6, 1);
   const q = new THREE.Quaternion().setFromUnitVectors(
     new THREE.Vector3(0, 1, 0),
     b.clone().sub(a).normalize(),
@@ -81,7 +85,7 @@ export function buildFrameGeometry(): THREE.BufferGeometry {
 
 /** One wheel centred on the origin, axle along x (tyre, rim, spokes). Instanced twice. */
 export function buildWheelGeometry(): THREE.BufferGeometry {
-  const tyre = new THREE.TorusGeometry(WHEEL_RADIUS - 0.03, 0.03, 5, 16).toNonIndexed();
+  const tyre = new THREE.TorusGeometry(WHEEL_RADIUS - 0.045, 0.045, 5, 16).toNonIndexed();
   tyre.rotateY(Math.PI / 2);
   const parts: THREE.BufferGeometry[] = [paint(tyre, DARK)];
   for (let i = 0; i < 3; i++) {

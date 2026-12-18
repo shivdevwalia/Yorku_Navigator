@@ -4,7 +4,9 @@ import type { NavGraph } from '../core/navgraph';
 import { hasLandmarkName } from '../core/route';
 import { worldToScreen } from '../ui/minimap/mapMath';
 import type { MapView } from '../ui/minimap/mapMath';
-import { labelMinArea } from './view2d';
+import { placeLabels } from '../ui/minimap/labels';
+import type { Box, LabelCandidate } from '../ui/minimap/labels';
+import { labelMinArea, walkwayStyle } from './view2d';
 
 export interface MapGeometry {
   buildings: readonly Building[];
@@ -122,16 +124,22 @@ export function drawMap2d(p: DrawParams2d): void {
   ctx.lineWidth = px(p.highContrast ? 3 : 4);
   ctx.stroke(g.roadPath);
 
-  ctx.strokeStyle = pal.walk;
-  ctx.lineWidth = px(p.highContrast ? 2 : 1.4);
-  ctx.setLineDash(
-    [px(p.highContrast ? 1 : 4), px(p.highContrast ? 0 : 3)].filter((n, i) => i === 0 || n > 0),
-  );
-  ctx.stroke(g.walkPath);
-  ctx.strokeStyle = pal.steps;
-  ctx.setLineDash([px(2), px(2)]);
-  ctx.stroke(g.stepsPath);
-  ctx.setLineDash([]);
+  // Walkways: dashed when zoomed in, faint solid lines further out, hidden at the far zoom (MAP-13).
+  // High contrast always shows them solid.
+  const walk = p.highContrast ? 'dashed' : walkwayStyle(m);
+  if (walk !== 'hidden') {
+    ctx.save();
+    if (walk === 'faint') ctx.globalAlpha = 0.35;
+    ctx.strokeStyle = pal.walk;
+    ctx.lineWidth = px(p.highContrast ? 2 : walk === 'faint' ? 1 : 1.4);
+    ctx.setLineDash(p.highContrast || walk === 'faint' ? [] : [px(4), px(3)]);
+    ctx.stroke(g.walkPath);
+    ctx.strokeStyle = pal.steps;
+    ctx.setLineDash(walk === 'faint' ? [] : [px(2), px(2)]);
+    ctx.stroke(g.stepsPath);
+    ctx.setLineDash([]);
+    ctx.restore();
+  }
 
   ctx.lineWidth = px(1);
   ctx.fillStyle = pal.building;
@@ -161,7 +169,20 @@ export function drawMap2d(p: DrawParams2d): void {
   ctx.font = '600 12px system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  const placed: { x: number; y: number; w: number }[] = [];
+  // Markers (and their captions) win over building labels.
+  const reserved: Box[] = [];
+  for (const mk of p.markers) {
+    const s = worldToScreen(view, mk.x, mk.z, width, height);
+    reserved.push({ x: s.x, y: s.y, w: 20, h: 20 });
+    ctx.font = '700 12px system-ui, sans-serif';
+    reserved.push({ x: s.x, y: s.y - 18, w: ctx.measureText(mk.label).width + 6, h: 16 });
+  }
+  if (p.me) {
+    const s = worldToScreen(view, p.me.x, p.me.z, width, height);
+    reserved.push({ x: s.x, y: s.y, w: 30, h: 30 });
+  }
+  ctx.font = '600 12px system-ui, sans-serif';
+  const cands: LabelCandidate[] = [];
   const order = g.buildings
     .map((_, i) => i)
     .filter(
@@ -171,17 +192,18 @@ export function drawMap2d(p: DrawParams2d): void {
   for (const i of order) {
     const b = g.buildings[i]!;
     const s = worldToScreen(view, b.centroid.x, b.centroid.z, width, height);
-    if (s.x < -40 || s.y < -20 || s.x > width + 40 || s.y > height + 20) continue;
+    if (s.x < -200 || s.y < -20 || s.x > width + 200 || s.y > height + 20) continue;
     const text = b.code && !(m < 1.2 && b.name.length < 28) ? b.code : b.name;
-    const w = ctx.measureText(text).width;
-    if (placed.some((q) => Math.abs(q.x - s.x) < (q.w + w) / 2 + 4 && Math.abs(q.y - s.y) < 16))
-      continue;
-    placed.push({ x: s.x, y: s.y, w });
-    ctx.lineWidth = 3;
+    // Box: measured width plus the 3 px halo on each side, and the full line height.
+    cands.push({ text, x: s.x, y: s.y, w: ctx.measureText(text).width + 6, h: 17 });
+  }
+  ctx.lineWidth = 3;
+  ctx.lineJoin = 'round';
+  for (const l of placeLabels(cands, width, height, reserved, 3)) {
     ctx.strokeStyle = 'rgba(255,255,255,0.9)';
-    ctx.strokeText(text, s.x, s.y);
+    ctx.strokeText(l.text, l.x, l.y);
     ctx.fillStyle = pal.label;
-    ctx.fillText(text, s.x, s.y);
+    ctx.fillText(l.text, l.x, l.y);
   }
 
   for (const mk of p.markers) {

@@ -1,7 +1,9 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
-import { searchDestinations, useRouteStore } from '../../route/routeStore';
+import { useRouteStore } from '../../route/routeStore';
 import { useWorldStore } from '../../world/worldStore';
+import { noMatchHint } from '../../core/places';
+import { ensureVenues, placeRows, useVenueStore } from './placeSearch';
 
 /** True when the key event came from something you type into. */
 function isTyping(e: KeyboardEvent | globalThis.KeyboardEvent): boolean {
@@ -23,9 +25,10 @@ export function SearchBar() {
   const input = useRef<HTMLInputElement>(null);
   const listId = useId();
 
+  const venues = useVenueStore((s) => s.index);
   const results = useMemo(
-    () => (ready && open ? searchDestinations(query, 8) : []),
-    [ready, open, query],
+    () => (ready && open ? placeRows(query, 8, venues) : []),
+    [ready, open, query, venues],
   );
 
   useEffect(() => {
@@ -41,9 +44,9 @@ export function SearchBar() {
   }, []);
 
   const choose = (index: number) => {
-    const b = results[index];
-    if (!b) return;
-    useRouteStore.getState().setDestination(b.id);
+    const row = results[index];
+    if (!row) return;
+    useRouteStore.getState().setDestination(row.building.id, row.room);
     setQuery('');
     setOpen(false);
     input.current?.blur(); // hand the keyboard back to the character
@@ -70,7 +73,18 @@ export function SearchBar() {
 
   return (
     <div className="nav-search" role="search">
-      <div className="nav-search-field">
+      {/* The whole pill (icon, padding) focuses the input, not just the text area (MOB-04). */}
+      <div
+        className="nav-search-field"
+        style={{ cursor: 'text' }}
+        onMouseDown={(e) => {
+          // Don't let a press on the icon/padding blur an already focused input.
+          if (e.target !== input.current) e.preventDefault();
+        }}
+        onClick={(e) => {
+          if (e.target !== input.current) input.current?.focus();
+        }}
+      >
         <svg className="nav-search-icon" viewBox="0 0 24 24" aria-hidden="true">
           <circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" strokeWidth="2.4" />
           <path
@@ -101,6 +115,7 @@ export function SearchBar() {
             setOpen(true);
           }}
           onFocus={() => {
+            ensureVenues();
             setOpen(true);
             setActive(0);
           }}
@@ -113,9 +128,9 @@ export function SearchBar() {
       </div>
       {open && results.length > 0 && (
         <ul className="nav-results" id={listId} role="listbox">
-          {results.map((b, i) => (
+          {results.map((r, i) => (
             <li
-              key={b.id}
+              key={r.key}
               id={`${listId}-${i}`}
               role="option"
               aria-selected={i === active}
@@ -127,14 +142,25 @@ export function SearchBar() {
               }}
               onMouseEnter={() => setActive(i)}
             >
-              <span className="nav-result-name">{b.name}</span>
-              {b.code && <span className="nav-chip">{b.code}</span>}
+              <span className="nav-result-name">
+                {r.title}
+                {r.detail && (
+                  <span className="nav-result-detail" style={{ color: '#5f6166', fontWeight: 400 }}>
+                    {' '}
+                    — {r.detail}
+                  </span>
+                )}
+              </span>
+              {r.code && <span className="nav-chip">{r.code}</span>}
             </li>
           ))}
         </ul>
       )}
       {open && query.trim() !== '' && results.length === 0 && ready && (
-        <div className="nav-results nav-empty">No match for “{query.trim()}”.</div>
+        <div className="nav-results nav-empty">
+          No match for “{query.trim()}”.
+          {noMatchHint(query) && <> {noMatchHint(query)}</>}
+        </div>
       )}
     </div>
   );

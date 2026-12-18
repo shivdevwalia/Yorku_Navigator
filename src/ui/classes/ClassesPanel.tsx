@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   DAY_NAMES,
+  FAILURE_TEXT,
+  compareByDayAndTime,
   formatDays,
   formatMinutes,
   formatWhen,
@@ -8,9 +10,17 @@ import {
   parseSchedule,
 } from '../../core/schedule';
 import type { ClassEntry } from '../../core/schedule';
+import { fromTime } from '../../core/schedule';
+import type { Draft } from './classesStore';
 import { floorLabel } from '../../core/room';
 import { useWorldStore } from '../../world/worldStore';
-import { goToClass, resolveLocation, useClassesStore } from './classesStore';
+import {
+  courseName,
+  formProblem,
+  goToClass,
+  resolveLocation,
+  useClassesStore,
+} from './classesStore';
 import './classes.css';
 
 function isTyping(e: KeyboardEvent): boolean {
@@ -21,21 +31,6 @@ function isTyping(e: KeyboardEvent): boolean {
 }
 
 const toTime = (m: number) => formatMinutes(m);
-const fromTime = (s: string): number | null => {
-  const m = /^(\d{1,2}):(\d{2})$/.exec(s);
-  return m ? Number(m[1]) * 60 + Number(m[2]) : null;
-};
-
-interface Draft {
-  id: string | null;
-  course: string;
-  location: string;
-  days: number[];
-  start: string;
-  end: string;
-  termStart: string;
-  termEnd: string;
-}
 
 const EMPTY: Draft = {
   id: null,
@@ -74,8 +69,8 @@ function ClassForm({ initial, onDone }: { initial: Draft; onDone: () => void }) 
   const store = useClassesStore.getState();
   const start = fromTime(d.start);
   const end = fromTime(d.end);
-  const valid =
-    d.course.trim() !== '' && d.days.length > 0 && start !== null && end !== null && end > start;
+  const problem = formProblem(d);
+  const valid = problem === null;
   const toggle = (day: number) =>
     setD({ ...d, days: d.days.includes(day) ? d.days.filter((x) => x !== day) : [...d.days, day] });
 
@@ -98,6 +93,14 @@ function ClassForm({ initial, onDone }: { initial: Draft; onDone: () => void }) 
   return (
     <form
       className="cls-form"
+      onKeyDown={(e) => {
+        // Esc leaves the form, not the whole panel (GAME-12).
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          e.stopPropagation();
+          onDone();
+        }
+      }}
       onSubmit={(e) => {
         e.preventDefault();
         save();
@@ -166,8 +169,18 @@ function ClassForm({ initial, onDone }: { initial: Draft; onDone: () => void }) 
           />
         </label>
       </div>
+      {problem && (
+        <p className="cls-hint" id="cls-form-problem" role="status">
+          {problem}
+        </p>
+      )}
       <div className="cls-actions">
-        <button type="submit" className="nav-btn primary" disabled={!valid}>
+        <button
+          type="submit"
+          className="nav-btn primary"
+          disabled={!valid}
+          aria-describedby={problem ? 'cls-form-problem' : undefined}
+        >
           {d.id ? 'Save' : 'Add class'}
         </button>
         <button type="button" className="nav-btn ghost" onClick={onDone}>
@@ -182,15 +195,28 @@ function ImportBox({ onDone }: { onDone: () => void }) {
   const [text, setText] = useState('');
   const [msg, setMsg] = useState('');
   const run = () => {
-    const { classes, failed } = parseSchedule(text);
+    const { classes, errors } = parseSchedule(text);
     if (classes.length) useClassesStore.getState().addParsed(classes);
-    if (failed.length) {
-      setText(failed.join('\n'));
-      setMsg(`Added ${classes.length}. Couldn’t read ${failed.length} line(s) — fix them below.`);
+    if (errors.length) {
+      setText(errors.map((e) => e.line).join('\n'));
+      const n = errors.length;
+      setMsg(
+        `Added ${classes.length}. Couldn’t read ${n} line${n > 1 ? 's' : ''} — fix below:\n` +
+          errors.map((e) => `• “${e.line}”: ${FAILURE_TEXT[e.reason]}`).join('\n'),
+      );
     } else onDone();
   };
   return (
-    <div className="cls-form">
+    <div
+      className="cls-form"
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          e.stopPropagation();
+          onDone();
+        }
+      }}
+    >
       <label>
         Paste one class per line
         <textarea
@@ -202,7 +228,11 @@ function ImportBox({ onDone }: { onDone: () => void }) {
           }
         />
       </label>
-      {msg && <p className="cls-warn">{msg}</p>}
+      {msg && (
+        <p className="cls-warn cls-import-msg" role="status">
+          {msg}
+        </p>
+      )}
       <div className="cls-actions">
         <button className="nav-btn primary" disabled={!text.trim()} onClick={run}>
           Import
@@ -224,19 +254,45 @@ export function ClassesPanel() {
   const [draft, setDraft] = useState<Draft>(EMPTY);
   const [now, setNow] = useState(() => new Date());
   const [err, setErr] = useState('');
+  const [undo, setUndo] = useState<{ entry: ClassEntry; index: number } | null>(null);
+  const modeRef = useRef(mode);
+  useEffect(() => {
+    modeRef.current = mode;
+  }, [mode]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
       if (e.code === 'KeyC' && !isTyping(e)) {
+        // Don't let this key press type a "c" into a field that gets focus (GAME-12).
+        e.preventDefault();
         useClassesStore.getState().setOpen(!useClassesStore.getState().open);
       } else if (e.key === 'Escape' && useClassesStore.getState().open) {
-        useClassesStore.getState().setOpen(false);
+        if (modeRef.current !== 'list') setMode('list');
+        else useClassesStore.getState().setOpen(false);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
+
+  // A closed panel reopens on the list, never mid-form (reset while rendering, so a quick
+  // close + reopen can't skip it).
+  const [wasOpen, setWasOpen] = useState(open);
+  if (wasOpen !== open) {
+    setWasOpen(open);
+    if (!open) {
+      setMode('list');
+      setUndo(null);
+    }
+  }
+
+  // The delete's Undo lasts 8 s.
+  useEffect(() => {
+    if (!undo) return;
+    const id = window.setTimeout(() => setUndo(null), 8000);
+    return () => window.clearTimeout(id);
+  }, [undo]);
 
   useEffect(() => {
     if (!open) return;
@@ -250,10 +306,7 @@ export function ClassesPanel() {
   }, [open]);
 
   const next = useMemo(() => nextClass(classes, now), [classes, now]);
-  const sorted = useMemo(
-    () => [...classes].sort((a, b) => a.start - b.start || a.course.localeCompare(b.course)),
-    [classes],
-  );
+  const sorted = useMemo(() => [...classes].sort(compareByDayAndTime), [classes]);
 
   const go = (location: string) => {
     if (!goToClass(location)) setErr(`Can’t find the building for “${location || 'no room'}”.`);
@@ -293,7 +346,9 @@ export function ClassesPanel() {
                 {next ? (
                   <>
                     <div>
-                      <strong>Next: {next.cls.course}</strong>
+                      <strong>
+                        {next.startsInMin < 0 ? 'Now' : 'Next'}: {courseName(next.cls)}
+                      </strong>
                       <div className="cls-sub">
                         {formatWhen(next)} · {next.cls.location || 'no room'}
                       </div>
@@ -311,11 +366,25 @@ export function ClassesPanel() {
                 )}
               </div>
               {err && <p className="cls-warn">{err}</p>}
+              {undo && (
+                <div className="cls-undo" role="status">
+                  <span>Deleted {courseName(undo.entry)}.</span>
+                  <button
+                    className="nav-btn"
+                    onClick={() => {
+                      useClassesStore.getState().restore(undo.entry, undo.index);
+                      setUndo(null);
+                    }}
+                  >
+                    Undo
+                  </button>
+                </div>
+              )}
               <ul className="cls-list">
                 {sorted.map((c) => (
                   <li key={c.id} className={next?.cls.id === c.id ? 'next' : ''}>
                     <div className="cls-main">
-                      <strong>{c.course}</strong>
+                      <strong>{courseName(c)}</strong>
                       <span className="cls-sub">
                         {formatDays(c.days)} {toTime(c.start)}–{toTime(c.end)}
                       </span>
@@ -346,8 +415,12 @@ export function ClassesPanel() {
                       </button>
                       <button
                         className="nav-btn ghost"
-                        aria-label={`Delete ${c.course}`}
-                        onClick={() => useClassesStore.getState().remove(c.id)}
+                        aria-label={`Delete ${courseName(c)}`}
+                        onClick={() => {
+                          const index = classes.findIndex((x) => x.id === c.id);
+                          useClassesStore.getState().remove(c.id);
+                          setUndo({ entry: c, index });
+                        }}
                       >
                         Delete
                       </button>

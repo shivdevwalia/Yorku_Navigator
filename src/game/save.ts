@@ -90,7 +90,9 @@ export function clearSave(): void {
 }
 
 /** `?game=0` turns the whole game layer off. */
-export function gameDisabled(search: string = typeof window === 'undefined' ? '' : window.location.search): boolean {
+export function gameDisabled(
+  search: string = typeof window === 'undefined' ? '' : window.location.search,
+): boolean {
   try {
     return new URLSearchParams(search).get('game') === '0';
   } catch {

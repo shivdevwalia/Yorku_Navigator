@@ -39,6 +39,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   open: false,
   set: (key, value) => {
     set({ [key]: value } as Partial<SettingsState>);
+    if (key === 'quality') qualityPicked = true; // an explicit pick beats `?quality=` from now on
     const s = get();
     saveSettings(storage(), pluckSettings(s));
     applySettings(s);
@@ -74,7 +75,11 @@ export function useReducedMotion(): boolean {
   return useSettingsStore((s) => s.reduced);
 }
 
+/** Set once the user picks a quality in the settings panel during this session. */
+let qualityPicked = false;
+
 function urlPinsQuality(): boolean {
+  if (qualityPicked) return false;
   try {
     return new URLSearchParams(window.location.search).has('quality');
   } catch {

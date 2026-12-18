@@ -5,6 +5,8 @@ import {
   MAX_M_PER_PX,
   MIN_M_PER_PX,
   applyMapKey,
+  clampPopup,
+  walkwayStyle,
   boundsOfPoints,
   fitView,
   geolocateToCampus,
@@ -89,5 +91,29 @@ describe('labels', () => {
   it('show more labels as you zoom in', () => {
     expect(labelMinArea(0.5)).toBeLessThan(labelMinArea(2));
     expect(labelMinArea(6)).toBe(Infinity);
+  });
+});
+
+describe('clampPopup (MAP-11)', () => {
+  it('stays inside the area at the bottom-right corner', () => {
+    const p = clampPopup(790, 590, 180, 200, 800, 600);
+    expect(p.left + 180).toBeLessThanOrEqual(792);
+    expect(p.top + 200).toBeLessThanOrEqual(592);
+    expect(p.left).toBeGreaterThanOrEqual(8);
+    expect(p.top).toBeGreaterThanOrEqual(8);
+  });
+  it('opens at the point when there is room', () => {
+    expect(clampPopup(100, 100, 180, 200, 800, 600)).toEqual({ left: 100, top: 100 });
+  });
+  it('a popup bigger than the area is pinned to the margin', () => {
+    expect(clampPopup(50, 50, 500, 500, 300, 300)).toEqual({ left: 8, top: 8 });
+  });
+});
+
+describe('walkwayStyle (MAP-13)', () => {
+  it('is calmer when zoomed out', () => {
+    expect(walkwayStyle(0.8)).toBe('dashed');
+    expect(walkwayStyle(2)).toBe('faint');
+    expect(walkwayStyle(6)).toBe('hidden');
   });
 });

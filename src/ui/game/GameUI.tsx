@@ -1,12 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ACHIEVEMENTS } from '../../game/achievements';
-import { useGameStore } from '../../game/gameStore';
+import { TOAST_MS, useGameStore } from '../../game/gameStore';
+import type { Toast } from '../../game/gameStore';
 import { completion } from '../../game/progress';
 import { QUESTS, questById } from '../../game/quests';
 import { useIntroStore } from '../../intro/introState';
 import { GameDriver } from './GameDriver';
 import { useModeStore } from '../../modes/modeStore';
-import { routeTo } from './routeTo';
+import { useRouteStore } from '../../route/routeStore';
+import { useClassesStore } from '../classes/classesStore';
+import { useHelpStore } from '../help/helpStore';
+import { useSettingsStore } from '../settings/settingsStore';
+import { clearQuestRoute, routeTo } from './routeTo';
 import './game.css';
 
 function isTyping(e: KeyboardEvent): boolean {
@@ -16,25 +21,43 @@ function isTyping(e: KeyboardEvent): boolean {
   );
 }
 
+/** One toast; its own timer starts when it is shown and removes it for good (GAME-06). */
+function ToastItem({ t, dismiss }: { t: Toast; dismiss: (id: number) => void }) {
+  useEffect(() => {
+    const id = window.setTimeout(() => dismiss(t.id), TOAST_MS);
+    return () => window.clearTimeout(id);
+  }, [t.id, dismiss]);
+  return (
+    <div className="game-toast" onClick={() => dismiss(t.id)}>
+      <span className="game-toast-icon">{t.icon}</span>
+      <span>
+        <b>{t.title}</b>
+        <br />
+        <span className="game-toast-text">{t.text}</span>
+      </span>
+    </div>
+  );
+}
+
+/**
+ * Toasts sit at the top (under the icons on desktop, under the search bar on phones), never over
+ * the character, and wait while a panel, the big map or the destination card is open (GAME-07).
+ */
 function Toasts() {
   const toasts = useGameStore((s) => s.toasts);
   const dismiss = useGameStore((s) => s.dismissToast);
-  useEffect(() => {
-    if (toasts.length === 0) return;
-    const t = window.setTimeout(() => dismiss(toasts[0]!.id), 4200);
-    return () => window.clearTimeout(t);
-  }, [toasts, dismiss]);
+  const gamePanel = useGameStore((s) => s.panel !== 'none');
+  const blocked = useGameStore((s) => Object.keys(s.toastBlockers).length > 0);
+  const classes = useClassesStore((s) => s.open);
+  const help = useHelpStore((s) => s.panel !== 'none');
+  const settings = useSettingsStore((s) => s.open);
+  const card = useRouteStore((s) => !!s.destination && !s.started && s.status !== 'arrived');
+  const navigating = useRouteStore((s) => s.started && !!s.destination);
+  if (gamePanel || blocked || classes || help || settings || card) return null;
   return (
-    <div className="game-toasts" aria-live="polite">
+    <div className={`game-toasts${navigating ? ' below-hud' : ''}`} aria-live="polite">
       {toasts.map((t) => (
-        <div key={t.id} className="game-toast" onClick={() => dismiss(t.id)}>
-          <span className="game-toast-icon">{t.icon}</span>
-          <span>
-            <b>{t.title}</b>
-            <br />
-            <span className="game-toast-text">{t.text}</span>
-          </span>
-        </div>
+        <ToastItem key={t.id} t={t} dismiss={dismiss} />
       ))}
     </div>
   );
@@ -74,10 +97,23 @@ function QuestsPanel() {
             <div className="game-row">
               {isActive ? (
                 <>
-                  <button className="game-btn" onClick={() => route(routeTo)}>
+                  <button
+                    className="game-btn"
+                    onClick={() => {
+                      // Close the panel so the route and its card are visible (GAME-04).
+                      route(routeTo);
+                      close('none');
+                    }}
+                  >
                     Route me there
                   </button>
-                  <button className="game-btn ghost" onClick={abandon}>
+                  <button
+                    className="game-btn ghost"
+                    onClick={() => {
+                      abandon();
+                      clearQuestRoute(); // GAME-05
+                    }}
+                  >
                     Stop
                   </button>
                 </>
