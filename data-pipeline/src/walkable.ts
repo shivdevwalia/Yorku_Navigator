@@ -80,7 +80,9 @@ function main(): void {
     b.entrances ??= [];
     return { id: b.id, entrances: b.entrances, outline: b.outline };
   });
-  const { nav: out, report } = cleanNavGraph(nav, entrances, solids);
+  const { nav: out, report } = cleanNavGraph(nav, entrances, solids, {
+    ground: (x, z) => terrain.heightAt(x, z),
+  });
   log(JSON.stringify(report));
 
   fs.writeFileSync(navFile, JSON.stringify(out));

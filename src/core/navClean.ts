@@ -77,6 +77,16 @@ export interface CleanOptions {
    * length and its length + `gapExtra` m (defaults 3 and 40). */
   gapDetour?: number;
   gapExtra?: number;
+  /**
+   * A gap link climbing more than this fraction of its length (|Δh| / length) is not added: it would
+   * be a steep bank marked step-free (default 0.12, i.e. 12 %).
+   */
+  gapMaxGrade?: number;
+  /** A re-snapped door's link keeps at least this far (m) from every wall after its first metre,
+   * when such a link exists (default 0.6), so the player does not walk along the wall. */
+  doorClearance?: number;
+  /** Ground height, used for gap-link grades when a node has no `y`. */
+  ground?: (x: number, z: number) => number;
 }
 
 export interface CleanReport {
@@ -137,6 +147,9 @@ export function cleanNavGraph(
   const gapClearance = options.gapClearance ?? 0.8;
   const gapDetour = options.gapDetour ?? 3;
   const gapExtra = options.gapExtra ?? 40;
+  const gapMaxGrade = options.gapMaxGrade ?? 0.12;
+  const doorClearance = options.doorClearance ?? 0.6;
+  const ground = options.ground;
 
   // -- 1. straight pieces ----------------------------------------------------------------------
   const nodes: WNode[] = nav.nodes.map((n) => ({
@@ -220,6 +233,28 @@ export function cleanNavGraph(
   /** A straight link between two points that never goes deeper than 0.3 m into a footprint. */
   const clearLink = (ax: number, az: number, bx: number, bz: number): boolean =>
     solids.insideLength(ax, az, bx, bz, 0.3, 0.2) === 0;
+
+  /**
+   * True when the link from (ax, az) keeps `clearance` from every wall between `skip` metres from
+   * its start and 0.3 m before its end (sampled every 0.5 m). A door sits on its wall, so the first
+   * metre is exempt; the rest must not hug the wall.
+   */
+  const awayFromWalls = (
+    ax: number,
+    az: number,
+    bx: number,
+    bz: number,
+    clearance: number,
+    skip = 1,
+  ): boolean => {
+    const len = Math.hypot(bx - ax, bz - az);
+    for (let d = skip; d <= len - 0.3; d += 0.5) {
+      const t = d / len;
+      if (solids.clearance(ax + (bx - ax) * t, az + (bz - az) * t, clearance + 0.5) <= clearance)
+        return false;
+    }
+    return true;
+  };
 
   let nextOrigin = nav.edges.length;
   const addLink = (a: number, b: number, kind = 'connector'): void => {
@@ -305,6 +340,7 @@ export function cleanNavGraph(
     label: Int32Array,
     target: number,
     maxD: number,
+    wallClearance = 0,
   ): { edge: number; t: number; d: number } | null => {
     const cand: { edge: number; t: number; d: number }[] = [];
     edges.forEach((e, i) => {
@@ -320,15 +356,41 @@ export function cleanNavGraph(
       if (d <= maxD) cand.push({ edge: i, t, d });
     });
     cand.sort((p, q) => p.d - q.d);
+    let fallback: { edge: number; t: number; d: number } | null = null;
     for (const c of cand.slice(0, 40)) {
       const e = edges[c.edge]!;
       const a = nodes[e.a]!;
       const b = nodes[e.b]!;
       const px = a.x + c.t * (b.x - a.x);
       const pz = a.z + c.t * (b.z - a.z);
-      if (clearLink(x, z, px, pz)) return c;
+      if (!clearLink(x, z, px, pz)) continue;
+      if (wallClearance <= 0 || awayFromWalls(x, z, px, pz, wallClearance)) return c;
+      fallback ??= c;
     }
-    return null;
+    if (fallback && wallClearance > 0) {
+      // No link keeps clear of the walls when it leaves straight for an edge's nearest point (the
+      // path runs along the wall): try other points of the nearby edges, every metre, and take
+      // the closest one that is clear, unless it is much further than the wall-hugging link.
+      let best: { edge: number; t: number; d: number } | null = null;
+      for (const c of cand.slice(0, 40)) {
+        const e = edges[c.edge]!;
+        const a = nodes[e.a]!;
+        const b = nodes[e.b]!;
+        const len = Math.hypot(b.x - a.x, b.z - a.z);
+        const n = Math.max(1, Math.floor(len));
+        for (let k = 0; k <= n; k++) {
+          const t = k / n;
+          const px = a.x + t * (b.x - a.x);
+          const pz = a.z + t * (b.z - a.z);
+          const d = Math.hypot(px - x, pz - z);
+          if (d > maxD || (best && d >= best.d)) continue;
+          if (clearLink(x, z, px, pz) && awayFromWalls(x, z, px, pz, wallClearance))
+            best = { edge: c.edge, t, d };
+        }
+      }
+      if (best && best.d <= fallback.d + 25) return best;
+    }
+    return fallback;
   };
 
   // -- 3. join cut-off pieces back -------------------------------------------------------------
@@ -469,7 +531,12 @@ export function cleanNavGraph(
     }
     cand.sort((x, y) => x[0] - y[0] || x[1] - y[1] || x[2] - y[2]);
     let added = 0;
+    const heightOf = (i: number): number | undefined =>
+      nodes[i]!.y ?? ground?.(nodes[i]!.x, nodes[i]!.z);
     for (const [d, a, b] of cand) {
+      const ha = heightOf(a);
+      const hb = heightOf(b);
+      if (ha !== undefined && hb !== undefined && Math.abs(hb - ha) > gapMaxGrade * d) continue;
       const limit = Math.max(gapDetour * d, d + gapExtra);
       if (within(a, b, limit) < Infinity) continue;
       if (!wallFree(a, b) || crossesPath(a, b)) continue;
@@ -502,7 +569,7 @@ export function cleanNavGraph(
         continue;
       }
       // Re-snap: a new node at the door, linked to the nearest clear point of the network.
-      const hit = nearestClear(e.x, e.z, finalLabel, finalMain, maxEntranceLink);
+      const hit = nearestClear(e.x, e.z, finalLabel, finalMain, maxEntranceLink, doorClearance);
       if (!hit || ENTRANCE_NO_NODE.has(e.type ?? '')) {
         entranceNode.set(e, null);
         if (!ENTRANCE_NO_NODE.has(e.type ?? '')) report.unreachableEntrances++;

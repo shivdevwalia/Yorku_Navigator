@@ -135,3 +135,99 @@ describe('cleanNavGraph', () => {
     expect(again.report.removedPieces).toBe(0);
   });
 });
+
+describe('cleanNavGraph gap links and door links', () => {
+  /** Two 100 m paths 10 m apart, joined only at their far ends: a gap link would save ~200 m. */
+  function gapFixture(yEast: number): RawNavGraph {
+    return {
+      version: 1,
+      nodes: [
+        { id: 0, x: 0, z: 0, y: 0 },
+        { id: 1, x: 0, z: 100, y: 0 },
+        { id: 2, x: 10, z: 100, y: yEast },
+        { id: 3, x: 10, z: 0, y: yEast },
+      ],
+      edges: [
+        { a: 0, b: 1, length: 100, kind: 'footway', stepFree: true },
+        { a: 1, b: 2, length: 10, kind: 'footway', stepFree: true },
+        { a: 2, b: 3, length: 100, kind: 'footway', stepFree: true },
+      ],
+    };
+  }
+  const noSolids = () => new SolidIndex(walkBlockingFootprints([]));
+
+  it('adds a gap link across flat open ground', () => {
+    const { report } = cleanNavGraph(gapFixture(0.5), [], noSolids());
+    expect(report.gapLinks).toBe(1); // 0.5 m over 10 m = 5 %
+  });
+
+  it('does not add a gap link up a steep bank (it would be marked step-free)', () => {
+    const { nav, report } = cleanNavGraph(gapFixture(2.5), [], noSolids()); // 25 %
+    expect(report.gapLinks).toBe(0);
+    expect(nav.edges.some((e) => e.kind === 'connector')).toBe(false);
+    // The grade limit is an option; nodes without a height use `ground`.
+    const flat = gapFixture(2.5);
+    for (const n of flat.nodes) delete n.y;
+    const g = cleanNavGraph(flat, [], noSolids(), { ground: (x) => (x > 5 ? 2.5 : 0) });
+    expect(g.report.gapLinks).toBe(0);
+    expect(cleanNavGraph(gapFixture(2.5), [], noSolids(), { gapMaxGrade: 0.3 }).report.gapLinks).toBe(
+      1,
+    );
+  });
+
+  /**
+   * A door on the south wall (z = 20) of a 20 x 20 m hall whose own path (inside) is removed. A
+   * path hugs the wall 0.1 m outside it (nearest, 2 m away); another runs 10 m south.
+   */
+  function doorFixture(): {
+    nav: RawNavGraph;
+    buildings: RawBuildingEntrances[];
+    solids: SolidIndex;
+  } {
+    const nav: RawNavGraph = {
+      version: 1,
+      nodes: [
+        { id: 0, x: 12, z: 20.1 },
+        { id: 1, x: 40, z: 20.1 },
+        { id: 2, x: 40, z: 30 },
+        { id: 3, x: -10, z: 30 },
+        { id: 4, x: 10, z: 10, b: 'hall' }, // the door's old node, inside the hall
+        { id: 5, x: 10, z: 5 },
+      ],
+      edges: [
+        { a: 0, b: 1, length: 28, kind: 'footway', stepFree: true },
+        { a: 1, b: 2, length: 9.9, kind: 'footway', stepFree: true },
+        { a: 2, b: 3, length: 50, kind: 'footway', stepFree: true },
+        { a: 4, b: 5, length: 5, kind: 'corridor', stepFree: true },
+      ],
+    };
+    const buildings: RawBuildingEntrances[] = [
+      { id: 'hall', entrances: [{ x: 10, z: 20, node: 4 }] },
+    ];
+    const solids = new SolidIndex(
+      walkBlockingFootprints([{ id: 'hall', outline: sq(0, 0, 20, 20), height: 10 }]),
+    );
+    return { nav, buildings, solids };
+  }
+
+  /** The other end of the door's link. */
+  function doorLinkEnd(opts: { doorClearance?: number }): { x: number; z: number } {
+    const { nav, buildings, solids } = doorFixture();
+    const { nav: out } = cleanNavGraph(nav, buildings, solids, { gapLink: 0, ...opts });
+    const door = buildings[0]!.entrances[0]!.node!;
+    const e = out.edges.find((q) => q.a === door || q.b === door)!;
+    const o = out.nodes[e.a === door ? e.b : e.a]!;
+    return { x: o.x, z: o.z };
+  }
+
+  it('links a re-snapped door away from the wall, not along it', () => {
+    const end = doorLinkEnd({});
+    expect(end.z).toBeCloseTo(30, 6); // straight out to the path 10 m south
+    expect(end.x).toBeCloseTo(10, 6);
+  });
+
+  it('still takes the wall-hugging link when clearance is turned off', () => {
+    const end = doorLinkEnd({ doorClearance: 0 });
+    expect(end.z).toBeCloseTo(20.1, 6);
+  });
+});
