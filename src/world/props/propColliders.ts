@@ -223,7 +223,8 @@ export function dropBlocking(
 ): SolidBuilding[] {
   const segs: number[] = [];
   for (const p of keep.paths) {
-    if (p.layer !== 0 || p.kind === 'plaza') continue;
+    // Every walkway the router uses: plaza crossings (straight lines over the open space) and mapped
+    // tunnels/bridges too, which the player walks at ground level in this world.
     for (let i = 0; i + 3 < p.pts.length; i += 2) {
       segs.push(p.pts[i]!, p.pts[i + 1]!, p.pts[i + 2]!, p.pts[i + 3]!);
     }
