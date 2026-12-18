@@ -169,6 +169,9 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   - E: **merged (#37)**.
   - P: **merged (#40)**.
   - F: **merged (#41)**.
+  Routes (B, PR #43) is the last open PR. User wants it to work properly over fast: no time-box; when B reports, an
+  independent fresh Opus reviewer reviews the diff and plays many routes on the real GPU (spawn, both stations, Scott,
+  Lassonde, Ross, Teleport/Go) before merge; fixes go back to B or a fix agent.
   Merge order plan: A and B first (blockers), then others; agents merge origin/main before finishing.
 - **Wave 24 merged so far:** Fly + bike (PR #36): drone drag/touch look + wheel/pinch dolly (MODE-01); launch glides
   ~16 m behind / 14 m above the player looking down, red map-pin beacon over the player while flying (1 draw); drone
