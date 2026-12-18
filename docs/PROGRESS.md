@@ -317,7 +317,7 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | 24 | QA fixes: minimap/big map/2D | `feat/p9-maps` | [#40](https://github.com/shivdevwalia/Yorku_Navigator/pull/40) | merged 2026-12-18 |
 | 24 | QA fixes: search/classes/game | `feat/p9-search-game` | [#41](https://github.com/shivdevwalia/Yorku_Navigator/pull/41) | merged 2026-12-18 |
 | 24 | QA fixes: routes (NAV-01 & co) + review fixes | `feat/p9-routes` | [#43](https://github.com/shivdevwalia/Yorku_Navigator/pull/43) | merged 2026-12-18 |
-| 25 | Shared solid rules, route-check in CI, canopy underside | `feat/p9-solid-rules` | — | in progress |
+| 25 | Shared solid rules, route-check in CI, canopy underside | `feat/p9-solid-rules` | [#45](https://github.com/shivdevwalia/Yorku_Navigator/pull/45) | ready, awaiting CI |
 | 25 | Bike plans step-free | `feat/p9-bike-route` | — | in progress |
 | 25 | Prop colliders, rider pose, Bethune spawn camera | `feat/p9-props-pose` | — | in progress |
 | 25 | NAV-09 pass-through investigation (report only) | — | — | in progress |
