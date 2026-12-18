@@ -1,46 +1,99 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
-import { labelRank, tryPlace } from './labelPlacement';
+import {
+  characterRect,
+  hudExclusions,
+  labelRank,
+  labelRect,
+  onScreen,
+  seedPlacement,
+  tryPlace,
+} from './labelPlacement';
 import type { LabelRect } from './labelPlacement';
 import { pool } from './labelPool';
 import type { WorldBuilding } from './worldData';
 import { useViewStore } from './viewStore';
-import { useSettingsStore } from '../ui/settings/settingsStore';
-import { LABEL_FONT_PX, LABEL_FONT_PX_LARGE } from './labelStyle';
+import { usePlayerStore } from '../player/playerStore';
 
 const FADE_START = 110;
 const FADE_END = 230;
-const LABEL_HEIGHT = 22;
-const LABEL_PAD_X = 16;
+const HUD_REFRESH_MS = 500;
+/** Head-top height of the character above its feet (m), for the "not over the player" rect. */
+const CHARACTER_HEIGHT = 1.9;
 
-let measuredLarge = false;
-let measureCtx: CanvasRenderingContext2D | null | undefined;
-const widths = new Map<string, number>();
-function labelWidth(text: string, large: boolean): number {
-  if (large !== measuredLarge) {
-    widths.clear();
-    measuredLarge = large;
-    if (measureCtx)
-      measureCtx.font = `700 ${large ? LABEL_FONT_PX_LARGE : LABEL_FONT_PX}px system-ui, sans-serif`;
+/**
+ * HUD elements labels must not cover (UI-L1). Existing classes of the HUD, plus an opt-in
+ * `data-hud-exclude` attribute for new elements. Queried every ~500 ms, not every frame.
+ */
+export const HUD_SELECTOR = [
+  '[data-hud-exclude]',
+  '.overlay',
+  '.nav-search',
+  '.nav-results',
+  '.nav-card',
+  '.nav-hud',
+  '.nav-skip',
+  '.nav-arrived',
+  '.picker',
+  '.help',
+  '.cls-fab',
+  '.cls-panel',
+  '.game-fabs',
+  '.game-chip',
+  '.game-panel',
+  '.game-toasts > *',
+  '.hlp-fab',
+  '.minimap',
+  '.set-gear',
+  '.mode-btns',
+  '.drone-vert',
+  '.mode-notice',
+  '.touch-controls > *',
+  '.sound-ctl',
+  '.debug-overlay',
+  '.attribution',
+].join(',');
+
+function readHudRects(): LabelRect[] {
+  const out: LabelRect[] = [];
+  document.querySelectorAll(HUD_SELECTOR).forEach((el) => {
+    const r = el.getBoundingClientRect();
+    out.push({ x0: r.left, y0: r.top, x1: r.right, y1: r.bottom });
+  });
+  return out;
+}
+
+/**
+ * Real DOM pill sizes (CSS padding, border, max-width truncation included), measured once per name
+ * with a hidden pill and cached; the cache resets when text size or contrast changes.
+ */
+let measureEl: HTMLDivElement | null = null;
+let measureKey = '';
+const sizes = new Map<string, { w: number; h: number }>();
+function pillSize(text: string, parent: HTMLElement | null): { w: number; h: number } {
+  const root = document.documentElement;
+  const key = `${root.dataset.textSize ?? ''}|${root.dataset.contrast ?? ''}`;
+  if (key !== measureKey) {
+    sizes.clear();
+    measureKey = key;
   }
-  let w = widths.get(text);
-  if (w === undefined) {
-    if (measureCtx === undefined) {
-      try {
-        measureCtx = document.createElement('canvas').getContext('2d');
-        if (measureCtx)
-          measureCtx.font = `700 ${measuredLarge ? LABEL_FONT_PX_LARGE : LABEL_FONT_PX}px system-ui, sans-serif`;
-      } catch {
-        measureCtx = null;
-      }
-    }
-    w =
-      (measureCtx ? measureCtx.measureText(text).width : text.length * (large ? 9 : 7)) +
-      LABEL_PAD_X;
-    widths.set(text, w);
+  let s = sizes.get(text);
+  if (s) return s;
+  if (parent && (!measureEl || measureEl.parentElement !== parent)) {
+    measureEl = document.createElement('div');
+    measureEl.className = 'bld-label';
+    measureEl.style.visibility = 'hidden';
+    measureEl.style.transform = 'translate(-10000px, 0)';
+    parent.appendChild(measureEl);
   }
-  return w;
+  if (measureEl) {
+    measureEl.textContent = text;
+    s = { w: measureEl.offsetWidth, h: measureEl.offsetHeight };
+  }
+  if (!s || s.w === 0) s = { w: text.length * 7 + 18, h: 22 }; // not laid out (tests, hidden)
+  sizes.set(text, s);
+  return s;
 }
 
 /**
@@ -58,13 +111,39 @@ export function LabelDriver({ buildings }: { buildings: readonly WorldBuilding[]
   const v = useMemo(() => new THREE.Vector3(), []);
   const placed = useRef<LabelRect[]>([]);
 
+  const hud = useRef<{ at: number; w: number; h: number; rects: LabelRect[] }>({
+    at: -Infinity,
+    w: 0,
+    h: 0,
+    rects: [],
+  });
+
   useFrame(() => {
-    const large = useSettingsStore.getState().textSize === 'large';
-    const lh = large ? LABEL_HEIGHT + 5 : LABEL_HEIGHT;
+    const vp = { width: size.width, height: size.height };
+    const now = performance.now();
+    const h = hud.current;
+    if (now - h.at > HUD_REFRESH_MS || h.w !== vp.width || h.h !== vp.height) {
+      h.rects = hudExclusions(readHudRects(), vp);
+      h.at = now;
+      h.w = vp.width;
+      h.h = vp.height;
+    }
     const overview = useViewStore.getState().mode === 'overview';
+    let character: LabelRect | null = null;
+    if (!overview) {
+      const p = usePlayerStore.getState().position;
+      v.set(p.x, p.y, p.z).project(camera);
+      if (v.z > -1 && v.z < 1) {
+        const feet = { x: ((v.x + 1) / 2) * vp.width, y: ((1 - v.y) / 2) * vp.height };
+        v.set(p.x, p.y + CHARACTER_HEIGHT, p.z).project(camera);
+        const head = { x: ((v.x + 1) / 2) * vp.width, y: ((1 - v.y) / 2) * vp.height };
+        character = characterRect(feet, head);
+      }
+    }
+    const rects = seedPlacement(h.rects, vp, character);
+    placed.current = rects;
+    const parent = pool[0]?.parentElement ?? null;
     const cp = camera.position;
-    const rects = placed.current;
-    rects.length = 0;
     let used = 0;
     for (const b of ranked) {
       if (used >= pool.length) break;
@@ -76,11 +155,12 @@ export function LabelDriver({ buildings }: { buildings: readonly WorldBuilding[]
         opacity = 1 - Math.min(1, Math.max(0, (dist - FADE_START) / (FADE_END - FADE_START)));
         if (opacity < 0.03) continue;
       }
-      const sx = ((v.x + 1) / 2) * size.width;
-      const sy = ((1 - v.y) / 2) * size.height;
-      const w = labelWidth(b.name, large);
+      const sx = ((v.x + 1) / 2) * vp.width;
+      const sy = ((1 - v.y) / 2) * vp.height;
+      const pill = pillSize(b.name, parent);
       // The label is anchored at its bottom centre (translate(-50%, -100%)).
-      if (!tryPlace(rects, { x0: sx - w / 2, x1: sx + w / 2, y0: sy - lh, y1: sy })) continue;
+      const r = labelRect(sx, sy, pill.w, pill.h);
+      if (!onScreen(r, vp) || !tryPlace(rects, r)) continue;
       const el = pool[used++]!;
       if (el.textContent !== b.name) el.textContent = b.name;
       el.style.display = 'block';
