@@ -157,8 +157,9 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   explicit `postprocessing` 6.39.6 peer; lockfile regenerated. Gzip 1024.7 → 1083.5 kB (vendor-react +20.8 kB, also
   on the 2D path; R3F+drei +16 kB; PostFx chunk +22 kB from `n8ao`, High bloom only). `?debug` draws/tris unchanged
   (Low 30 / 613k, High 34 / 758k). 621 unit tests, 39 e2e.
-- **In flight:** agent g `feat/p9-bike-polish` (launched 2026-12-18): rider feet track the pedals (leg stretch, like the
-  arms) + Teleport/Go while riding applies position + facing to the bike. Wave 25 (2026-12-18) all merged (#44–#49): follow-ups after #43; Opus agents in T3 worktrees, user caps 4–5 at
+- **In flight (2026-12-18):** agent g2 `feat/p9-bike-feet` — rider feet track the pedals (leg stretch, like the arms);
+  agent g (`feat/p9-bike-polish`) cancelled because the user doesn't want teleport-on-bike changes. QA audit agent
+  (read-only): status of every `docs/QA_REPORT.md` ID vs PRs #35–#49 and main. Wave 25 (2026-12-18) all merged (#44–#49): follow-ups after #43; Opus agents in T3 worktrees, user caps 4–5 at
   once; browsers headless + `--mute-audio` + `sound=0`):**
   - a: **merged (#45)** — solid/walkable rules live only in `src/core/walkable.ts` (`isSolidVolume`, `blocksWalking`,
     `buildingVolumes`, `buildingSolids`, `footprintBase`), used by routing, RealWorld collision and the building mesh;
@@ -375,7 +376,9 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | 25 | Shared solid rules, route-check in CI, canopy underside | `feat/p9-solid-rules` | [#45](https://github.com/shivdevwalia/Yorku_Navigator/pull/45) | merged 2026-12-18 |
 | 25 | Vari Hall north link + open archways (NAV-09 steps 1–2) | `feat/p9-passages` | [#47](https://github.com/shivdevwalia/Yorku_Navigator/pull/47) | merged 2026-12-18 |
 | 25 | Real-GPU perf re-measure (report only) | `feat/p9-perf-remeasure` | [#49](https://github.com/shivdevwalia/Yorku_Navigator/pull/49) | merged 2026-12-18 |
-| 26 | Bike polish: feet on pedals, teleport facing on bike | `feat/p9-bike-polish` | — | in progress |
+| 26 | Bike polish: feet on pedals + teleport facing on bike | `feat/p9-bike-polish` | — | cancelled (user: no teleport-on-bike change) |
+| 26 | Rider feet on pedals | `feat/p9-bike-feet` | — | in progress |
+| 26 | QA_REPORT status audit (read-only) | — | — | in progress |
 | 25 | Bike crank/pedal animation synced to rider legs | `feat/p9-bike-cranks` | [#48](https://github.com/shivdevwalia/Yorku_Navigator/pull/48) | merged 2026-12-18 |
 | 25 | Bike plans step-free | `feat/p9-bike-route` | [#44](https://github.com/shivdevwalia/Yorku_Navigator/pull/44) | merged 2026-12-18 |
 | 25 | Prop colliders, rider pose, Bethune spawn camera | `feat/p9-props-pose` | [#46](https://github.com/shivdevwalia/Yorku_Navigator/pull/46) | merged 2026-12-18 |
@@ -411,7 +414,8 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   PR head matches the agent's worktree before merging.
 - Roofs: ridges run along each footprint's long axis (terrace rows get ridges along the row); no domes in real data.
 - World known issues: generic buildings are extruded outlines + window shader (landmarks are custom).
-- Teleport while riding the bike ignores `teleportFacing` (PlayerController keeps the bike's own state) — pre-existing.
+- Teleport while riding the bike ignores `teleportFacing` (PlayerController keeps the bike's own state) — **won't fix
+  (user, 2026-12-18)**.
 - Bike (PR #48, merged): cranks/pedals turn with the rider's leg phase (`src/modes/bikeCrank.ts`, `poseCranks` rewrites ~0.6k
   verts of the merged frame; same draws); crank moved up under the saddle (stylised high-crank frame); also fixed #46's
   rider pose accumulating every frame (CharacterModel). Feet aren't exactly on the pedals (one-bone legs, no knee) —
