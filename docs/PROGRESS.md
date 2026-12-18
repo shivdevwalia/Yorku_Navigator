@@ -195,13 +195,15 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
     M–F 7–24 / weekend 9–17; Fine Arts M–F 6:30–23, weekend 8–20; Student Centre 24/7; Vari Hall/Ross unpublished.
     Report artefacts (scratch, may be cleared): `C:/Users/shivd/AppData/Local/Temp/claude/92ada6907e9be678/9ce441b8-d0ef-4b8c-8288-b02107dc7ba8/scratchpad/`.
     Steps 1+2 → agent e (below). Step 3 asked of the user (open question).
-  - e `feat/p9-passages` → **PR #47**: independent Opus reviewer (2026-12-18) verdict **merge** — 889 tests,
-    route-check all pass, walked/biked all passages both ways (never in walls, strafing stops at 1.05 m off-centre),
-    forecourt link checked against OSM (inside paved area r14479309), terrace drive-throughs unused by routes
-    (private). Minor: Goldfarb inner door n8099166934 floats in the passage (opening runs 1.5 m past entrance end,
-    `passage.ts:155`); `buildingMesh.ts:312` y0 not clamped to part `bottom` (latent); window bands inside tunnels.
-    Branch lacked #46 (props moved off navgraph lines at runtime; both edit spawnReal.test.ts) → **fix agent running**:
-    merge main, re-verify props vs new edges, fix the 3 minors, CI. Then merge. Step 1 `addEdges` `vari-hall-north-plaza` (spawn→R 167→90 m, 1.41×;
+  - e: **merged (#47, 2026-12-18, head 313b21a)** — Vari Hall north link + inferred forecourt link; open archways
+    (`passages` from OSM `tunnel=building_passage`: Founders, Goldfarb ×3, 3 private terrace drive-throughs) in
+    `src/core/passage.ts` / walkable.ts / collision `cuts` / building mesh (opening, lintel, plain side walls, ceiling,
+    same draws). A passage end at an inner door stops at the door (end wall); doors snap to walls with passages cut out.
+    `findSpawn` checks the path ahead at 0.6 m (routing clearance): `?from=` problems 0/50 (CC fixed too). Independent
+    reviewer verdict: merge. 917 tests; route-check 4,851 / 0 stuck; navgraph 3,453 nodes / 4,861 edges. Detours
+    (both modes): p90 1.60, p99 2.37, max 4.14, >3× 14, >2× 79; spawn→R 90 m (1.41×), VC→FC 262 m.
+  - **perf (running, alone):** real-GPU re-measure with `scripts/gpu-check.mjs` on main (High/Low × day/night ×
+    2000×1000 + large canvas), draft PR `feat/p9-perf-remeasure` adding `docs/perf/2026-12-remeasure.md`; report only. Step 1 `addEdges` `vari-hall-north-plaza` (spawn→R 167→90 m, 1.41×;
     BSB 1.37×) + **inferred** `vari-hall-forecourt-north` across Vari Hall's east forecourt (≥0.6 m from walls; fixed 32
     sim-stuck BSB routes; needs a ground check). Step 2 `passages: [{id, points, width, clearance, clear}]` on buildings
     from OSM `tunnel=building_passage` (Founders, 3 Goldfarb ways, 3 private terrace drive-throughs W of campus);
@@ -363,7 +365,8 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | 24 | QA fixes: search/classes/game | `feat/p9-search-game` | [#41](https://github.com/shivdevwalia/Yorku_Navigator/pull/41) | merged 2026-12-18 |
 | 24 | QA fixes: routes (NAV-01 & co) + review fixes | `feat/p9-routes` | [#43](https://github.com/shivdevwalia/Yorku_Navigator/pull/43) | merged 2026-12-18 |
 | 25 | Shared solid rules, route-check in CI, canopy underside | `feat/p9-solid-rules` | [#45](https://github.com/shivdevwalia/Yorku_Navigator/pull/45) | merged 2026-12-18 |
-| 25 | Vari Hall north link + open archways (NAV-09 steps 1–2) | `feat/p9-passages` | [#47](https://github.com/shivdevwalia/Yorku_Navigator/pull/47) | review: merge; fix agent merging main + minors |
+| 25 | Vari Hall north link + open archways (NAV-09 steps 1–2) | `feat/p9-passages` | [#47](https://github.com/shivdevwalia/Yorku_Navigator/pull/47) | merged 2026-12-18 |
+| 25 | Real-GPU perf re-measure (report only) | `feat/p9-perf-remeasure` | — | in progress |
 | 25 | Bike crank/pedal animation synced to rider legs | `feat/p9-bike-cranks` | [#48](https://github.com/shivdevwalia/Yorku_Navigator/pull/48) | merged 2026-12-18 |
 | 25 | Bike plans step-free | `feat/p9-bike-route` | [#44](https://github.com/shivdevwalia/Yorku_Navigator/pull/44) | merged 2026-12-18 |
 | 25 | Prop colliders, rider pose, Bethune spawn camera | `feat/p9-props-pose` | [#46](https://github.com/shivdevwalia/Yorku_Navigator/pull/46) | merged 2026-12-18 |
