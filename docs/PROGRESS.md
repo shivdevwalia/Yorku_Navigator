@@ -167,8 +167,7 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
     teleport/Go/`?from=` placement (NAV-02, GAME-11, WALK-01), arrival radius unify (NAV-05, GAME-09/10), NAV-06/12/13.
   - C `feat/p9-walking`: dt sub-stepping (PERF-02), faster walk, prop/tree colliders (WALK-02), push-out (WALK-03),
     camera too close / canopy / awning / roof (NAV-03, MODE-16, WALK-04, WORLD-05/06), WALK-07/10/11/12, MOB-16/17.
-  - M `feat/p9-modes`: fly drag-to-look (MODE-01), fly aims at player + marker, drone dt, bike reverse (MODE-05),
-    landscape ▲ (MODE-06/MOB-07), MODE-09–12/14.
+  - M: **merged (#36)**.
   - D `feat/p9-world-visuals`: trees (WORLD-02/T1, WALK-05), 3D labels avoid HUD (UI-L1/WORLD-04), ribbon slab
     (MODE-18), seasonal grass/winter patches, crosswalks, horizon speckle, plaques.
   - E `feat/p9-hud`: px→rem Large text (UI-02), landscape card (MOB-01), tap targets, skip pill, Settings/Help/picker
@@ -178,6 +177,14 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   - F `feat/p9-search-game`: room search (NAV-04), search recall/ranking/dedupe (NAV-07/08), floors, schedule am/pm
     (GAME-01) + parsing/validation, quests stop/route, toasts, Night Owl Toronto time.
   Merge order plan: A and B first (blockers), then others; agents merge origin/main before finishing.
+- **Wave 24 merged so far:** Fly + bike (PR #36): drone drag/touch look + wheel/pinch dolly (MODE-01); launch glides
+  ~16 m behind / 14 m above the player looking down, red map-pin beacon over the player while flying (1 draw); drone
+  sub-stepped (≤1/30 s, real-time to ~4 fps); bike S brakes then reverses ≤1.5 m/s, A/D pivot when stopped/pinned;
+  fly ▲▼ where Jump was (Jump hidden in fly); panels open → drone keys/B/V ignored, Esc closes panel only; mode-aware
+  hint strip `src/modes/ModeHint.tsx` with km/h; B/V ignored in overview; fly bounds = data bbox + 200 m, ceiling
+  220 m. Drone pose readable from `src/modes/droneRuntime.ts`. Follow-ups: rider pose (CharacterModel.tsx), legs
+  frozen while reversing (needs `Math.abs` speed in PlayerController), Help lacks bike reverse / fly wheel; far
+  beacon only unit-tested.
 - **Was in flight before:** URGENT render fix (`feat/p8-render-fix`, wave 23): user's first real-GPU run (Iris Xe, prod build) showed a
   black 3D canvas, glitches, very slow walking, 3D labels overlapping the top bar. Agent bisects #32/#33 (MSAA)/#34
   (React 19 / postprocessing 3) on the real GPU and fixes. Shadow-perf agent cancelled (user: not needed for v1).
@@ -249,7 +256,7 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | 24 | QA fixes: render/perf | `feat/p9-render-perf` | — | in progress |
 | 24 | QA fixes: routes through buildings | `feat/p9-routes` | — | in progress |
 | 24 | QA fixes: walking/camera/collision | `feat/p9-walking` | — | in progress |
-| 24 | QA fixes: fly + bike | `feat/p9-modes` | — | in progress |
+| 24 | QA fixes: fly + bike | `t3/fly-bike-mode-fixes` | [#36](https://github.com/shivdevwalia/Yorku_Navigator/pull/36) | merged 2026-12-18 |
 | 24 | QA fixes: trees, labels, world visuals | `feat/p9-world-visuals` | — | in progress |
 | 24 | QA fixes: HUD/UI/phone | `feat/p9-hud` | — | in progress |
 | 24 | QA fixes: minimap/big map/2D | `feat/p9-maps` | — | in progress |
