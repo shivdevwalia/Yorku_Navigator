@@ -1,15 +1,11 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect } from 'react';
 import { useSoundStore } from '../../audio/soundStore';
-import { modeSwitchUrl } from './settings';
+import { Modal } from '../help/Modal';
+import { isPlainKey } from '../help/releaseKeys';
+import { modeSwitchUrl, motionHint } from './settings';
 import type { AppMode, MotionChoice, QualityChoice, TextSize, Units } from './settings';
 import { useSettingsStore } from './settingsStore';
 import './settings.css';
-
-function isTyping(t: EventTarget | null): boolean {
-  return (
-    t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))
-  );
-}
 
 interface SegProps<T extends string> {
   label: string;
@@ -42,6 +38,9 @@ function Segmented<T extends string>({ label, value, options, onChange, hint }: 
   );
 }
 
+/** `,` opens settings; with the dialog open the same key closes it (handled by the Modal). */
+const SETTINGS_KEYS = [','] as const;
+
 /** Gear button (and `,` key) + the settings dialog. Rendered in both the 3D and 2D apps. */
 export function SettingsPanel({
   appMode,
@@ -53,50 +52,17 @@ export function SettingsPanel({
   const s = useSettingsStore();
   const volume = useSoundStore((v) => v.volume);
   const muted = useSoundStore((v) => v.muted);
-  const dialogRef = useRef<HTMLDivElement>(null);
-  const openerRef = useRef<HTMLElement | null>(null);
+  const close = useCallback(() => useSettingsStore.getState().setOpen(false), []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && useSettingsStore.getState().open) {
-        e.stopPropagation();
-        useSettingsStore.getState().setOpen(false);
-        return;
-      }
-      if (e.key !== ',' || e.ctrlKey || e.metaKey || e.altKey || e.repeat || isTyping(e.target))
-        return;
-      const st = useSettingsStore.getState();
-      st.setOpen(!st.open);
+      if (e.key !== ',' || !isPlainKey(e) || useSettingsStore.getState().open) return;
+      useSettingsStore.getState().setOpen(true);
     };
+    // Capture phase, registered before any dialog's: `,` still switches to settings from an open help sheet.
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
   }, []);
-
-  useEffect(() => {
-    if (s.open) {
-      openerRef.current = document.activeElement as HTMLElement | null;
-      dialogRef.current?.querySelector<HTMLElement>('input,button,select')?.focus();
-    } else {
-      openerRef.current?.focus?.();
-      openerRef.current = null;
-    }
-  }, [s.open]);
-
-  // Keep Tab inside the dialog.
-  const onDialogKey = (e: React.KeyboardEvent) => {
-    if (e.key !== 'Tab') return;
-    const items = dialogRef.current?.querySelectorAll<HTMLElement>('input,button,select');
-    if (!items || items.length === 0) return;
-    const first = items[0]!;
-    const last = items[items.length - 1]!;
-    if (e.shiftKey && document.activeElement === first) {
-      e.preventDefault();
-      last.focus();
-    } else if (!e.shiftKey && document.activeElement === last) {
-      e.preventDefault();
-      first.focus();
-    }
-  };
 
   const switchMode = () => {
     const to: AppMode = appMode === '3d' ? '2d' : '3d';
@@ -117,104 +83,102 @@ export function SettingsPanel({
         <span aria-hidden="true">⚙</span>
       </button>
       {s.open && (
-        <div className="set-backdrop" onClick={() => s.setOpen(false)}>
-          <div
-            ref={dialogRef}
-            className="set-dialog"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="set-title"
-            onClick={(e) => e.stopPropagation()}
-            onKeyDown={onDialogKey}
-          >
-            <div className="set-head">
-              <h2 id="set-title">Settings</h2>
-              <button
-                className="set-close"
-                aria-label="Close settings"
-                onClick={() => s.setOpen(false)}
-              >
-                ✕
-              </button>
-            </div>
-            {appMode === '3d' && (
-              <Segmented<QualityChoice>
-                label="Graphics quality"
-                value={s.quality}
-                onChange={(v) => s.set('quality', v)}
-                options={[
-                  { value: 'auto', label: 'Auto' },
-                  { value: 'high', label: 'High' },
-                  { value: 'low', label: 'Low' },
-                ]}
-                hint="Low is faster on older laptops and phones."
-              />
-            )}
-            <Segmented<MotionChoice>
-              label="Reduced motion"
-              value={s.reducedMotion}
-              onChange={(v) => s.set('reducedMotion', v)}
+        // A real modal (UI-04): focus trap, Esc / `,` / backdrop close, and game hotkeys can't act behind it.
+        <Modal
+          labelledBy="set-title"
+          onClose={close}
+          closeKeys={SETTINGS_KEYS}
+          className="set-dialog"
+          backdropClassName="set-backdrop"
+        >
+          <div className="set-head">
+            <h2 id="set-title">Settings</h2>
+            <button
+              className="set-close"
+              aria-label="Close settings"
+              onClick={close}
+              data-autofocus
+            >
+              ✕
+            </button>
+          </div>
+          {appMode === '3d' && (
+            <Segmented<QualityChoice>
+              label="Graphics quality"
+              value={s.quality}
+              onChange={(v) => s.set('quality', v)}
               options={[
                 { value: 'auto', label: 'Auto' },
-                { value: 'on', label: 'On' },
-                { value: 'off', label: 'Off' },
+                { value: 'high', label: 'High' },
+                { value: 'low', label: 'Low' },
               ]}
-              hint={`Auto follows your device. Currently ${s.reduced ? 'reduced' : 'full'} motion.`}
+              hint="Low is faster on older laptops and phones."
             />
-            <Segmented<TextSize>
-              label="Text size"
-              value={s.textSize}
-              onChange={(v) => s.set('textSize', v)}
-              options={[
-                { value: 'normal', label: 'Normal' },
-                { value: 'large', label: 'Large' },
-              ]}
-            />
+          )}
+          <Segmented<MotionChoice>
+            label="Reduced motion"
+            value={s.reducedMotion}
+            onChange={(v) => s.set('reducedMotion', v)}
+            options={[
+              { value: 'auto', label: 'Auto' },
+              { value: 'on', label: 'On' },
+              { value: 'off', label: 'Off' },
+            ]}
+            hint={motionHint(s.reducedMotion, s.reduced)}
+          />
+          <Segmented<TextSize>
+            label="Text size"
+            value={s.textSize}
+            onChange={(v) => s.set('textSize', v)}
+            options={[
+              { value: 'normal', label: 'Normal' },
+              { value: 'large', label: 'Large' },
+            ]}
+          />
+          <fieldset className="set-row">
+            <legend>High-contrast interface</legend>
+            <label className="set-check">
+              <input
+                type="checkbox"
+                checked={s.highContrast}
+                onChange={(e) => s.set('highContrast', e.target.checked)}
+              />
+              <span>Stronger colours and borders</span>
+            </label>
+          </fieldset>
+          {soundAvailable && (
             <fieldset className="set-row">
-              <legend>High-contrast interface</legend>
-              <label className="set-check">
-                <input
-                  type="checkbox"
-                  checked={s.highContrast}
-                  onChange={(e) => s.set('highContrast', e.target.checked)}
-                />
-                <span>Stronger colours and borders</span>
-              </label>
+              <legend>Sound volume</legend>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                value={Math.round((muted ? 0 : volume) * 100)}
+                aria-label="Sound volume"
+                onChange={(e) => useSoundStore.getState().setVolume(Number(e.target.value) / 100)}
+              />
             </fieldset>
-            {soundAvailable && (
-              <fieldset className="set-row">
-                <legend>Sound volume</legend>
-                <input
-                  type="range"
-                  min={0}
-                  max={100}
-                  value={Math.round((muted ? 0 : volume) * 100)}
-                  aria-label="Sound volume"
-                  onChange={(e) => useSoundStore.getState().setVolume(Number(e.target.value) / 100)}
-                />
-              </fieldset>
-            )}
-            <Segmented<Units>
-              label="Route summary"
-              value={s.units}
-              onChange={(v) => s.set('units', v)}
-              options={[
-                { value: 'm', label: 'Metres + time' },
-                { value: 'min', label: 'Minutes only' },
-              ]}
-            />
-            <div className="set-row">
-              <button className="set-mode" onClick={switchMode}>
-                {appMode === '3d' ? 'Switch to plain 2D map' : 'Switch to 3D map'}
-              </button>
-              <p className="set-hint">
-                {appMode === '3d'
-                  ? 'A simple top-down map: no graphics card needed, works with screen readers.'
-                  : 'The full 3D campus (needs WebGL).'}
-              </p>
-            </div>
+          )}
+          <Segmented<Units>
+            label="Route summary"
+            value={s.units}
+            onChange={(v) => s.set('units', v)}
+            options={[
+              { value: 'm', label: 'Metres + time' },
+              { value: 'min', label: 'Minutes only' },
+            ]}
+          />
+          <div className="set-row">
+            <button className="set-mode" onClick={switchMode}>
+              {appMode === '3d' ? 'Switch to plain 2D map' : 'Switch to 3D map'}
+            </button>
+            <p className="set-hint">
+              {appMode === '3d'
+                ? 'A simple top-down map: no graphics card needed, works with screen readers.'
+                : 'The full 3D campus (needs WebGL).'}
+            </p>
           </div>
-        </div>
+        </Modal>
       )}
     </>
   );

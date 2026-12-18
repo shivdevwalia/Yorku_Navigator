@@ -21,6 +21,19 @@ import {
   skipProgress,
 } from './introTimeline';
 
+/**
+ * Every roof the flight must clear: the building outline plus its taller parts (e.g. the Vari Hall
+ * rotunda, 18 m against the building's 14 m: UI-07).
+ */
+function introRoofs(buildings: readonly WorldBuilding[]) {
+  return buildings.flatMap((b) => [
+    { outline: b.outline, top: b.top },
+    ...b.parts
+      .filter((p) => b.base + p.height > b.top + 0.5)
+      .map((p) => ({ outline: p.outline, top: b.base + p.height })),
+  ]);
+}
+
 interface Props {
   world: WorldQuery;
   buildings: readonly WorldBuilding[];
@@ -35,6 +48,7 @@ export function IntroCamera({ world, buildings }: Props) {
   const path = useRef<IntroPath | null>(null);
   const t = useRef(0);
   const skipT = useRef(0);
+  const skipStart = useRef(0);
   const skipFrom = useRef<Waypoint | null>(null);
   const last = useRef<Waypoint | null>(null);
 
@@ -94,7 +108,7 @@ export function IntroCamera({ world, buildings }: Props) {
         {
           ground: (x, z) => world.groundHeight(x, z),
           end,
-          roofs: buildings.map((b) => ({ outline: b.outline, top: b.top })),
+          roofs: introRoofs(buildings),
         },
       );
       path.current = buildIntroPath(wps);
@@ -117,8 +131,14 @@ export function IntroCamera({ world, buildings }: Props) {
       }
       apply(p.sample(flightProgress(t.current)));
     } else {
-      if (!skipFrom.current) skipFrom.current = last.current ?? p.sample(0);
-      skipT.current += dt;
+      // Wall-clock time, not the clamped frame dt: on a loaded GPU (a few fps) the 0.6 s glide must not
+      // stretch to 1.5–2 s (UI-14).
+      const now = performance.now();
+      if (!skipFrom.current) {
+        skipFrom.current = last.current ?? p.sample(0);
+        skipStart.current = now;
+      }
+      skipT.current = (now - skipStart.current) / 1000;
       if (skipT.current >= SKIP_DURATION || reducedMotionNow()) {
         finish(true);
         return;

@@ -17,12 +17,22 @@ export const KEYBOARD_CONTROLS: ControlGroup[] = [
     ],
   },
   {
+    title: 'Bike (B)',
+    rows: [
+      ['W', 'Pedal'],
+      ['S', 'Brake, then reverse'],
+      ['A / D', 'Steer'],
+      ['Shift', 'Boost'],
+    ],
+  },
+  {
     title: 'Fly mode (V)',
     rows: [
       ['W A S D', 'Fly'],
       ['E / Space', 'Up'],
       ['Q / Ctrl', 'Down'],
       ['Drag', 'Look'],
+      ['Wheel', 'Forward / back'],
       ['Shift', 'Faster'],
       ['Esc', 'Land'],
     ],
@@ -43,8 +53,10 @@ export const KEYBOARD_CONTROLS: ControlGroup[] = [
       ['C', 'My classes'],
       ['Q', 'Quests'],
       ['P', 'Progress'],
-      ['? or H', 'This help'],
+      [',', 'Settings'],
+      ['? or H', 'This help (press again to close)'],
       ['Esc', 'Close a panel'],
+      ['Tab', 'Move between buttons'],
     ],
   },
 ];
@@ -57,8 +69,10 @@ export const TOUCH_CONTROLS: ControlGroup[] = [
       ['Drag screen', 'Look around'],
       ['Jump button', 'Jump'],
       ['Pinch', 'Zoom'],
-      ['🚲 Bike / 🛸 Fly', 'Bottom-centre buttons switch mode'],
+      ['🚲 Bike / 🛸 Fly', 'Mode buttons at the bottom of the screen'],
       ['▲ ▼', 'Fly up / down (while flying)'],
+      ['Pinch (flying)', 'Fly forward / back'],
+      ['Pull joystick back (bike)', 'Brake, then reverse'],
     ],
   },
   {
@@ -68,7 +82,9 @@ export const TOUCH_CONTROLS: ControlGroup[] = [
       ['Minimap buttons', 'Zoom, rotate, big map'],
       ['🔍 bar', 'Search and Go'],
       ['My classes · 🧭 · 🏆', 'Classes, quests, progress'],
+      ['⚙', 'Settings (text size, contrast, quality)'],
       ['?', 'This help'],
+      ['Tap outside a sheet', 'Close it'],
     ],
   },
 ];

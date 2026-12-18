@@ -12,7 +12,7 @@
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28);
   color: #8a0f26;
   font:
-    700 13px system-ui,
+    700 0.8125rem system-ui,
     sans-serif;
   cursor: pointer;
 }
@@ -56,14 +56,14 @@
 }
 .cls-head h2 {
   margin: 0;
-  font-size: 19px;
+  font-size: 1.1875rem;
 }
 .cls-x {
   width: 36px;
   height: 36px;
   border: none;
   background: transparent;
-  font-size: 26px;
+  font-size: 1.625rem;
   line-height: 1;
   cursor: pointer;
   color: #555;
@@ -83,7 +83,7 @@
 }
 .cls-sub {
   color: #555;
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 .cls-list {
   list-style: none;
@@ -113,11 +113,11 @@
 }
 .cls-ok {
   color: #1b7a3a;
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 .cls-warn {
   color: #b45309;
-  font-size: 13px;
+  font-size: 0.8125rem;
   margin: 4px 0;
 }
 .cls-btns,
@@ -140,7 +140,7 @@
   display: flex;
   flex-direction: column;
   gap: 3px;
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
   color: #444;
   flex: 1;
@@ -155,8 +155,8 @@
   border: 1px solid #c9c9ce;
   border-radius: 10px;
   font:
-    500 16px system-ui,
-    sans-serif; /* 16px stops iOS zooming on focus */
+    500 1rem system-ui,
+    sans-serif; /* 1rem stops iOS zooming on focus */
   color: #1d1d1f;
   background: #fff;
 }
@@ -176,7 +176,7 @@
   border-radius: 10px;
   background: #fff;
   font:
-    600 12px system-ui,
+    600 0.75rem system-ui,
     sans-serif;
   cursor: pointer;
 }
@@ -187,7 +187,7 @@
 }
 .cls-foot {
   margin: 8px 0 0;
-  font-size: 12px;
+  font-size: 0.75rem;
   color: #5f6166;
 }
 .nav-btn:disabled {
@@ -198,7 +198,7 @@
   margin: 4px 0 0;
   font-weight: 700;
   color: #8a0f26;
-  font-size: 15px;
+  font-size: 0.9375rem;
 }
 
 /* Phones: bottom sheet so the search bar stays visible. */

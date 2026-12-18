@@ -14,7 +14,9 @@ test.describe('panels', () => {
   });
 
   for (const p of PANELS) {
-    test(`${p.name}: opens with "${p.key}" and with its button, closes with Esc`, async ({ page }) => {
+    test(`${p.name}: opens with "${p.key}" and with its button, closes with Esc`, async ({
+      page,
+    }) => {
       await page.keyboard.press(p.key);
       await expect(dialog(page, p.name)).toBeVisible();
       await page.keyboard.press('Escape');
@@ -64,5 +66,62 @@ test.describe('panels', () => {
     await page.keyboard.type('chqp');
     await expect(searchBox(page)).toHaveValue('chqp');
     await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+
+  test('H closes help again; "," closes settings again (UI-03)', async ({ page }) => {
+    await page.keyboard.press('h');
+    await expect(dialog(page, 'Help and controls')).toBeVisible();
+    await page.keyboard.press('h');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await page.keyboard.press(',');
+    await expect(dialog(page, 'Settings')).toBeVisible();
+    await page.keyboard.press(',');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+
+  test('game hotkeys do nothing behind the Settings dialog (UI-04)', async ({ page }) => {
+    const bike = page.locator('.mode-btns').getByRole('button', { name: /bike/i });
+    await expect(bike).toHaveAttribute('aria-pressed', 'false');
+    await page.keyboard.press(',');
+    await expect(dialog(page, 'Settings')).toBeVisible();
+    await page.keyboard.press('b');
+    await page.keyboard.press('c');
+    await expect(bike).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.getByRole('dialog')).toHaveCount(1);
+  });
+
+  test('character picker: Esc and outside click close it; it joins the one-panel rule (UI-05)', async ({
+    page,
+  }) => {
+    const toggle = page.locator('.picker-toggle');
+    const list = page.locator('.picker-list');
+    await toggle.click();
+    await expect(list).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(list).toHaveCount(0);
+
+    await toggle.click();
+    await expect(list).toBeVisible();
+    await page.mouse.click(400, 400);
+    await expect(list).toHaveCount(0);
+
+    await toggle.click();
+    await page.keyboard.press('c');
+    await expect(dialog(page, 'My classes')).toBeVisible();
+    await expect(list).toHaveCount(0);
+    await toggle.click();
+    await expect(list).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+
+    // the open list does not cover the settings or help buttons
+    for (const name of ['Settings', 'Help and controls']) {
+      const b = (await page.getByRole('button', { name, exact: true }).boundingBox())!;
+      const hit = await page.evaluate(
+        ([x, y]) =>
+          document.elementFromPoint(x!, y!)?.closest('button')?.getAttribute('aria-label'),
+        [b.x + b.width / 2, b.y + b.height / 2],
+      );
+      expect(hit).toBe(name);
+    }
   });
 });

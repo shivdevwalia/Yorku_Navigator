@@ -25,8 +25,9 @@ body,
   border-radius: 999px;
   background: rgba(227, 24, 55, 0.92);
   color: #fff;
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 600;
+  z-index: 6; /* above the 3D label layer (5): labels never draw over the pill (UI-08) */
   pointer-events: none;
   user-select: none;
 }
@@ -43,15 +44,118 @@ body,
   --m-b: max(12px, env(safe-area-inset-bottom));
   --attr-h: 20px;
   --hud-bottom: calc(var(--m-b) + var(--attr-h));
+  /* Icon buttons in the right column / top row, and the left-column buttons. 44 px on touch (MOB-10). */
+  --tap: 38px;
+  --tap-gap: 8px;
+  --side: 36px;
   /* narrow layouts: row heights */
   --row-icons: var(--m-t); /* row 1: pill + icon buttons */
-  --row-search: calc(var(--m-t) + 48px); /* row 2: search bar (46 px) */
-  --row-strip: calc(var(--m-t) + 102px); /* row 3: classes / quests / progress strip (40 px) */
-  --row-card: calc(var(--m-t) + 150px); /* destination card and turn HUD */
+  --row-search: calc(var(--m-t) + var(--tap) + 8px); /* row 2: search bar (46 px) */
+  --row-strip: calc(var(--row-search) + 52px); /* row 3: classes / quests / progress strip */
+  --row-card: calc(var(--row-strip) + var(--side) + 8px); /* destination card and turn HUD */
+}
+@media (pointer: coarse) {
+  :root {
+    --tap: 44px;
+    --side: 44px;
+  }
+}
+@media (max-width: 900px) {
+  :root {
+    --tap: 44px;
+    --tap-gap: 6px;
+    --side: 44px;
+  }
 }
 @media (max-width: 640px) {
   :root {
     --attr-h: 32px;
+  }
+}
+/* Very narrow phones: four 44 px icons + the pill in row 1 need tighter gaps (pill shrinks too, below). */
+@media (max-width: 400px) {
+  :root {
+    --tap-gap: 4px;
+  }
+}
+/* Large text: the attribution strip grows with its text (two lines on phones, three below 400 px). */
+:root[data-text-size='large'] {
+  --attr-h: 24px;
+}
+@media (max-width: 640px) {
+  :root[data-text-size='large'] {
+    --attr-h: 36px;
+  }
+}
+@media (max-width: 400px) {
+  :root[data-text-size='large'] {
+    --attr-h: 50px;
+  }
+}
+
+/* Left column (wide screens) / strip (narrow): sizes follow --side so touch gets 44 px targets.
+   (Positions live here with the other HUD rows; the buttons' look stays in classes.css / game.css.) */
+:root .cls-fab {
+  height: var(--side);
+}
+:root .game-fabs {
+  top: calc(var(--m-t) + 54px + var(--side) + 8px);
+}
+:root .game-fab {
+  height: var(--side);
+  min-width: var(--side);
+}
+:root .game-chip {
+  top: calc(var(--m-t) + 54px + 3 * var(--side) + 24px);
+}
+@media (max-width: 900px) {
+  :root .cls-fab,
+  :root .game-fab {
+    top: auto;
+    width: var(--side);
+    height: var(--side);
+    min-width: var(--side);
+  }
+  :root .cls-fab {
+    top: var(--row-strip);
+  }
+  :root .game-fabs {
+    top: var(--row-strip);
+    left: calc(var(--m-l) + var(--side) + 6px);
+    gap: 6px;
+  }
+  :root .game-chip {
+    top: var(--row-strip);
+    left: calc(var(--m-l) + 3 * var(--side) + 18px);
+    max-width: calc(100vw - var(--m-l) - var(--m-r) - 3 * var(--side) - 18px);
+    max-height: var(--side);
+  }
+}
+
+/* Tablets and landscape phones (panels are dialogs, not bottom sheets): start below the search bar so
+   they never cover it (MOB-13). */
+@media (min-width: 601px) and (max-width: 900px), (min-width: 601px) and (max-height: 500px) {
+  :root .cls-panel,
+  :root .game-panel {
+    top: var(--row-card);
+    max-height: calc(100dvh - var(--row-card) - var(--hud-bottom) - 8px);
+  }
+}
+
+/* Short landscape screens (phones on their side): search joins row 1, the strip is row 2 on the left and
+   the destination card / turn HUD start beside it (MOB-01, MOB-13; card rules in nav.css). */
+@media (max-height: 500px) and (min-width: 560px) {
+  :root {
+    --row-search: var(--m-t);
+    --row-strip: calc(var(--m-t) + var(--tap) + 8px);
+    --row-card: var(--row-strip);
+  }
+  /* The active-quest chip goes under the strip, not into the card's column. */
+  :root .game-chip {
+    top: calc(var(--row-strip) + var(--side) + 8px);
+    left: var(--m-l);
+    max-width: calc(3 * var(--side) + 12px);
+    max-height: none;
   }
 }
 
@@ -66,11 +170,17 @@ body,
 @media (max-width: 900px) {
   .overlay {
     top: var(--row-icons);
-    height: 40px;
     box-sizing: border-box;
     display: flex;
     align-items: center;
     padding: 0 12px;
-    font-size: 13px;
+    height: var(--tap);
+    font-size: 13px; /* a logo, not body text: fixed so the top row still fits at 360 px with Large text */
+  }
+}
+@media (max-width: 400px) {
+  .overlay {
+    padding: 0 10px;
+    font-size: 12px;
   }
 }
