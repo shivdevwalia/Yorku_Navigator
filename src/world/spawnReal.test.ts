@@ -91,7 +91,7 @@ describe('placing the player on the real campus', { timeout: 180_000 }, () => {
     }
     console.log(`?from= starts without camera room: ${cramped.length}/${coded.length}`, cramped);
     expect(cramped).not.toContain('BC');
-    // Was 11 of 50 before (6 without camera room, BC among them); CC has no clear node with room ahead.
+    // Was 11 problems before (5 without camera room, BC among them); CC has no clear node with room ahead.
     expect(cramped.length).toBeLessThanOrEqual(1);
   });
 
