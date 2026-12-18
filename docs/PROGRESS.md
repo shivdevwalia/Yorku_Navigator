@@ -352,6 +352,7 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | 24 | QA fixes: routes (NAV-01 & co) + review fixes | `feat/p9-routes` | [#43](https://github.com/shivdevwalia/Yorku_Navigator/pull/43) | merged 2026-12-18 |
 | 25 | Shared solid rules, route-check in CI, canopy underside | `feat/p9-solid-rules` | [#45](https://github.com/shivdevwalia/Yorku_Navigator/pull/45) | merged 2026-12-18 |
 | 25 | Vari Hall north link + open archways (NAV-09 steps 1–2) | `feat/p9-passages` | — | in progress |
+| 25 | Bike crank/pedal animation synced to rider legs | `feat/p9-bike-cranks` | — | in progress |
 | 25 | Bike plans step-free | `feat/p9-bike-route` | [#44](https://github.com/shivdevwalia/Yorku_Navigator/pull/44) | merged 2026-12-18 |
 | 25 | Prop colliders, rider pose, Bethune spawn camera | `feat/p9-props-pose` | [#46](https://github.com/shivdevwalia/Yorku_Navigator/pull/46) | merged 2026-12-18 |
 | 25 | NAV-09 pass-through investigation (report only) | — | — | done (report in "In flight") |
@@ -386,7 +387,7 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   PR head matches the agent's worktree before merging.
 - Roofs: ridges run along each footprint's long axis (terrace rows get ridges along the row); no domes in real data.
 - World known issues: generic buildings are extruded outlines + window shader (landmarks are custom).
-- Bike: cranks/pedals don't animate with the rider's legs (`src/modes/bikeGeometry.ts`). PR #46 committed refreshed
+- Bike: cranks/pedals don't animate with the rider's legs (`src/modes/bikeGeometry.ts`) — agent f on it. PR #46 committed refreshed
   e2e/layout screenshots in `docs/screenshots/` (e2e rewrites them) — harmless churn.
 - Now on React 19 + R3F 9 + drei 10 (PR #34); no manual play-through of sound/touch joystick after the upgrade.
 - Routes (#43): buildings are solid (no interiors) → some detours (spawn→Ross 2.63×, 32 of 4,615 routes > 3×) — wave 25 d
