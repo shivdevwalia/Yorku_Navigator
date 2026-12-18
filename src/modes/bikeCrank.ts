@@ -12,11 +12,15 @@ import { crankAngle } from '../player/riderPose';
 
 /** Crank layout in the bike-model frame (metres before BIKE_MODEL_SCALE). */
 export const CRANK = {
-  /** Bottom bracket (crank axle centre). */
-  bbY: 0.63,
-  bbZ: -0.2,
-  /** Bottom bracket to pedal axle. */
-  length: 0.1,
+  /**
+   * Bottom bracket (crank axle centre). Placed so that the riders' one-bone legs reach the pedals all
+   * the way round with little stretching (0.85–1.23 × their length, see `src/player/riderFeet.ts`)
+   * while always angled forward, like a cyclist's.
+   */
+  bbY: 0.58,
+  bbZ: -0.1,
+  /** Bottom bracket to pedal axle (short: a knee-less leg must stretch by the crank's diameter). */
+  length: 0.07,
   /** Crank arm plane, either side of the frame. */
   armX: 0.15,
   /** Pedal centre, either side of the frame. */

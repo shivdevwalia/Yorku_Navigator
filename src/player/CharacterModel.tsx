@@ -8,6 +8,7 @@ import { CHARACTERS, CHARACTER_SCALE, characterUrl } from './characters';
 import { cameraState } from './cameraState';
 import { dampFactor } from './movement';
 import { usePlayerStore } from './playerStore';
+import { riderLegs } from './riderFeet';
 import { RIDE, crankAngle, riderPose } from './riderPose';
 import type { BoneOffset } from './riderPose';
 
@@ -206,7 +207,15 @@ export function CharacterModel({ characterId, anim }: Props) {
 
     // Riding pose on top of the idle clip, blended in and out as the rider gets on and off.
     st.ride += ((a.riding ? 1 : 0) - st.ride) * dampFactor(RIDE_BLEND_RATE, dt);
-    const pose = st.ride > 0.001 ? riderPose(crankAngle(a.wheelAngle ?? 0), st.ride) : null;
+    const crank = crankAngle(a.wheelAngle ?? 0);
+    const pose = st.ride > 0.001 ? riderPose(crank, st.ride) : null;
+    // The legs have no knees: each one is aimed at its pedal and stretched so the sole stays on it
+    // (`riderFeet.ts`), instead of the approximate swing in `riderPose`.
+    const legs = pose ? riderLegs(crank, st.ride) : null;
+    if (pose && legs) {
+      pose.legLeft = { x: legs.left.pitch, z: 0 };
+      pose.legRight = { x: legs.right.pitch, z: 0 };
+    }
     for (const limb of LIMBS) {
       const bone = bones[limb];
       if (!bone) continue;
@@ -221,6 +230,9 @@ export function CharacterModel({ characterId, anim }: Props) {
     const armScale = 1 + (RIDE.armScale - 1) * st.ride;
     bones.armLeft?.scale.setScalar(armScale);
     bones.armRight?.scale.setScalar(armScale);
+    // Leg length along the bone (local y): set outright every frame, so nothing accumulates.
+    bones.legLeft?.scale.set(1, legs?.left.stretch ?? 1, 1);
+    bones.legRight?.scale.set(1, legs?.right.stretch ?? 1, 1);
   });
 
   // Kenney models already face +Z in their local space, which is our heading 0: no extra rotation.
