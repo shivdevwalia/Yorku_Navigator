@@ -76,7 +76,10 @@ function main(): void {
   const solids = solidIndexFor(bDoc.buildings, terrain);
   log(`solid footprints: ${solids.footprints.length}`);
 
-  const entrances: RawBuildingEntrances[] = bDoc.buildings.map((b) => ({ id: b.id, entrances: b.entrances ?? [] }));
+  const entrances: RawBuildingEntrances[] = bDoc.buildings.map((b) => {
+    b.entrances ??= [];
+    return { id: b.id, entrances: b.entrances, outline: b.outline };
+  });
   const { nav: out, report } = cleanNavGraph(nav, entrances, solids);
   log(JSON.stringify(report));
 

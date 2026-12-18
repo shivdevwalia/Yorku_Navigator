@@ -235,7 +235,8 @@ describe('route QA on the real campus data', () => {
       const row = plan(from, to, false, true);
       expect(row, 'route found').not.toBeNull();
       expect(row!.ratio).toBeGreaterThanOrEqual(1.0 - 1e-6);
-      expect(row!.ratio).toBeLessThanOrEqual(2.2);
+      // 2.3: walls are solid (no indoor shortcuts), e.g. York Lanes -> Student Centre walks round the mall.
+      expect(row!.ratio).toBeLessThanOrEqual(2.3);
       expect(row!.maxRoad, 'longest stretch along a road (m)').toBeLessThanOrEqual(150);
       expect(row!.access, 'straight-line legs off the network (m)').toBeLessThanOrEqual(40);
       expect(row!.ms, 'planning time (ms)').toBeLessThan(PLAN_BUDGET_MS);

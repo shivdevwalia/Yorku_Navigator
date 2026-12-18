@@ -54,12 +54,14 @@ export interface RawEntrance {
 export interface RawBuildingEntrances {
   id: string;
   entrances: RawEntrance[];
+  /** Outer ring, used to add a door when none of the building's doors can be reached. */
+  outline?: [number, number][];
 }
 
 export interface CleanOptions {
   /** A piece is blocked when it runs deeper than this (m) inside a footprint... (default 0.5) */
   minDepth?: number;
-  /** ...for more than this many metres (default 0.5). */
+  /** ...for more than this many metres (default 0.25). */
   maxInside?: number;
   /** Longest link (m) used to join a cut-off piece of network back (default 25). */
   maxLink?: number;
@@ -77,6 +79,8 @@ export interface CleanReport {
   droppedLength: number;
   resnappedEntrances: number;
   unreachableEntrances: number;
+  /** Doors added (`synthetic`) to buildings whose every door became unreachable. */
+  syntheticDoors: number;
   nodesBefore: number;
   nodesAfter: number;
   edgesBefore: number;
@@ -115,7 +119,7 @@ export function cleanNavGraph(
   options: CleanOptions = {},
 ): { nav: RawNavGraph; report: CleanReport } {
   const minDepth = options.minDepth ?? 0.5;
-  const maxInside = options.maxInside ?? 0.5;
+  const maxInside = options.maxInside ?? 0.25;
   const maxLink = options.maxLink ?? 25;
   const maxEntranceLink = options.maxEntranceLink ?? 80;
   const minFragment = options.minFragment ?? 15;
@@ -175,6 +179,7 @@ export function cleanNavGraph(
     droppedLength: 0,
     resnappedEntrances: 0,
     unreachableEntrances: 0,
+    syntheticDoors: 0,
     nodesBefore: nav.nodes.length,
     nodesAfter: 0,
     edgesBefore: nav.edges.length,
@@ -381,7 +386,52 @@ export function cleanNavGraph(
       report.resnappedEntrances++;
     }
   }
-  // Entrance tags on nodes that are gone (or no longer an entrance of anything) are cleared below.
+  // A building that had doors on the network but lost all of them (e.g. its only door is a
+  // connecting door inside a neighbour) gets a synthetic door: the point of its outline closest to
+  // the network by a clear link.
+  for (const b of buildings) {
+    if (!b.outline || b.outline.length < 3) continue;
+    const hadNode = b.entrances.some((e) => e.node !== undefined);
+    const hasNode = b.entrances.some((e) => {
+      const n = entranceNode.get(e);
+      return n !== null && n !== undefined;
+    });
+    if (!hadNode || hasNode) continue;
+    let best: { x: number; z: number; hit: { edge: number; t: number; d: number } } | null = null;
+    const ring = b.outline;
+    for (let i = 0; i < ring.length; i++) {
+      const [ax, az] = ring[i]!;
+      const [bx, bz] = ring[(i + 1) % ring.length]!;
+      const len = Math.hypot(bx - ax, bz - az);
+      if (len < 1e-6) continue;
+      const nx = -(bz - az) / len;
+      const nz = (bx - ax) / len;
+      const steps = Math.max(1, Math.round(len / 1.5));
+      for (let k = 0; k < steps; k++) {
+        const t = (k + 0.5) / steps;
+        const px = ax + t * (bx - ax);
+        const pz = az + t * (bz - az);
+        for (const sgn of [1, -1]) {
+          const qx = px + sgn * nx * 0.4;
+          const qz = pz + sgn * nz * 0.4;
+          if (solids.at(qx, qz)) continue; // inside this or another building
+          const hit = nearestClear(qx, qz, finalLabel, finalMain, best ? best.hit.d : 40);
+          if (hit && (!best || hit.d < best.hit.d)) best = { x: px, z: pz, hit };
+        }
+      }
+    }
+    if (!best) continue;
+    const m = splitAt(best.hit.edge, best.hit.t);
+    finalLabel[m] = finalMain;
+    nodes.push({ x: round2(best.x), z: round2(best.z), ...(nodes[m]!.y !== undefined ? { y: nodes[m]!.y } : {}), curve: false });
+    const door = nodes.length - 1;
+    addLink(door, m);
+    nodes[door]!.b = b.id;
+    const entrance: RawEntrance = { x: round2(best.x), z: round2(best.z), type: 'synthetic', synthetic: true };
+    b.entrances.push(entrance);
+    entranceNode.set(entrance, door);
+    report.syntheticDoors++;
+  }
 
   // -- 5. merge curve pieces back, renumber ---------------------------------------------------------
   const live = edges.filter((e) => e.alive);
