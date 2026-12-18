@@ -93,10 +93,11 @@
 
 .debug-overlay {
   position: fixed;
-  /* Top-left, under the title pill (the minimap owns the bottom-right corner). */
-  left: max(12px, env(safe-area-inset-left));
-  top: calc(max(12px, env(safe-area-inset-top)) + 44px);
-  z-index: 20;
+  /* Top-left, under the title pill and right of the My classes / Quests / Progress column (the minimap
+     owns the bottom-right corner). Above those buttons (25) so nothing covers it; below panels (40+). */
+  left: calc(max(12px, env(safe-area-inset-left)) + 160px);
+  top: calc(max(12px, env(safe-area-inset-top)) + 52px);
+  z-index: 26;
   padding: 8px 10px;
   border-radius: 8px;
   background: rgba(0, 0, 0, 0.7);
@@ -128,6 +129,7 @@
    bottom-left, above the key-help line. */
 @media (max-width: 960px) {
   .debug-overlay {
+    left: max(12px, env(safe-area-inset-left));
     top: auto;
     bottom: calc(max(12px, env(safe-area-inset-bottom)) + 40px);
   }
@@ -144,4 +146,38 @@
     white-space: normal;
     text-align: center;
   }
+}
+
+/* Graphics notice (context loss / black-frame watchdog): top centre, under the search bar. */
+.gfx-notice {
+  position: fixed;
+  left: 50%;
+  top: calc(max(12px, env(safe-area-inset-top)) + 72px);
+  transform: translateX(-50%);
+  z-index: 45;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  max-width: min(560px, calc(100vw - 24px));
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(20, 20, 28, 0.92);
+  color: #fff;
+  font-size: 0.875rem;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+}
+.gfx-notice button {
+  padding: 4px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  border-radius: 999px;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+.gfx-notice button:hover,
+.gfx-notice button:focus-visible {
+  background: rgba(255, 255, 255, 0.15);
 }

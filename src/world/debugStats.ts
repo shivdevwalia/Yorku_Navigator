@@ -6,6 +6,9 @@ export interface DebugStats {
   triangles: number;
   geometries: number;
   textures: number;
+  /** Canvas pixel ratio and size in device pixels. */
+  dpr: number;
+  canvas: string;
 }
 
 export const debugStats: DebugStats = {
@@ -15,6 +18,8 @@ export const debugStats: DebugStats = {
   triangles: 0,
   geometries: 0,
   textures: 0,
+  dpr: 1,
+  canvas: '',
 };
 
 declare global {

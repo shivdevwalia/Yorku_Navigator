@@ -20,6 +20,13 @@ const mul = (a: RGB, b: RGB): RGB => [a[0] * b[0], a[1] * b[1], a[2] * b[2]];
 
 /** Warm colour the sun light is pushed towards at golden hour. */
 export const GOLDEN: RGB = [1.0, 0.72, 0.42];
+/**
+ * How much darker the moon light and the sky (hemisphere) light get at full night. Night must read as
+ * night, not dusk (QA WORLD-08), while the ground and buildings stay readable; lit windows, lamps and
+ * their bloom are emissive, so they stand out more as the rest dims.
+ */
+export const NIGHT_DIM = { light: 0.45, hemi: 0.4 } as const;
+
 /** Pale haze colour of a snowy winter day. */
 export const WINTER_HAZE: RGB = [0.86, 0.9, 0.95];
 
@@ -53,12 +60,14 @@ export function atmosphere(altitude: number, base: SkyLighting, look: SeasonLook
   lightColor = mul(lightColor, mix([1, 1, 1], look.lightTint, base.day));
   const fogColor = mix(base.fogColor, WINTER_HAZE, look.haze * base.day);
   const night = 1 - base.day;
+  // Full dimming only once the sun is well below the horizon (deep night), easing in through dusk.
+  const deep = smoothstep(0.35, 1, night);
   const fogNear = 220 - 120 * night - 40 * look.haze;
   const fogFar = 1000 - 450 * night - 350 * look.haze;
   return {
     lightColor,
-    lightIntensity: base.lightIntensity * (1 + 0.12 * golden),
-    hemiIntensity: base.hemiIntensity * (1 + 0.1 * night),
+    lightIntensity: base.lightIntensity * (1 + 0.12 * golden) * (1 - NIGHT_DIM.light * deep),
+    hemiIntensity: base.hemiIntensity * (1 - NIGHT_DIM.hemi * deep),
     fogColor,
     fogNear,
     fogFar,
