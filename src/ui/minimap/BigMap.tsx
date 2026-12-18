@@ -130,6 +130,12 @@ export function BigMap({ statics, data, route, destination, onClose, onSelectBui
     return () => window.clearTimeout(t);
   }, [note]);
 
+  // Toasts wait while the map is open (MAP-08); the z-index keeps any that slip through underneath.
+  useEffect(() => {
+    useGameStore.getState().setToastBlocker('bigmap', true);
+    return () => useGameStore.getState().setToastBlocker('bigmap', false);
+  }, []);
+
   // Focus moves into the dialog and back out when it closes (MAP-10).
   useEffect(() => {
     const prev = document.activeElement instanceof HTMLElement ? document.activeElement : null;
