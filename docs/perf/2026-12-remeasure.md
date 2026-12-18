@@ -99,7 +99,7 @@ Draws are unchanged: High 36 day / 51 night street, 31 / 46 overview.
    - Effect for users: **none with vsync**. No stall > 300 ms in any capped run.
    - Effect on measurements: future perf work should use the mean, not p50, as #42 already noted.
 5. Load-to-ready time (`.loading.done`) is ~3.0–3.5 s by day and ~6 s at night on High, where the composer
-   prewarm adds time. Shader cache was warm per browser profile only, and each run is a fresh profile.
+   prewarm adds time. Each run uses a fresh Playwright profile, so the shader cache is cold (worst case).
 
 ## Reproduce
 ```
