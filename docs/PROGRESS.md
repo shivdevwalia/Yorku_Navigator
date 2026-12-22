@@ -334,7 +334,7 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 - **IN FLIGHT (wave 26, launched 2026-12-22):** one Opus agent on `feat/p10-fly-speed`, from the user's play-through:
   (1) fly keys "straight, up and back don't go" and are unclear → find the cause, never stuck (slide along walls), drop
   Ctrl as a fly key (Ctrl+W closes the tab), on-screen key guide; (2) walking and biking still too slow → targets walk
-  4.5 / run 9 / bike 11 / boost 16 m/s; displayed travel times stay realistic. **Fix done: PR #52, head 8165a1b, CI green; independent Opus review running.** Then: independent review (collision
+  4.5 / run 9 / bike 11 / boost 16 m/s; displayed travel times stay realistic. **PR #52 (head 8165a1b) reviewed: merge after one fix — launch under a door awning + Q sinks the drone underground; fix agent resumed 2026-12-22, then a short re-check.** Then: independent review (collision
   is touched), merge, rebuild the user's preview (`npx vite preview --port 4317`).
 - **Next up:** other agent-doable work is exhausted (wave 25 done 2026-12-18). Remaining Phase 8 items need the user:
   phone FPS check + a quick look on the user's own
@@ -432,6 +432,9 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   PR head matches the agent's worktree before merging.
 - Roofs: ridges run along each footprint's long axis (terrace rows get ridges along the row); no domes in real data.
 - World known issues: generic buildings are extruded outlines + window shader (landmarks are custom).
+- Bike "Stairs ahead — you got off" fires on step-free routes (SCL→VH, CLH→DB, BSB→SCL; also before #52): `stairsAhead`
+  (`src/modes/stepZones.ts`) matches any steps edge within 1.6 m, even one beside the path. Fix idea: dismount only when the
+  nearest edge is steps and the match is inside it. Also check: bike may get stuck ~43 m before DB on CLH→DB at (170, 313).
 - Teleport while riding the bike ignores `teleportFacing` (PlayerController keeps the bike's own state) — **won't fix
   (user, 2026-12-18)**.
 - Bike (PR #48, merged): cranks/pedals turn with the rider's leg phase (`src/modes/bikeCrank.ts`, `poseCranks` rewrites ~0.6k
