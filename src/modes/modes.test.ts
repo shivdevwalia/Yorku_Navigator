@@ -23,7 +23,7 @@ import {
   droneSpeed,
 } from './drone';
 import { nextMode } from './modeTransitions';
-import { nearSteps, stairsAhead } from './stepZones';
+import { onStairs, stairsAhead } from './stepZones';
 import { REAL_BIKE_SPEED, scaleRemaining, travelDuration } from './travelTime';
 
 function run(
@@ -236,8 +236,8 @@ describe('biking time', () => {
 describe('step zones', () => {
   const graph = loadNavGraph(fixtureNavGraphJson).data;
   it('detects stairs near the A–E steps edge', () => {
-    expect(nearSteps(graph, 50, 50)).toBe(true);
-    expect(nearSteps(graph, 150, 0)).toBe(false);
+    expect(onStairs(graph, 50, 50)).toBe(true);
+    expect(onStairs(graph, 150, 0)).toBe(false);
   });
   it('looks ahead along the heading', () => {
     // 1.2 m before the edge, heading +x/+z diagonal
