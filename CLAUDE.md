@@ -15,7 +15,7 @@ route on the ground, and walk there with a character.
 
 ## How work is organized
 - The main session is an **orchestrator**: it never writes or edits app code (only docs: this file, `README.md` and
-  `docs/`). It spawns **Opus** subagents (`claude-opus-5-5`; in T3 Code use `delegate_task` with
+  `docs/`). It spawns **Sonnet** subagents (`claude-sonnet-5-6`, medium effort; in T3 Code use `delegate_task` with
   `isolation: "worktree"`), each working on its own branch in its own worktree and opening a PR to `main`.
   Each brief must be self-contained: tell the agent to read this file, name its branch and the files it owns, list
   files other agents own, and require push-early + draft PR.

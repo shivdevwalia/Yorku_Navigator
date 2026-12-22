@@ -331,7 +331,9 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   (3) exploratory QA agents, 1–2 at a time, on the remaining areas (walking, modes, navigation, maps, game, UI,
   mobile) → `docs/QA_REPORT.md`; (4) user checks feel/sound, then 3–5 students on their own devices.
   Testers must always launch browsers with `--mute-audio` and `?sound=0` (game audio beeped through the user's speakers).
-- **Nothing in flight.** Wave 26 (2026-12-22, from the user's play-through) merged as #52 (squash 0ecfb0f):
+- **IN FLIGHT (wave 27):** false "Stairs ahead" dismount on bike routes + bike stuck before DB on CLH→DB:
+  `feat/p10-bike-stairs`, Sonnet 5.6 (medium) agent. Then: independent review, merge, close threads/worktrees.
+- Wave 26 (2026-12-22, from the user's play-through) merged as #52 (squash 0ecfb0f):
   - Fly: the drone could launch inside a building (no key moved it) and stopped dead at walls. Now `chooseLaunch` +
     `droneStep` (`src/modes/drone.ts`) launch clear, slide along surfaces, keep a 3 m floor (hard minimum 0.6 m).
     WASD = arrows (level flight), Space/E up, Q down, Ctrl no longer a fly key; on-screen key guide on desktop.
@@ -480,6 +482,7 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 - 2026-12-14: Real-GPU FPS check is deferred to the end (Phase 8 perf pass). Don't ask the user before then;
   agents keep work cheap meanwhile (Iris Xe budget) and report draw calls/tris.
 - 2026-12-22: User wants faster movement (walk 2.6 and bike 5.5 m/s felt slow) and arrow keys in every mode → #52.
+- User asked for **Sonnet 5.6, medium effort** (`claude-sonnet-5-6`) agents from wave 27 on (replaces Opus 5.5).
 
 ## Open questions for the user
 - Archives of Ontario and tennis courts not matched to a building outline (low priority).
