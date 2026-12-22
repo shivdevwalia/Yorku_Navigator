@@ -435,15 +435,18 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   fixed by #50. PR #46 committed refreshed
   e2e/layout screenshots in `docs/screenshots/` (e2e rewrites them) — harmless churn.
 - Now on React 19 + R3F 9 + drei 10 (PR #34); no manual play-through of sound/touch joystick after the upgrade.
-- Routes (#43): buildings are solid (no interiors) → some detours (spawn→Ross 2.63×, 32 of 4,615 routes > 3×) — wave 25 d
-  investigating. 146 connectors > 15 m only checked against buildings. `validate.ts` warns 9 named buildings have an
+- Routes: buildings are solid (no interiors), so some detours remain after #47 (spawn→Central Square 2.23×, worst coded
+  pair 4.14×). 146 connectors > 15 m only checked against buildings. `validate.ts` warns 9 named buildings have an
   unlinked non-emergency entrance. route-check.mjs needs the dev server (not the build). Prettier drift in 11 files.
 
 ## Remaining work (see IMPLEMENTATION_PLAN.md phases)
 - **Phase 6 — Polish + life:** done (PRs #18–#20, #22).
 - **Phase 7 — Game features:** done (PRs #21, #23, #24). Leaderboards skipped (needs a backend).
-- **Phase 8 — Launch:** perf pass on a real GPU and phones (user measures FPS with F3 then, Low vs High), quality presets, onboarding, About/attribution
-  screen, privacy-friendly analytics, deploy (Vercel/Netlify), test with first-year students.
+- **Phase 8 — Launch:** perf, quality presets, onboarding, About/attribution, 2D map, accessibility done. Left (needs the
+  user): deploy (`docs/DEPLOY.md`), domain, analytics choice, real-phone check, sound levels by ear, ground checks,
+  testing with first-year students. Optional agent work: minimap street names (MAP-06), arm clipping check (WALK-11).
+- Docs refreshed 2026-12-22: status per finding in `QA_REPORT.md`, status per phase in `IMPLEMENTATION_PLAN.md`, agent
+  rules in `CLAUDE.md` (Opus, max 4–5, reviewer for risky PRs), `README.md`.
 
 ## Decisions log
 - 2026-12-14: Stylized game look on accurate real geography. Open data only, no Google tiles or API keys.

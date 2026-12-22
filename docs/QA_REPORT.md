@@ -1,8 +1,7 @@
 # QA report
 
 Found by AI tester agents on 2026-12-16/17 (overnight run), playing the production build in **headed Chrome on the
-real GPU** (Intel Iris Xe, ANGLE D3D11), muted. **Diagnosis only — nothing here is fixed yet.** The next session works
-from this file. Severity: **blocker** (app unusable) / **major** (feature broken or very bad experience) / **minor** /
+real GPU** (Intel Iris Xe, ANGLE D3D11), muted. Severity: **blocker** (app unusable) / **major** (feature broken or very bad experience) / **minor** /
 **polish**. Timings were measured while other testers shared the GPU, so absolute numbers are noisy; comparisons are
 like-for-like.
 
@@ -11,7 +10,29 @@ How to start: read this file, then the draft [PR #35](https://github.com/shivdev
 time/quality/season, frame times, screenshots), and the full render diagnosis. Its `--toggle=1` runtime quality
 switch does not work yet.
 
-## Summary and recommended fix order
+## Fix status (updated 2026-12-22)
+
+**Of the 133 findings, 128 are fixed, 4 partly fixed and 1 not reproduced.** Of the user's 6 own reports, 5 are fixed
+and 1 is open. Every heading below carries its status and fixing PR. The text under each heading is the **original
+finding, kept as a record**: it describes the app before the fixes. Audited on 2026-12-18 against the PRs, the code on
+main and headless spot checks; MOB-10 and MODE-14 were finished afterwards (#51, #50).
+
+Still open:
+
+| Item | Status | What's left |
+|---|---|---|
+| NAV-09 | partly fixed (#43, #47) | Spawn → Ross 1.41×, worst coded pair 4.14× (was 7.98×), but spawn → Central Square is still 2.23× and Scott 1.72×. Other outdoor links need an imagery or ground check. Routes through buildings: declined by the user. |
+| MAP-06 | partly fixed (#40) | No street labels: the minimap data has no road names. |
+| WALK-11 | partly fixed (#39) | Collision radius is now 0.45 m; nobody has checked whether arms still clip into walls. |
+| WALK-12 | partly fixed (#37, #39) | Keys no longer leak into dialogs. Esc in search still takes two presses (clear, then close); recommended to leave as is. |
+| MODE-13 | not reproduced (#38) | Depth bias added anyway; watch for speckle on a real GPU while moving. |
+| User report: audio beeps | open | Volumes were never tuned by ear; needs the user. |
+
+Fixed but only lightly checked: MOB-17 (no real touch test), UI-07/UI-08 (headless only), GAME-07 (toasts not seen on
+screen), WORLD-11 (warning filtered, not migrated), WORLD-08 (judgement call). All MOB-* fixes were tested in emulated
+viewports only, not on a real phone.
+
+## Summary and recommended fix order (as written before the fixes)
 
 All 8 areas were tested on 2026-12-16/17, plus a render diagnosis (PR #35). There are about 120 findings: 3 blockers,
 about 30 major, and the rest minor/polish. Duplicates between testers are cross-referenced ("= X"). Fix in this order:
@@ -69,7 +90,7 @@ run it before merges. Testers must launch browsers with `--mute-audio` and `?sou
 
 ~35 headed real-GPU runs; bisect over 138a952 (before #32), ff5a1b0 (#32), e877f5c (#33), 17cd9d3 (#34).
 
-### PERF-01 · blocker · Black 3D canvas — root cause not found
+### PERF-01 · ✅ fixed #42 · blocker · Black 3D canvas — root cause not found
 - Never reproduced in the agent's runs; no context loss or console errors; no commit in the bisect causes it.
 - Not a plain context loss: a forced loss shows the light-blue page background, and three restores in ~1.7 s.
 - Ranked guesses: (1) NaN/Inf in the half-float bloom of the night post-fx (High, dusk→night; user's time was
@@ -79,20 +100,20 @@ run it before merges. Testers must launch browsers with `--mute-audio` and `?sou
   F12 console from a run that goes black.
 - Also: add a black-frame / context-loss watchdog that falls back to Low (or the 2D map) with a message.
 
-### PERF-02 · major · Walking is slow motion below 20 fps
+### PERF-02 · ✅ fixed #39 · major · Walking is slow motion below 20 fps
 - `src/player/PlayerController.tsx:61` clamps `dt` to 1/20 s, so at 5–11 fps (measured at night on High) the player
   moves at 25–55% of real speed. Drone, camera rig and ambient life use a 0.1 s clamp with the same problem.
 - Fix: sub-step or raise the clamp so movement stays real-time down to ~10–15 fps.
 - Design note: walk is a realistic 1.4 m/s (Shift 4 m/s), so crossing campus takes ~15 min. Consider a faster
   default or making run the default.
 
-### PERF-03 · major · Auto quality never drops to Low
+### PERF-03 · ✅ fixed #42 · major · Auto quality never drops to Low
 - At 5–11 fps the overlay stayed on `high` for 18–24 s in four runs. The sampler needs ≥20 frames in a 3 s window
   and is one-shot; the 3–5 s night post-fx compile frame eats the warm-up and sampling window, so it gives up.
 - Fix: time-based rolling sampler that keeps watching (and can drop later), ignores compile hitches, and takes
   canvas resolution into account (it currently ignores resolution entirely).
 
-### PERF-04 · major · Overall slowness: fill rate + night post-fx composer (not React 19)
+### PERF-04 · ✅ fixed #42 · major · Overall slowness: fill rate + night post-fx composer (not React 19)
 
 | Canvas 3840×1950 | 138a952 (before #32) | e877f5c (#33) | 17cd9d3 (#34, main) |
 |---|---|---|---|
@@ -105,13 +126,13 @@ run it before merges. Testers must launch browsers with `--mute-audio` and `?sou
 - Fix, in order: cap total canvas pixels + adaptive DPR; remove MSAA and the half-float buffer, bloom at half
   resolution; prewarm the composer behind the loading screen; fix the Auto sampler (PERF-03).
 
-### PERF-05 · major · 3–5 s freezes at game start
+### PERF-05 · ✅ fixed #42 · major · 3–5 s freezes at game start
 - Every load on every commit has 2–3 shader-compile freezes of 3–5 s; the last one is the post-fx composer mounting
   just as the loading screen ends — the "glitch" the user feels at start.
 - Fix: compile/prewarm all materials and the composer (`gl.compile` / `renderer.compileAsync`) behind the loading
   screen.
 
-### WORLD-T1 · major · Trees glitchy (incl. Low) — not reproduced
+### WORLD-T1 · ✅ fixed #38 · major · Trees glitchy (incl. Low) — not reproduced
 - Low disables tree shadows, so #33's depth material isn't involved on Low.
 - Candidates: winter trees intentionally keep only ~25% of leaf clusters (may read as "broken"); the leaf cut-out
   hash uses `sin` on large arguments, which differs between Intel/ANGLE and SwiftShader; a constant wind lean skews
@@ -119,12 +140,12 @@ run it before merges. Testers must launch browsers with `--mute-audio` and `?sou
 - Fix: sin-free hash or baked per-leaf flags; reconsider the winter look; verify with real-GPU screenshots at a
   tree-dense spot.
 
-### MODE-F1 · major · Character not visible in fly mode (code-read)
+### MODE-F1 · ✅ fixed #36 · major · Character not visible in fly mode (code-read)
 - The drone launches ≥18 m up, keeps the follow camera's heading and pitch and never aims at the player, so after
   the glide the character is below the view.
 - Fix: aim the launch at the player and draw a marker/beacon above the player while flying.
 
-### UI-L1 · major · 3D label pills overlap the HUD
+### UI-L1 · ✅ fixed #38 · major · 3D label pills overlap the HUD
 - Labels are a custom DOM pool (not drei `Html`). Placement only checks label vs label — no exclusion for the top
   bar, search or minimap. Widths come from canvas `measureText`, ignoring CSS padding and truncation of long names.
 - Fix: seed the placed list with the HUD rectangles; measure real DOM widths.
@@ -141,7 +162,7 @@ run it before merges. Testers must launch browsers with `--mute-audio` and `?sou
 ~140 page loads, 25+ scenarios: 12 times of day, all seasons, Low/High, follow/overview/fly, 12 landmark + 48
 building-code spawns. Screenshots: `docs/qa/world-*.jpg`. No WebGL context loss and no console errors in any run.
 
-### WORLD-01 · blocker · Canvas goes fully black on High at dusk/night — REPRODUCED (the user's black screen)
+### WORLD-01 · ✅ fixed #42 · blocker · Canvas goes fully black on High at dusk/night — REPRODUCED (the user's black screen)
 - **Conditions:** High quality + post-fx composer (mounts when `lightingState.bloom` > ~0.14), i.e. roughly
   **16:00–09:00** (15:30 fine, 16:15 black; 08:30 black, 09:30 fine). Any season. **Low never goes black.**
 - **Repro A (overview):** `http://localhost:4317/?intro=0&tutorial=0&quality=high&time=22:00`, press `O` → black,
@@ -159,7 +180,7 @@ building-code spawns. Screenshots: `docs/qa/world-*.jpg`. No WebGL context loss 
   `isnan` guard) so one bad pixel can never black out the frame.
 - Screenshots: `docs/qa/world-01-black-overview.jpg`, `world-01-black-ACE.jpg`, `world-01-black-intro.jpg`.
 
-### WORLD-02 · major · Trees look broken in fall and winter (the user's glitchy trees)
+### WORLD-02 · ✅ fixed #38 · major · Trees look broken in fall and winter (the user's glitchy trees)
 - **Winter (bare trees):** the canopy is drawn as disconnected bright-green and white flat shards floating around
   the trunk — looks like a shredded mesh, not branches. On both High and Low (same leaf cut-out shader).
 - **Fall:** faceted canopies with triangular see-through holes — looks torn, not stylized.
@@ -169,44 +190,44 @@ building-code spawns. Screenshots: `docs/qa/world-*.jpg`. No WebGL context loss 
 - Expected: solid foliage; in winter, bare (snow-covered) branches with no green shards.
 - Screenshots: `docs/qa/world-02-winter-trees-low.jpg`, `world-02-winter-trees-high.jpg`, `world-02-fall-trees.jpg`.
 
-### WORLD-03 · minor · Fly mode glides the camera away from the character
+### WORLD-03 · ✅ fixed #36 · minor · Fly mode glides the camera away from the character
 - Press `V` at spawn: the camera rises while looking at the building, so the character leaves the frame at once.
   The character is drawn normally (flying back with `S` shows it). Explains "character invisible in fly mode";
   at night WORLD-01 also hides it. Same as MODE-F1. Screenshot: `docs/qa/world-03-fly-character.jpg`.
 
-### WORLD-04 · minor · 3D labels slide under the top bar and HUD buttons
+### WORLD-04 · ✅ fixed #38 · minor · 3D labels slide under the top bar and HUD buttons
 - In fly/overview, label pills appear faded and partly hidden behind the search bar and the My classes / Quests /
   Progress buttons, and clipped at the left edge (e.g. "Lumbers Building" under search). Same root cause as UI-L1.
 - Screenshots: `docs/qa/world-04-labels-under-hud.jpg`, `world-04-labels-overview.jpg`.
 
-### WORLD-05 · minor · Tree canopy fills the screen at some spawns
+### WORLD-05 · ✅ fixed #39 · minor · Tree canopy fills the screen at some spawns
 - `?intro=0&tutorial=0&quality=high&season=summer&time=12:00&from=ACE`: the follow camera sits inside/behind a
   canopy; a solid green mass covers half the character. Clears after ~1.5 s of walking. Expected: trees between
   camera and player fade out, or the camera avoids them. Screenshot: `docs/qa/world-05-canopy-spawn.jpg`.
 
-### WORLD-06 · minor · Ross spawn mostly covered by the red awning
+### WORLD-06 · ✅ fixed #39 · minor · Ross spawn mostly covered by the red awning
 - `?from=R`: a huge red awning covers the lower half of the screen. Spawn/camera should avoid it.
   Screenshot: `docs/qa/world-06-ross-awning.jpg`.
 
-### WORLD-07 · polish · F3/`?debug` stats wrong when bloom is on; overlay under the HUD buttons
+### WORLD-07 · ✅ fixed #42 · polish · F3/`?debug` stats wrong when bloom is on; overlay under the HUD buttons
 - Reads only the last composer pass → "1 draw call / 1 tri" at dusk/night on High. Overlay text is partly behind
   My classes / Quests / Progress. (Same as the PR #35 finding.)
 
-### WORLD-08 · polish · Night reads as dusk
+### WORLD-08 · ✅ fixed #42 · polish · Night reads as dusk
 - `?time=22:00` / `02:00`: mean luminance ~125–146/255, ground mid-grey; 02:00 looks like overcast dusk.
   Judgement call. Screenshot: `docs/qa/world-08-night.jpg`.
 
-### WORLD-09 · polish · No grass change in fall/spring; blotchy winter ground
+### WORLD-09 · ✅ fixed #38 · polish · No grass change in fall/spring; blotchy winter ground
 - Fall/spring grass is the same vivid green as summer. Winter snow ground shows large faint green/grey rectangular
   patches (e.g. at Bergeron). Screenshot: `docs/qa/world-09-winter-ground.jpg`.
 
-### WORLD-10 · polish · Overlapping crosswalk stripes at Pioneer Village
+### WORLD-10 · ✅ fixed #38 · polish · Overlapping crosswalk stripes at Pioneer Village
 - `?from=Pioneer Village Station`, zoom out: several zebra sets cross in a fan. Screenshot:
   `docs/qa/world-10-crosswalks.jpg`.
 
-### WORLD-11 · polish · `THREE.Clock` deprecation warning on every load (use `THREE.Timer`).
+### WORLD-11 · ✅ fixed #42 · polish · `THREE.Clock` deprecation warning on every load (use `THREE.Timer`).
 
-### WORLD-12 · polish · Door plaques too small to read at the default follow distance (e.g. "SCL / Scott Library").
+### WORLD-12 · ✅ fixed #38 · polish · Door plaques too small to read at the default follow distance (e.g. "SCL / Scott Library").
 
 **Worked fine:** day rendering on Low and High; terrain/ground (no z-fighting or holes); building outlines, windows,
 roofs, rooftop boxes, parapets; all landmarks; doors/awnings on walls; shadows stable (no shimmer/acne/popping);
@@ -218,7 +239,7 @@ colours; overview and fly in daylight; zoom clamps; switching to Low fixes the b
 ~28 scenarios, headed Chrome on Iris Xe, muted. Screenshots: `docs/qa/mode-*.jpg`. No context loss; only the
 `THREE.Clock` warning. FPS at 60 once window throttling was disabled.
 
-### MODE-01 · blocker · Drag-to-look does nothing in fly mode — the drone can't be turned or aimed
+### MODE-01 · ✅ fixed #36 · blocker · Drag-to-look does nothing in fly mode — the drone can't be turned or aimed
 - `?intro=0&tutorial=0&time=12:00&quality=low&from=Vari%20Hall`, press `V`, drag the mouse any direction (or wheel):
   camera direction stays exactly the same (before/after screenshots pixel-identical). Help + hint say "drag to look".
 - Likely cause: `src/.../CameraRig.tsx:88-89` calls `consumeLook()` every frame while `drone.active`, discarding the
@@ -227,66 +248,66 @@ colours; overview and fly in daylight; zoom clamps; switching to Low fixes the b
   around; first frame after launch is often a roof/wall. Walk/bike orbit-drag work. 100%.
 - Screenshot: `docs/qa/mode-01-fly-enter.jpg`.
 
-### MODE-02 · major · Movement is frame-rate dependent below 20 fps (= PERF-02)
+### MODE-02 · ✅ fixed #39 · major · Movement is frame-rate dependent below 20 fps (= PERF-02)
 - At ~1 fps, 3 s of W moved 0.17 m walking / ~0 m on the bike; at 60 fps 4.19 m. `PlayerController` clamps
   `dt = min(delta, 1/20)`. High winter at 9–17 fps → ~45–85% speed.
 
-### MODE-03 · major · Walking feels too slow even at 60 fps
+### MODE-03 · ✅ fixed #39 · major · Walking feels too slow even at 60 fps
 - Walk 1.4 m/s, run ~4 m/s, bike 5.5 / 8 m/s. 140 m to Ross takes ~100 s on foot. Realistic but slow for a game;
   matches the user's complaint. Suggest faster default walk (or run by default).
 
-### MODE-04 · major · Black canvas in fly mode on High from ~17:30 through night (= WORLD-01)
+### MODE-04 · ✅ fixed #42 · major · Black canvas in fly mode on High from ~17:30 through night (= WORLD-01)
 - `?time=22:00&quality=high`, `V` → black, only HTML labels; landing restores; Low fine.
 
-### MODE-05 · major · Bike pinned against a wall can't turn or reverse; default spawn faces a wall
+### MODE-05 · ✅ fixed #36 · major · Bike pinned against a wall can't turn or reverse; default spawn faces a wall
 - `?intro=0&tutorial=0&from=Vari%20Hall`, `B`, `W`: bike creeps into the door wall and sticks. W+A for 3 s turned
   0.13 rad and didn't move. S/ArrowDown do nothing (no reverse). Same after ramming a wall at 8 m/s. Only escape:
   dismount, walk away, remount. Need reverse/pivot. Screenshot: `docs/qa/mode-05-bike-pinned.jpg`.
 
-### MODE-06 · major (touch, landscape) · Fly ▲ Up button hidden under the top-right HUD
+### MODE-06 · ✅ fixed #36 · major (touch, landscape) · Fly ▲ Up button hidden under the top-right HUD
 - Touch context 844×390, tap 🛸 Fly: ▲ sits under the Maya pill and ?/gear buttons. Also a meaningless Jump button
   is shown in fly mode. Screenshot: `docs/qa/mode-06-touch-fly.jpg`.
 
-### MODE-07 · major · Labels overlap the top bar in fly mode (= UI-L1 / WORLD-04)
+### MODE-07 · ✅ fixed #38 · major · Labels overlap the top bar in fly mode (= UI-L1 / WORLD-04)
 - "Curtis Lecture Halls" clipped at the top edge; "York University Plant Growth Facility", "Steacie…" under the
   Maya pill and gear/? buttons.
 
-### MODE-08 · minor · "Skip flyover (Esc)" pill covers the Walk/Fly buttons during "Fly me there"
+### MODE-08 · ✅ fixed #37 · minor · "Skip flyover (Esc)" pill covers the Walk/Fly buttons during "Fly me there"
 - `?from=Ross&to=Scott`, "Fly me there". Screenshot: `docs/qa/mode-08-skip-pill.jpg`.
 
-### MODE-09 · minor · Esc inconsistent with panels open while flying
+### MODE-09 · ✅ fixed #36 · minor · Esc inconsistent with panels open while flying
 - Classes panel open in fly + Esc → closes the panel AND exits fly. Help open + Esc → closes only Help. Also `V` is
   ignored with Classes open, but E/Space still move the drone.
 
-### MODE-10 · minor · Bottom hint strip isn't mode-aware; no speed indicator
+### MODE-10 · ✅ fixed #36 · minor · Bottom hint strip isn't mode-aware; no speed indicator
 - In fly it still says "Space jump · drag to look · B bike". Screenshot: `docs/qa/mode-10-hint-strip.jpg`.
 
-### MODE-11 · minor · `B` in overview (`O`) toggles the mode invisibly
+### MODE-11 · ✅ fixed #36 · minor · `B` in overview (`O`) toggles the mode invisibly
 - Ride, `O`, `B`: mode flips to walk but the bike model stays visible until you leave overview. `V` in overview is
   accepted too and takes effect on leaving overview.
 
-### MODE-12 · minor · Fly bounds too generous; beyond campus is a flat green void
+### MODE-12 · ✅ fixed #36 · minor · Fly bounds too generous; beyond campus is a flat green void
 - Up to ±1900 m / 300 m; past ~±1000 m everything is flat green. Screenshot: `docs/qa/mode-12-fly-bounds.jpg`.
 
-### MODE-13 · minor · Dashed speckle artifacts near the horizon at 200–300 m (Low)
+### MODE-13 · ⚪ not reproduced (#38) · minor · Dashed speckle artifacts near the horizon at 200–300 m (Low)
 - Probably far ground-layer/road geometry z-fighting. Screenshot: `docs/qa/mode-13-horizon-speckle.jpg`.
 
-### MODE-14 · polish · Rider pose / bike scale
+### MODE-14 · ✅ fixed #36, #46, #48, #50 · polish · Rider pose / bike scale
 - Arms stick straight out sideways; one leg hangs stiffly; bike small next to the chibi rider (wheel top at knee);
   from behind the bike reads as a thin black pole. Seat height OK, lean works. Screenshot:
   `docs/qa/mode-14-rider-pose.jpg`.
 
-### MODE-15 · polish · `?debug` overlay partly covered by My classes / Quests / Progress (= WORLD-07).
+### MODE-15 · ✅ fixed #42 · polish · `?debug` overlay partly covered by My classes / Quests / Progress (= WORLD-07).
 
-### MODE-16 · minor · Camera inside the character at the Bethune spawn
+### MODE-16 · ✅ fixed #39, #46 · minor · Camera inside the character at the Bethune spawn
 - `?from=Bethune`: camera ~2.4 m from the player, a giant head fills the screen. Screenshot:
   `docs/qa/mode-16-bethune-camera.jpg`.
 
-### MODE-17 · minor · Paths/routes lead into building walls
+### MODE-17 · ✅ fixed #43 · minor · Paths/routes lead into building walls
 - From the Vari Hall spawn, the footway north (-123,-16) ends at a closed door; the bike sticks there. The walking
   route ribbon from Vari Hall also runs into the wall. Screenshot: `docs/qa/mode-17-route-into-wall.jpg`.
 
-### MODE-18 · minor · Route ribbon covers the lower third of the screen like a red slab
+### MODE-18 · ✅ fixed #39 · minor · Route ribbon covers the lower third of the screen like a red slab
 - `?from=Ross&to=Vari%20Hall`, Go, bike mode. Screenshot: `docs/qa/mode-18-ribbon-slab.jpg`.
 
 **Character "invisible" in fly mode:** confirmed — no drone model (first-person view) and the camera launches up
@@ -305,50 +326,50 @@ night bike on High; touch Fly/Land + bike mount.
 `docs/qa/walk-*.jpg`. No console errors, no context loss. **This tester never saw the black screen** (its runs
 were in follow-camera views that WORLD-01 shows are usually fine).
 
-### WALK-01 · major · Teleport/arrival can put the player inside a building (camera inside walls)
+### WALK-01 · ✅ fixed #43 · major · Teleport/arrival can put the player inside a building (camera inside walls)
 - `?intro=0&tutorial=0&sound=0&to=BSB`, Teleport → player at (−117.6, 20.5), inside Vari Hall, 43 m from Behavioural
   Sciences. `?to=BU` → 0.4 m from the entrance, inside Burton, camera inside the building. `?to=CFT`, `?to=DB` →
   camera inside, screen dark purple. Of 50 codes: 4 visibly broken, 2 more with the camera inside walls.
 - Screenshots: `docs/qa/walk-01-teleport-BSB.jpg`, `walk-01-teleport-DB.jpg`.
 
-### WALK-02 · major · Player walks through trees, benches, bike racks, bins and bus-stop signs
+### WALK-02 · ✅ fixed #39, #46 · major · Player walks through trees, benches, bike racks, bins and bus-stop signs
 - 15/15 passes went straight through (closest approach 0.0–0.07 m). Only lamp posts and shelter back walls collide
   (`propColliders.ts`). Gap, not a regression. Screenshots: `docs/qa/walk-02-through-tree.jpg`,
   `walk-02-through-bench.jpg`.
 
-### WALK-03 · minor · Inside a solid footprint there's no push-out
+### WALK-03 · ✅ fixed #39 · minor · Inside a solid footprint there's no push-out
 - After a bad teleport (or "Start here") the player walks freely inside the building. 12 of 70 sampled navgraph nodes
   lie inside outlines (Lassonde, Founders, Accolade East, Schulich, Petrie…). Can't happen by walking.
   Screenshot: `docs/qa/walk-03-inside-lassonde.jpg`.
 
-### WALK-04 · minor · At max zoom near Vari Hall a roof slab hides most of the character
+### WALK-04 · ✅ fixed #39 · minor · At max zoom near Vari Hall a roof slab hides most of the character
 - Camera above the roof (not inside), no occlusion handling. Screenshot: `docs/qa/walk-04-roof-occlusion.jpg`.
 
-### WALK-05 · minor · Trees: detached flat leaf shards, even on Low (= WORLD-02)
+### WALK-05 · ✅ fixed #38 · minor · Trees: detached flat leaf shards, even on Low (= WORLD-02)
 - In winter the shards are still bright green with white patches. Screenshot: `docs/qa/walk-05-trees-winter-low.jpg`.
 
-### WALK-06 · minor · 3D labels in the top-bar band and over the character (= UI-L1)
+### WALK-06 · ✅ fixed #38 · minor · 3D labels in the top-bar band and over the character (= UI-L1)
 - "Stedman Lecture Halls", "First Student Centre" beside the search box; "…ilding" behind the title pill; faint
   "Bergeron Centre…" label drawn over the character's head at min zoom. Screenshot: `docs/qa/walk-06-labels-fly.jpg`.
 
-### WALK-07 · minor · Debug "turbo" key `T` live in production; walking slow for 400 m routes
+### WALK-07 · ✅ fixed #39 · minor · Debug "turbo" key `T` live in production; walking slow for 400 m routes
 - `T` triples speed (≈4.2 m/s walk, ≈12 m/s with Shift); not in help; inflates km walked and Marathon/Speedrunner.
   Remove or gate behind `?debug`. Walk 1.37–1.40 m/s, run 3.86–4.0 m/s; `?to=SCL` = 405 m ≈ 5 min on foot.
 
-### WALK-08 · minor · Fly mode starts with the character off-screen, nothing marks it (= WORLD-03, MODE-F1)
+### WALK-08 · ✅ fixed #36 · minor · Fly mode starts with the character off-screen, nothing marks it (= WORLD-03, MODE-F1)
 - After `V` the player projects to screen y=1176 (below a 900 px frame). Screenshot: `docs/qa/walk-08-fly-start.jpg`.
 
-### WALK-09 · polish · Up to 3 stacked "New place" toasts at bottom-centre cover the character.
+### WALK-09 · ✅ fixed #41 · polish · Up to 3 stacked "New place" toasts at bottom-centre cover the character.
 
-### WALK-10 · polish · Right-drag orbits but the browser context menu pops on release (`contextmenu` not prevented).
+### WALK-10 · ✅ fixed #39 · polish · Right-drag orbits but the browser context menu pops on release (`contextmenu` not prevented).
 
-### WALK-11 · polish · Character's arms clip into walls (collision radius 0.4 m < model width).
+### WALK-11 · 🟡 partly fixed #39 · polish · Character's arms clip into walls (collision radius 0.4 m < model width).
 - Screenshot: `docs/qa/walk-11-wall-overlap.jpg`.
 
-### WALK-12 · polish · Help/search don't pause movement; Esc in search needs two presses
+### WALK-12 · 🟡 partly fixed #37, #39 · polish · Help/search don't pause movement; Esc in search needs two presses
 - With help open a held S keeps walking. With text typed, the first Esc only clears the text.
 
-### WALK-13 · polish · `?debug` reads draws=1 tris=1 on High at dusk/night (= WORLD-07).
+### WALK-13 · ✅ fixed #42 · polish · `?debug` reads draws=1 tris=1 on High at dusk/night (= WORLD-07).
 
 **Not conclusive:** player–vehicle collision (no vehicle passed in 6 × 20 s on roads; needs a targeted test).
 
@@ -361,60 +382,60 @@ typing in search; keys clear on blur; resize; walking in every season/time/quali
 
 1600×900 + 390×844 phone, real GPU. Screenshots: `docs/qa/map-*.jpg`. No page errors, no context loss.
 
-### MAP-01 · major · Minimap and big map ignore the drone in fly mode
+### MAP-01 · ✅ fixed #40 · major · Minimap and big map ignore the drone in fly mode
 - `?intro=0&tutorial=0&quality=low&life=0&sound=0&time=12:00&season=summer`, `V`, fly tens of metres: minimap and
   `M` map stay frozen at the grounded character's spawn. Should show the drone's position/heading (or "you're
   flying"). Screenshot: `docs/qa/map-01-fly-minimap.jpg`.
 
-### MAP-02 · minor · Esc with the big map open also ends fly mode
+### MAP-02 · ✅ fixed #40 · minor · Esc with the big map open also ends fly mode
 - Big map's Esc handler calls `preventDefault` but not `stopPropagation`. Esc should close only the map.
 
-### MAP-03 · minor · Panel hotkeys open hidden panels behind the big map
+### MAP-03 · ✅ fixed #40 · minor · Panel hotkeys open hidden panels behind the big map
 - With `M` open, `C`/`Q`/`P` open Classes/Quests/Progress at z-index 40/45 *behind* the map and take focus; one Esc
   closes both. `/` focuses the hidden search input. `H` and `,` do render on top (inconsistent).
   Screenshot: `docs/qa/map-03-panel-behind-map.jpg`.
 
-### MAP-04 · major · 2D map ignores `?to=`/`?from=`; 3D→2D toggle drops the route
+### MAP-04 · ✅ fixed #40 · major · 2D map ignores `?to=`/`?from=`; 3D→2D toggle drops the route
 - `?mode=2d&to=VH&from=SCL` → From/To empty, no route. Same after switching from 3D (with `to=SCL`) via settings.
   Screenshot: `docs/qa/map-04-2d-no-route.jpg`.
 
-### MAP-05 · major · No-WebGL auto-fallback downloads the 3D chunks before showing 2D
+### MAP-05 · ✅ fixed #42 · major · No-WebGL auto-fallback downloads the 3D chunks before showing 2D
 - Chrome with `--disable-3d-apis --disable-gpu`: 2D appears, but `GameCanvas`, `vendor-r3f`, `vendor-three`,
   `labelPool`, `propSet`, `sun`, `propColliders` are all fetched first — the heaviest bundles, on the weakest
   devices. Detect WebGL before importing the 3D chunk. (Explicit `?mode=2d` is fine.)
 
-### MAP-06 · minor · Big map has no building/street labels
+### MAP-06 · 🟡 partly fixed #40 · minor · Big map has no building/street labels
 - Only unlabelled shapes; names only after a tap; tapping unnamed ground silently clears the selection.
   Screenshot: `docs/qa/map-06-bigmap-no-labels.jpg`.
 
-### MAP-07 · minor · Big map pans without limit; far zoom-out poor
+### MAP-07 · ✅ fixed #40 · minor · Big map pans without limit; far zoom-out poor
 - Min zoom: campus is a ~280–420 px square with huge collectible dots; dragging far leaves a blank screen ("Centre
   on me" recovers). Screenshot: `docs/qa/map-07-pan-blank.jpg`.
 
-### MAP-08 · polish · Toasts draw over the full-screen map. Screenshot: `docs/qa/map-08-toast-over-map.jpg`.
+### MAP-08 · ✅ fixed #40 · polish · Toasts draw over the full-screen map. Screenshot: `docs/qa/map-08-toast-over-map.jpg`.
 
-### MAP-09 · polish · Minimap "up" follows the character heading, not the camera
+### MAP-09 · ✅ fixed #40 · polish · Minimap "up" follows the character heading, not the camera
 - During a camera orbit the minimap stays heading-up while the 3D view is rotated ~90°; realigns after ~3.5 s idle.
   May be by design, but confusing.
 
-### MAP-10 · polish · Minimap controls: 26×26 px touch targets on phone (<44 px); Space doesn't open the map from the
+### MAP-10 · ✅ fixed #40 · polish · Minimap controls: 26×26 px touch targets on phone (<44 px); Space doesn't open the map from the
 focused minimap (only Enter); big map is `aria-modal` with no focus trap. Screenshot: `docs/qa/map-10-phone-minimap.jpg`.
 
-### MAP-11 · minor · 2D right-click popup: Esc doesn't close it; at the bottom-right it overflows the viewport
+### MAP-11 · ✅ fixed #40 · minor · 2D right-click popup: Esc doesn't close it; at the bottom-right it overflows the viewport
 (ends at y=904 of 900, adds a scrollbar, Cancel clipped). Screenshot: `docs/qa/map-11-2d-popup-overflow.jpg`.
 
-### MAP-12 · minor · 2D map gives no feedback on bad input
+### MAP-12 · ✅ fixed #40 · minor · 2D map gives no feedback on bad input
 - `zzzzqq` + Enter: nothing happens, no "no match". From = To = Vari Hall: "Route — 0 m · <1 min" with one step
   instead of "You're already there".
 
-### MAP-13 · polish · 2D labels overlap (e.g. "The Pond Road Residence"/"Building C4"/"Building C2"); lots of dashed
+### MAP-13 · ✅ fixed #40 · polish · 2D labels overlap (e.g. "The Pond Road Residence"/"Building C4"/"Building C2"); lots of dashed
 navgraph lines at home view. Phone 390×844: header wraps to 3 lines, map gets ~360 of 844 px, credit footer 3 lines,
 route steps below the fold. Screenshot: `docs/qa/map-13-2d-phone.jpg`.
 
-### MAP-14 · polish · Off-map destination edge arrow sits on top of the minimap "−" button.
+### MAP-14 · ✅ fixed #40 · polish · Off-map destination edge arrow sits on top of the minimap "−" button.
 Screenshot: `docs/qa/map-14-arrow-over-button.jpg`.
 
-### MAP-15 · polish · `THREE.Clock` deprecation warning (= WORLD-11). MAP-16 · polish · debug overlay behind HUD (= WORLD-07).
+### MAP-15 · ✅ fixed #42 · polish · `THREE.Clock` deprecation warning (= WORLD-11). MAP-16 · ✅ fixed #42 · polish · debug overlay behind HUD (= WORLD-07).
 
 **Worked fine:** minimap rotate/north-up, 3 zooms, arrow matches the character, compass, route + destination pin +
 edge arrow, route cleared on cancel/arrival, amber collectible dots; big map open/close, pan/zoom/+−, Centre on me,
@@ -428,7 +449,7 @@ pinch; 2D search/suggestions, route line, turns, step-free toggle, pan/zoom/keys
 25+ scenarios, 27 destinations from spawn, ~140 routes from 4 starts checked for geometry. A bot drove the
 character (Shift-run ~4 m/s). ~56–60 fps at noon. Screenshots: `docs/qa/nav-*.jpg`.
 
-### NAV-01 · blocker · Routes run through building walls, so the character can't follow them
+### NAV-01 · ✅ fixed #43 · blocker · Routes run through building walls, so the character can't follow them
 - `?intro=0&tutorial=0&quality=low&time=12:00&to=R`, Go, walk the ribbon: stuck at 8 m of 85, pinned on the
   Behavioural Sciences door (~(-114.4, 29.7)). HUD keeps saying "Turn left near Behavioural Sciences"; lateral
   distance 0 → no reroute → stuck forever.
@@ -445,54 +466,54 @@ character (Shift-run ~4 m/s). ~56–60 fps at noon. Screenshots: `docs/qa/nav-*.
 - Screenshots: `docs/qa/nav-01-stuck-central-square.jpg`, `nav-01-stuck-station-scott.jpg`,
   `nav-01-route-through-building.jpg`. Related: MODE-17, WALK-01, WALK-03.
 
-### NAV-02 · major · "Go (take me there)" / building start can wedge the player (can't move)
+### NAV-02 · ✅ fixed #43 · major · "Go (take me there)" / building start can wedge the player (can't move)
 - Search `Curtis Lecture Halls`, Start from → Lassonde Building, Go (take me there): teleported to (-265.4, -13.2),
   speed 0, camera wedged against the wall. 1 of 5 building/station starts. Screenshot:
   `docs/qa/nav-02-wedged-start.jpg`.
 
-### NAV-03 · major · Camera collapses into the character's head when pinned against a wall
+### NAV-03 · ✅ fixed #39 · major · Camera collapses into the character's head when pinned against a wall
 - Every wall pin (NAV-01/02): screen is mostly head and back. Keep a minimum distance or fade the character.
 
-### NAV-04 · major · Room numbers can't be searched in the search bar
+### NAV-04 · ✅ fixed #41, #43 · major · Room numbers can't be searched in the search bar
 - `/` + `CLH 110`, `CLH110`, `R S137`, `VH A`, `DB 0016`, `LAS 1002`, `ACE 102`, `TEL 0001`, `110` → "No match".
   Rooms only work via `?class=` and My classes. `?to=CLH%20110` silently does nothing.
 
-### NAV-05 · minor · Searching the spawn building (Vari Hall) "arrives" instantly
+### NAV-05 · ✅ fixed #43 · minor · Searching the spawn building (Vari Hall) "arrives" instantly
 - Arrival radius 12 m, spawn 8 m from the entrance → confetti + "You've arrived" at once, card never shows, can't
   set "Start from". Likely the first thing users search. Same for `?class=VH%20A`. Screenshot:
   `docs/qa/nav-05-instant-arrival.jpg`.
 
-### NAV-06 · minor · Wrong compass word: spawn → Lassonde says "Head west" but the first 19 m go NNW.
+### NAV-06 · ✅ fixed #43 · minor · Wrong compass word: spawn → Lassonde says "Head west" but the first 19 m go NNW.
 
-### NAV-07 · minor · Search recall and ranking
+### NAV-07 · ✅ fixed #41 · minor · Search recall and ranking
 - No match: `Computer Science`, `Bookstore`, `Registrar`, `Starbucks`, `Tim Hortons`, `Founders College Residence`,
   `KN`; `Pool` doesn't find Tait McKenzie.
 - Exact code hits followed by fuzzy noise (`STC` + "York University | Pioneer Village"; `TEL` + Keele Pumping Station,
   Observatory; `LAS` + Assiniboine addresses; `hall` → Goldfarb Gallery; `stacie` → 8 hits incl. Sobeys Stadium).
 - Duplicate-looking rows: "Pioneer Village" ×3, "York University" ×3, "Stong Residence" ×2.
 
-### NAV-08 · minor · Empty-box suggestions are the biggest buildings by area (Sobeys Stadium, Toronto Track & Field…),
+### NAV-08 · ✅ fixed #41 · minor · Empty-box suggestions are the biggest buildings by area (Sobeys Stadium, Toronto Track & Field…),
 not useful ones (Vari Hall, Scott Library absent). Screenshot: `docs/qa/nav-08-empty-suggestions.jpg`.
 
-### NAV-09 · minor · Long detours: spawn → Central Square 327 m vs 136 m straight (2.4×); → Scott 404 vs 200 m (2.0×);
+### NAV-09 · 🟡 partly fixed #43, #47 · minor · Long detours: spawn → Central Square 327 m vs 136 m straight (2.4×); → Scott 404 vs 200 m (2.0×);
 → Curtis 1.64×; → Dahdaleh 1.59×. Probably tied to NAV-01. Screenshot: `docs/qa/nav-09-detour-central-square.jpg`.
 
-### NAV-10 · minor · "Skip flyover (Esc)" overlaps Bike/Fly buttons (= MODE-08).
+### NAV-10 · ✅ fixed #37 · minor · "Skip flyover (Esc)" overlaps Bike/Fly buttons (= MODE-08).
 
-### NAV-11 · minor · "Floor ~N" missing for 4-digit rooms (`LAS 1002`, `DB 4001`, `VH 1152`), `HNE 030`, `CLH 1`,
+### NAV-11 · ✅ fixed #41 · minor · "Floor ~N" missing for 4-digit rooms (`LAS 1002`, `DB 4001`, `VH 1152`), `HNE 030`, `CLH 1`,
 `CLH 110A`; `CLH 9999` accepted without complaint. 3-digit rooms work.
 
-### NAV-12 · polish · Invalid deep links fail silently (`?to=zzzz`, `?class=garbage`, `?from=ZZZ`…); garbage stays in
+### NAV-12 · ✅ fixed #43 · polish · Invalid deep links fail silently (`?to=zzzz`, `?class=garbage`, `?from=ZZZ`…); garbage stays in
 the URL; empty `to=` left behind. Show a small "couldn't find …" message.
 
-### NAV-13 · polish · HUD shows stale "In 720 m, arrive at …" for one tick right after a reroute (1 of 5).
+### NAV-13 · ✅ fixed #43 · polish · HUD shows stale "In 720 m, arrive at …" for one tick right after a reroute (1 of 5).
 
-### NAV-14 · polish · 300-char no-match query makes the "No match for …" box scroll horizontally.
+### NAV-14 · ✅ fixed #37 · polish · 300-char no-match query makes the "No match for …" box scroll horizontally.
 Screenshot: `docs/qa/nav-14-long-query.jpg`.
 
-### NAV-15 · polish · Card shows only the current mode's time (walk or bike), not both.
+### NAV-15 · ✅ fixed #37 · polish · Card shows only the current mode's time (walk or bike), not both.
 
-### NAV-16 · polish · `?debug` overlay behind the HUD buttons (= WORLD-07).
+### NAV-16 · ✅ fixed #42 · polish · `?debug` overlay behind the HUD buttons (= WORLD-07).
 
 **Worked fine:** search by name/code/alias/typo (`scot libary`, `vari hal`, `lasonde`…), case/accents, safe with
 garbage/XSS/emoji; `R` ranks Ross first; keyboard nav of suggestions incl. `aria-activedescendant`; Enter/Esc/blur;
@@ -506,50 +527,50 @@ name, alias, OSM id; `?class=` for common formats; HUD countdown; step icons; re
 1280×720, 1600×900, 1920×1080 (+1024×768, 800×600), real GPU. Screenshots: `docs/qa/ui-*.jpg`. No uncaught or CSP
 errors.
 
-### UI-01 · major · Intro flyover fully black on High at dusk/night (= WORLD-01, user's first impression)
+### UI-01 · ✅ fixed #42 · major · Intro flyover fully black on High at dusk/night (= WORLD-01, user's first impression)
 - First-run load (no params) or `?intro=1&tutorial=0&sound=0&quality=high` at real Toronto dusk/night: ~98% of
   pixels near-black for the whole flyover; only the title card, Skip, label pills show. Scene appears at hand-off.
   Low fine; High at noon fine (60 fps). 3/3 runs. This is the very first thing a new user sees in the evening.
   Screenshot: `docs/qa/ui-01-intro-black.jpg`.
 
-### UI-02 · major · "Large" text size doesn't enlarge the HUD, modals, tutorial or settings
+### UI-02 · ✅ fixed #37 · major · "Large" text size doesn't enlarge the HUD, modals, tutorial or settings
 - Settings → Text size → Large: `<html>` goes 16 → 20 px, but the search input (16 px), pills/buttons (14 px), hint
   strip (12 px), attribution (10 px) keep fixed px sizes; tutorial modal identical at Normal and Large. Only 3D
   labels change. Use rem/em. Screenshot: `docs/qa/ui-02-large-text.jpg`.
 
-### UI-03 · minor · `H` / `?` doesn't close help (sheet says "? or H = This help")
+### UI-03 · ✅ fixed #37 · minor · `H` / `?` doesn't close help (sheet says "? or H = This help")
 - `Modal.tsx` stops propagation of every key, so `HelpUI.tsx`'s toggle never sees it. Only Esc/✕/backdrop close.
 
-### UI-04 · minor · Game hotkeys act behind the open Settings dialog
+### UI-04 · ✅ fixed #37 · minor · Game hotkeys act behind the open Settings dialog
 - With settings open, `b`/`o`/`v` toggle bike/overview/fly behind it; WASD would walk. Settings isn't a `Modal`
   (only handles Tab/Esc). Screenshot: `docs/qa/ui-04-keys-behind-settings.jpg`.
 
-### UI-05 · minor · Character picker ignores Esc/outside click, isn't in the one-panel rule, covers ⚙ and ?
+### UI-05 · ✅ fixed #37 · minor · Character picker ignores Esc/outside click, isn't in the one-panel rule, covers ⚙ and ?
 - Picker + My classes can be open together. Screenshot: `docs/qa/ui-05-picker-plus-classes.jpg`.
 
-### UI-06 · minor · No feedback on WebGL context loss
+### UI-06 · ✅ fixed #42 · minor · No feedback on WebGL context loss
 - Forced loss → empty sky-blue field, HUD live, no message/retry. Restores fine if the browser restores. Add a
   "graphics reset — reloading / switch to Low / 2D" notice. Screenshot: `docs/qa/ui-06-context-lost.jpg`.
 
-### UI-07 · minor · Intro's final descent skims the Vari Hall rotunda dome
+### UI-07 · ✅ fixed #37 · minor · Intro's final descent skims the Vari Hall rotunda dome
 - `?intro=1&tutorial=0&sound=0&time=12:00&quality=high`, ~9–10 s: teal rotunda roof fills ~70% of the screen right
   at the camera. Screenshot: `docs/qa/ui-07-intro-dome.jpg`.
 
-### UI-08 · polish · Intro title card: "KEELE CAMPUS" pale pink on pale snow, nearly unreadable; title overlaps dimmed
+### UI-08 · ✅ fixed #37 · polish · Intro title card: "KEELE CAMPUS" pale pink on pale snow, nearly unreadable; title overlaps dimmed
 label pills; a label sits on the "work in progress" pill edge. Screenshot: `docs/qa/ui-08-intro-title.jpg`.
 
-### UI-09 · polish · Tab order doesn't follow layout (picker top-right first, right column split). Focus rings,
+### UI-09 · ✅ fixed #37 · polish · Tab order doesn't follow layout (picker top-right first, right column split). Focus rings,
 settings/tutorial/help focus traps are good.
 
-### UI-10 · polish · Reduced motion forced On shows hint "Auto follows your device. Currently reduced motion."
+### UI-10 · ✅ fixed #37 · polish · Reduced motion forced On shows hint "Auto follows your device. Currently reduced motion."
 
-### UI-11 · polish · Attribution 10 px, hint strip 12 px — tiny and not scaled by Large (see UI-02).
+### UI-11 · ✅ fixed #37 · polish · Attribution 10 px, hint strip 12 px — tiny and not scaled by Large (see UI-02).
 
-### UI-12 · polish · At 800×600 the hint strip touches the minimap. Screenshot: `docs/qa/ui-12-800x600.jpg`.
+### UI-12 · ✅ fixed #37 · polish · At 800×600 the hint strip touches the minimap. Screenshot: `docs/qa/ui-12-800x600.jpg`.
 
-### UI-13 · polish · Help sheet omits `,` (Settings) and `Tab`.
+### UI-13 · ✅ fixed #37 · polish · Help sheet omits `,` (Settings) and `Tab`.
 
-### UI-14 · polish (unconfirmed) · Intro skip glide took 1.3–2.0 s instead of the documented 0.6 s (maybe GPU load).
+### UI-14 · ✅ fixed #37 · polish (unconfirmed) · Intro skip glide took 1.3–2.0 s instead of the documented 0.6 s (maybe GPU load).
 
 Also met: `?debug` overlay behind HUD buttons; the big map `M` stacks with panels opened by hotkey (= MAP-03);
 the "work in progress" pill has no z-index so labels draw over it. **Not tested:** mute button / `N` (sound off by rule).
@@ -568,66 +589,66 @@ recovers; context restore recovers the render.
 Screenshots: `docs/qa/mob-*.jpg`. No console errors, no context loss. **Black canvas not reproduced** on phone
 viewports (High 21:30/18:30). Desktop-style keyboard hints are shown on touch in several places.
 
-### MOB-01 · major · Landscape phone: destination card shrinks to a 46 px strip — Go / Fly me there / Teleport / Cancel unreachable
+### MOB-01 · ✅ fixed #37 · major · Landscape phone: destination card shrinks to a 46 px strip — Go / Fly me there / Teleport / Cancel unreachable
 - 844×390 touch, search `ross`, tap the result: card `max-height: 46px; overflow: auto`; buttons scrolled out of
   view, `elementFromPoint` at Go hits the joystick zone. Cause: the `calc()` max-height in `src/.../nav.css:334`
   goes negative/hits its floor on short viewports (also a phone with the keyboard open).
   Screenshot: `docs/qa/mob-01-landscape-card.jpg`.
 
-### MOB-02 · major · 2D map at 360×740: "To" suggestions hidden under the attribution footer (can't tap)
+### MOB-02 · ✅ fixed #40 · major · 2D map at 360×740: "To" suggestions hidden under the attribution footer (can't tap)
 - `?mode=2d`, type `ross` in To: list at y 669–811, footer covers y≥677. 390×844 barely fits.
   Screenshot: `docs/qa/mob-02-2d-suggestions-hidden.jpg`.
 
-### MOB-03 · major · 2D map with the on-screen keyboard: header scrolls away, suggestions invisible; map ~305 px tall
+### MOB-03 · ✅ fixed #40 · major · 2D map with the on-screen keyboard: header scrolls away, suggestions invisible; map ~305 px tall
 with the form crammed below. Screenshot: `docs/qa/mob-03-2d-keyboard.jpg`.
 
-### MOB-04 · major · Tapping the 🔍 icon or the pill's padding doesn't focus search (3D; likely 2D too)
+### MOB-04 · ✅ fixed #41 · major · Tapping the 🔍 icon or the pill's padding doesn't focus search (3D; likely 2D too)
 - Only the 24 px-tall `<input>` text area inside the 46 px pill works. Make the whole pill a focus target.
 
-### MOB-05 · major · Touch walking is very slow (= MODE-03)
+### MOB-05 · ✅ fixed #39 · major · Touch walking is very slow (= MODE-03)
 - Half-pushed stick ≈ 0.6–0.8 m/s; walk 1.4 m/s; run 4 m/s only at ≥80% of a 56 px stick radius, with no cue.
   Default "Stong College" route 495 m ≈ 6 min. Suggest a faster walk and an easier run threshold / visual cue.
 
-### MOB-06 · major · Fly mode: no character or drone visible (= WORLD-03/MODE-F1); Jump button still shown in fly.
+### MOB-06 · ✅ fixed #36 · major · Fly mode: no character or drone visible (= WORLD-03/MODE-F1); Jump button still shown in fly.
 
-### MOB-07 · major · Landscape: fly ▲ under the top-right HUD (= MODE-06) — tapping it opens the character picker
+### MOB-07 · ✅ fixed #36 · major · Landscape: fly ▲ under the top-right HUD (= MODE-06) — tapping it opens the character picker
 - ▲ rect (768,−4)–(824,52), centre hit is `picker-toggle`; the picker list then covers ▼ and Jump.
   Screenshot: `docs/qa/mob-07-landscape-fly.jpg`.
 
-### MOB-08 · minor · Character picker open: toggle jumps onto the Help button; first item ("Maya") under the search
+### MOB-08 · ✅ fixed #37 · minor · Character picker open: toggle jumps onto the Help button; first item ("Maya") under the search
 bar (z-index 30). Screenshot: `docs/qa/mob-08-picker.jpg`.
 
-### MOB-09 · minor · "Skip flyover (Esc)" pill covers the Fly button and minimap; shows "(Esc)" on touch.
+### MOB-09 · ✅ fixed #37 · minor · "Skip flyover (Esc)" pill covers the Fly button and minimap; shows "(Esc)" on touch.
 Screenshot: `docs/qa/mob-09-skip-pill.jpg`.
 
-### MOB-10 · minor · Tap targets under 44 px (measured)
+### MOB-10 · ✅ fixed #37, #40, #51 · minor · Tap targets under 44 px (measured)
 - Top-bar icons 40×40 (6 px apart); My classes/Quests/Progress 40×40; minimap compass/± 26×26; full-map
   "Directions" 93×28; turn-HUD ✕ 34×34; settings options 36 px tall, ✕ 36×36, "High contrast" row 26 px; tutorial
   Skip/Next 40 px; intro Skip 76×36; "Start quest"/"Reset progress" 95×32; Classes ✕ 36×36; quest/progress ✕ 30×30
   on landscape/iPad; footer "About" 27×13; OSM link 138×14.
 
-### MOB-11 · minor · Desktop wording on touch: help says "Bottom-centre buttons switch mode" (they're bottom-left);
+### MOB-11 · ✅ fixed #37, #40 · minor · Desktop wording on touch: help says "Bottom-centre buttons switch mode" (they're bottom-left);
 full map "scroll … Esc to close"; 2D tip "click … right-click".
 
-### MOB-12 · minor · Bottom sheets (`aria-modal="true"`) don't close on tap outside; only ✕.
+### MOB-12 · ✅ fixed #37 · minor · Bottom sheets (`aria-modal="true"`) don't close on tap outside; only ✕.
 
-### MOB-13 · minor · Landscape/iPad sheets start at 68 px and cover the search bar; placeholder bleeds through the
+### MOB-13 · ✅ fixed #37 · minor · Landscape/iPad sheets start at 68 px and cover the search bar; placeholder bleeds through the
 Quests header; ✕ (30×30) overlaps the input. Screenshot: `docs/qa/mob-13-landscape-sheet.jpg`.
 
-### MOB-14 · minor · Attribution strip bleeds through the Classes sheet footer; Quests "Start quest" overlaps it.
+### MOB-14 · ✅ fixed #37 · minor · Attribution strip bleeds through the Classes sheet footer; Quests "Start quest" overlaps it.
 Screenshot: `docs/qa/mob-14-classes-footer.jpg`.
 
-### MOB-15 · polish · Full map hides the attribution strip and shows no OSM/OGL credit itself (licence requirement);
+### MOB-15 · ✅ fixed #40 · polish · Full map hides the attribution strip and shows no OSM/OGL credit itself (licence requirement);
 its touch hint has a 0×0 rect.
 
-### MOB-16 · polish · Joystick base clipped off-screen when the thumb lands at the edge (base left at x=−57).
+### MOB-16 · ✅ fixed #39 · polish · Joystick base clipped off-screen when the thumb lands at the edge (base left at x=−57).
 
-### MOB-17 · polish · Two-finger pinch straddling the 45% boundary spawns a joystick, so the character walks while zooming.
+### MOB-17 · ✅ fixed #39 · polish · Two-finger pinch straddling the 45% boundary spawns a joystick, so the character walks while zooming.
 
-### MOB-18 · polish · First-load "You found Vari Hall" toast sits under the Jump button. Screenshot:
+### MOB-18 · ✅ fixed #41 · polish · First-load "You found Vari Hall" toast sits under the Jump button. Screenshot:
 `docs/qa/mob-18-toast-jump.jpg`.
 
-### MOB-19 · polish · Intro "KEELE CAMPUS" illegible (= UI-08). MOB-20 · polish · Full-map card name wraps at 390 wide.
+### MOB-19 · ✅ fixed #37 · polish · Intro "KEELE CAMPUS" illegible (= UI-08). MOB-20 · ✅ fixed #40 · polish · Full-map card name wraps at 390 wide.
 
 **Worked fine:** no side-scroll/off-screen at 360/390/768/844; two-row top bar fits at 360; joystick spawn/hint/
 deadzone/release; drag look + pinch zoom; Jump 76×76; search with keyboard at 390×520; route + Go + turn HUD on
@@ -638,7 +659,7 @@ Bike and Fly/Land toggles, ▲▼ on portrait; minimap compass, full map tap/pin
 
 ~30 scenarios, fresh context each, `time=12:00&quality=low`. Screenshots: `docs/qa/game-*.jpg`. No console errors.
 
-### GAME-01 · major · Schedule paste: am/pm only on the end time gives a wrong start time
+### GAME-01 · ✅ fixed #41 · major · Schedule paste: am/pm only on the end time gives a wrong start time
 - Import `MATH 1025 Tue/Thu 1:00-2:30pm LAS C`, `MATH 1026 Tue/Thu 1-2pm LAS C`, `PHYS 1410 Mon 7-8:30pm CLH 110`,
   `ADMS 1010 Wed 9-10pm SLH 101` → saved as 01:00–14:30, 01:00–14:00, 07:00–20:30, 09:00–22:00 (expected 13:00,
   13:00, 19:00, 21:00 starts). Silently wrong "next class". Very common format.
@@ -646,45 +667,45 @@ Bike and Fly/Land toggles, ▲▼ on portrait; minimap compass, full map tap/pin
   Fix: if only the end has am/pm, apply it to the start unless that makes start > end. Screenshot:
   `docs/qa/game-01-wrong-times.jpg`.
 
-### GAME-02 · minor · Impossible range accepted: `Mon 13:00-12:00` saved as 13:00–00:00 (end +12 h). Should be rejected.
+### GAME-02 · ✅ fixed #41 · minor · Impossible range accepted: `Mon 13:00-12:00` saved as 13:00–00:00 (end +12 h). Should be rejected.
 
-### GAME-03 · minor · Paste parsing gaps
+### GAME-03 · ✅ fixed #41 · minor · Paste parsing gaps
 - `TUTR` stays in the course name; time before days (`10:00-11:30 Mon/Wed CLH 110`) fails; `Mon-Fri` saved as Mon +
   Fri only; room-first (`CLH 110 Mon/Wed 10:00-11:30`) saves an empty room; failure message never says why.
 
-### GAME-04 · minor · Quests "Route me there" looks like nothing happened (panel stays open over the card).
+### GAME-04 · ✅ fixed #41 · minor · Quests "Route me there" looks like nothing happened (panel stays open over the card).
 Screenshot: `docs/qa/game-04-route-me-there.jpg`.
 
-### GAME-05 · minor · Quest "Stop" leaves its route and destination card active.
+### GAME-05 · ✅ fixed #41 · minor · Quest "Stop" leaves its route and destination card active.
 
-### GAME-06 · minor · Toasts linger up to ~12.6 s instead of 4.2 s (only one dismissed per timer); old toasts reappear.
+### GAME-06 · ✅ fixed #41 · minor · Toasts linger up to ~12.6 s instead of 4.2 s (only one dismissed per timer); old toasts reappear.
 
-### GAME-07 · polish · Toasts cover the Progress panel's achievement grid. Screenshot: `docs/qa/game-07-toasts-over-progress.jpg`.
+### GAME-07 · ✅ fixed #41 · polish · Toasts cover the Progress panel's achievement grid. Screenshot: `docs/qa/game-07-toasts-over-progress.jpg`.
 
-### GAME-08 · minor · Night Owl uses the browser's local clock, not Toronto time
+### GAME-08 · ✅ fixed #41 · minor · Night Owl uses the browser's local clock, not Toronto time
 - Browser in Asia/Tokyo with Toronto noon → Night Owl unlocks in daylight. `isNight` uses `getHours()` in
   `src/game/achievements.ts`; sky and classes use Toronto time. Screenshot: `docs/qa/game-08-night-owl-noon.jpg`.
 
-### GAME-09 · minor · "Arrived" fires at 12 m but visits/quest steps need 6 m (`ARRIVAL_RADIUS` 12 vs `VISIT_RADIUS` 6)
+### GAME-09 · ✅ fixed #43 · minor · "Arrived" fires at 12 m but visits/quest steps need 6 m (`ARRIVAL_RADIUS` 12 vs `VISIT_RADIUS` 6)
 — arrival banner, then the visit/quest step a few seconds later. Unify. (Related: NAV-05.)
 
-### GAME-10 · minor · Selecting a building within 12 m gives instant "arrived", no card, no visit (= NAV-05).
+### GAME-10 · ✅ fixed #43 · minor · Selecting a building within 12 m gives instant "arrived", no card, no visit (= NAV-05).
 
-### GAME-11 · minor · After "Go (take me there)" / `?from=` the player faces a wall and can't move
+### GAME-11 · ✅ fixed #43 · minor · After "Go (take me there)" / `?from=` the player faces a wall and can't move
 - `?from=SCL&to=VH&time=12:00&quality=low`, Go, hold W 12 s: stuck under the Scott Library awning facing the door,
   HUD stays at 350 m. 2/2. Blocks Speedrunner. (= NAV-01/NAV-02.) Screenshot: `docs/qa/game-11-stuck-after-go.jpg`.
 
-### GAME-12 · minor · Class form accepts impossible input
+### GAME-12 · ✅ fixed #41 · minor · Class form accepts impossible input
 - Term end before start accepted (class never shows as next); disabled Add has no reason shown; delete has no
   confirm/undo; Esc in the form closes the whole panel and reopening with `C` types "c" into the Course field.
 
-### GAME-13 · polish · 90-char course name makes the class panel scroll sideways.
+### GAME-13 · ✅ fixed #41 · polish · 90-char course name makes the class panel scroll sideways.
 
-### GAME-14 · polish · `?class=ZZZ%20999` / `?class=` fail silently (= NAV-12).
+### GAME-14 · ✅ fixed #43 · polish · `?class=ZZZ%20999` / `?class=` fail silently (= NAV-12).
 
-### GAME-15 · polish · "Skip flyover (Esc)" overlaps Bike/Fly (= MODE-08).
+### GAME-15 · ✅ fixed #37 · polish · "Skip flyover (Esc)" overlaps Bike/Fly (= MODE-08).
 
-### GAME-16 · polish · Class list sorted by start time only, not day; a class that started >15 min ago is never "next"
+### GAME-16 · ✅ fixed #41 · polish · Class list sorted by start time only, not day; a class that started >15 min ago is never "next"
 even while still in progress.
 
 **Not verified:** Collector (9 of 10 after ~14 min), Marathon, Cartographer (impractical at walking speed),

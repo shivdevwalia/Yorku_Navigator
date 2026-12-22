@@ -13,6 +13,10 @@ sees the route glowing on the ground, and walks there in third person.
 - **Game:** the art is stylized (clean shapes, rich colours, soft lighting, playful UI), not
   photoreal. It looks like a polished game world built from real survey data.
 
+> **Status (2026-12-22):** Phases 1–7 are built; Phase 8 is waiting on deploy, a real-phone check and student testing.
+> This is the original plan from 2026-12-14, with a status line per phase. Where the build differs from the plan, see
+> [What changed from the plan](#10-what-changed-from-the-plan). Day-to-day detail is in [PROGRESS.md](PROGRESS.md).
+
 ---
 
 ## 1. Core decisions
@@ -136,6 +140,8 @@ apply it to the whole campus.
 Each phase ends with something you can open in a browser and try.
 
 ### Phase 1 — Foundation and real campus data
+**Status:** done (#1–#3, #6, #11).
+
 - Scaffold Vite + React + TypeScript + R3F, linting, Vitest.
 - Data pipeline: download and process OSM, Toronto 3D Massing and elevation data for the Keele area.
 - Outputs: buildings (outline, real height, name, code, entrances), navgraph, land use, terrain
@@ -145,6 +151,8 @@ Each phase ends with something you can open in a browser and try.
   satellite imagery, and every major building has a name, code, real height and at least one entrance.
 
 ### Phase 2 — The 3D campus
+**Status:** done (#5, #9, #12). Style picked: toon with ink outlines.
+
 - Terrain, ground layers (grass, paths, roads, parking, water, fields), every building at real height,
   trees.
 - Sky, real sun position, shadows, fog.
@@ -153,6 +161,8 @@ Each phase ends with something you can open in a browser and try.
 - **Done when:** flying over it, you instantly recognize Keele, and it holds 60 fps on this laptop.
 
 ### Phase 3 — Character and controls
+**Status:** done (#4), with later fixes in #39. Real-phone check still to do.
+
 - Rigged characters with idle, walk, run and jump animations (Mixamo-rigged glTF). Choose from 3–4
   characters.
 - Third-person controller: WASD/arrow keys on desktop, virtual joystick plus drag-to-look on mobile.
@@ -162,6 +172,8 @@ Each phase ends with something you can open in a browser and try.
   through anything.
 
 ### Phase 4 — Navigation (the core feature)
+**Status:** done (#7, #8, #10), with route fixes in #43, #44 and #47.
+
 - "Where do you want to go?" search with fuzzy matching on names, codes and nicknames.
 - A* route from your position to the destination's entrance.
 - Route visuals: glowing animated path on the ground, chevrons, a light beam over the destination,
@@ -174,6 +186,8 @@ Each phase ends with something you can open in a browser and try.
   → **First usable version.**
 
 ### Phase 5 — Landmark buildings and world detail
+**Status:** done (#14–#17). Landmarks are procedural, not Blender models.
+
 - Model 8–12 landmark buildings in Blender in the chosen style, with their real shapes.
 - Better roofs (real roof shapes where known), building entrances marked with doors and awnings,
   signage with building codes on the walls (like real campus signs).
@@ -182,6 +196,8 @@ Each phase ends with something you can open in a browser and try.
 - **Done when:** every major building looks like *itself*, not just a box with the right outline.
 
 ### Phase 6 — Visual polish and life
+**Status:** done (#18–#20, #22). Sound levels still need tuning by ear.
+
 - Final lighting and post-processing; live time of day (matches real Toronto time); optional
   seasons (snow in winter).
 - Ambient life: students walking the real paths, buses on the real roads, birds, trees moving in the wind.
@@ -190,6 +206,8 @@ Each phase ends with something you can open in a browser and try.
 - **Done when:** it looks like a game you'd want to play, and it's still clearly York.
 
 ### Phase 7 — Game features
+**Status:** done (#21, #23, #24). Leaderboards skipped (they need a backend).
+
 - Ways to move: walk, run, bike, and a fly/drone view.
 - Achievements: visit every building, "First Day" (the 5 essential buildings), night owl, and so on.
 - Orientation quests: "Find the Registrar's Office", "Get coffee at York Lanes".
@@ -198,6 +216,9 @@ Each phase ends with something you can open in a browser and try.
 - Optional later: leaderboards (needs a small backend such as Supabase).
 
 ### Phase 8 — Performance, polish and launch
+**Status:** in progress. Performance, accessibility, 2D map, onboarding, deep links and the About screen are done.
+Left: deploy, domain, analytics choice, real-phone check, testing with first-year students.
+
 - Performance budgets (below), compressed textures (KTX2) and meshes, lazy loading.
 - Accessibility: reduced-motion mode, readable UI, a plain 2D map mode.
 - Onboarding: 3-screen tutorial.
@@ -217,7 +238,7 @@ Each phase ends with something you can open in a browser and try.
 | Total download | < 15 MB | < 15 MB |
 | Draw calls | < 200 | < 120 |
 
-Quality presets (High / Medium / Low) are picked automatically by device. There are no streamed
+Quality presets (High / Low) are picked automatically by device. There are no streamed
 map tiles, so once loaded the app works with weak connections.
 
 ---
@@ -267,7 +288,23 @@ comes at the end of Phase 4, about 3 weeks in.
 
 ## 9. Future ideas (after launch)
 - Indoor floor plans for the busiest buildings
-- Accessible routes (avoid stairs, show elevators and ramps)
+- Show elevators and ramps on step-free routes (avoiding stairs is already built)
 - Live TTC subway arrivals at York University and Pioneer Village stations
 - Event mode (orientation week, club fairs)
 - Optional photoreal mode using Google Photorealistic 3D Tiles
+
+---
+
+## 10. What changed from the plan
+
+| Plan | What was built | Why |
+|---|---|---|
+| Landmarks modelled in Blender (glTF) | Procedural landmarks in code (`src/world/landmarks/`) | Built in code by agents; tested to stay inside the real outlines |
+| High / Medium / Low quality | High / Low, plus Auto | Settled with the final style (#12) |
+| OSM walkways used as they are | An offline step cleans the network against the same solid rule as collision (#43, #45) | Raw walkways ran through buildings and players got stuck |
+| Routes only between buildings | Open archways (Founders, Goldfarb) can be walked through (#47) | Cuts the worst detours |
+| Walk and bike share a route | Bike routes always avoid stairs (#44) | You can't ride down steps |
+
+Decided against for v1: routes through buildings, an installable phone app (PWA), arterial-road traffic sound,
+leaderboards (need a backend), and changing how Teleport works on the bike. See the decisions log and known follow-ups
+in [PROGRESS.md](PROGRESS.md#decisions-log).
