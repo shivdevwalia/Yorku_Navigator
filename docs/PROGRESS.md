@@ -334,7 +334,7 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 - **IN FLIGHT (wave 26, launched 2026-12-22):** one Opus agent on `feat/p10-fly-speed`, from the user's play-through:
   (1) fly keys "straight, up and back don't go" and are unclear → find the cause, never stuck (slide along walls), drop
   Ctrl as a fly key (Ctrl+W closes the tab), on-screen key guide; (2) walking and biking still too slow → targets walk
-  4.5 / run 9 / bike 11 / boost 16 m/s; displayed travel times stay realistic. Then: independent review (collision
+  4.5 / run 9 / bike 11 / boost 16 m/s; displayed travel times stay realistic. **Fix done: PR #52, head 8165a1b, CI green; independent Opus review running.** Then: independent review (collision
   is touched), merge, rebuild the user's preview (`npx vite preview --port 4317`).
 - **Next up:** other agent-doable work is exhausted (wave 25 done 2026-12-18). Remaining Phase 8 items need the user:
   phone FPS check + a quick look on the user's own
