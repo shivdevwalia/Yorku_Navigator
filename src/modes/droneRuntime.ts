@@ -23,3 +23,11 @@ export const drone = {
 export function verticalIntent(): number {
   return Math.max(-1, Math.min(1, verticalFromKeys(drone.vertKeys) + drone.touchUp));
 }
+
+/**
+ * With `?debug`, the drone state is readable from the page as `window.__yorkuDrone` (e2e tests and
+ * local checks read its pose; nothing writes it from outside).
+ */
+if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('debug')) {
+  (window as unknown as { __yorkuDrone?: typeof drone }).__yorkuDrone = drone;
+}
