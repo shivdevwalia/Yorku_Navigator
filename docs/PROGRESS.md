@@ -4,7 +4,7 @@
 every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 
 ## Current status
-- **Current phase:** **Phase 7 done** 2026-12-15 (leaderboards skipped — needs a backend); **Phase 8 in progress**. Agent work done through PR #51 (2026-12-18); remaining Phase 8 items need the user (see "Next up").
+- **Current phase:** **Phase 7 done** 2026-12-15 (leaderboards skipped — needs a backend); **Phase 8 in progress**. Agent work done through PR #52 (2026-12-22); remaining Phase 8 items need the user (see "Next up").
 - **Built so far:** app scaffold (Vite + React 18 + TS + R3F 8 + drei 9 + zustand), `src/core/geo.ts`
   projection with tests, CI (typecheck, lint, test, build) on GitHub Actions.
   Core navigation lib in `src/core`: `data.ts` (tolerant loaders for navgraph/buildings JSON),
@@ -331,11 +331,14 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   (3) exploratory QA agents, 1–2 at a time, on the remaining areas (walking, modes, navigation, maps, game, UI,
   mobile) → `docs/QA_REPORT.md`; (4) user checks feel/sound, then 3–5 students on their own devices.
   Testers must always launch browsers with `--mute-audio` and `?sound=0` (game audio beeped through the user's speakers).
-- **IN FLIGHT (wave 26, launched 2026-12-22):** one Opus agent on `feat/p10-fly-speed`, from the user's play-through:
-  (1) fly keys "straight, up and back don't go" and are unclear → find the cause, never stuck (slide along walls), drop
-  Ctrl as a fly key (Ctrl+W closes the tab), on-screen key guide; (2) walking and biking still too slow → targets walk
-  4.5 / run 9 / bike 11 / boost 16 m/s; displayed travel times stay realistic. **PR #52 (head 8165a1b) reviewed: merge after one fix — launch under a door awning + Q sinks the drone underground; fix agent resumed 2026-12-22, then a short re-check.** Then: independent review (collision
-  is touched), merge, rebuild the user's preview (`npx vite preview --port 4317`).
+- **Nothing in flight.** Wave 26 (2026-12-22, from the user's play-through) merged as #52 (squash 0ecfb0f):
+  - Fly: the drone could launch inside a building (no key moved it) and stopped dead at walls. Now `chooseLaunch` +
+    `droneStep` (`src/modes/drone.ts`) launch clear, slide along surfaces, keep a 3 m floor (hard minimum 0.6 m).
+    WASD = arrows (level flight), Space/E up, Q down, Ctrl no longer a fly key; on-screen key guide on desktop.
+  - Speeds: walk 4.5 / run 9 / bike 11 / boost 16 / drone 18 m/s near the ground. Shown travel times unchanged
+    (bike uses its own 5.5 m/s constant in `travelTime.ts`).
+  - Two independent reviews (second verdict: merge). 946 tests; route-check 4,851 / 0 stuck (run before the final
+    drone-only fix; CI sample green on the merged head). Preview server stopped; agents' worktrees removed.
 - **Next up:** other agent-doable work is exhausted (wave 25 done 2026-12-18). Remaining Phase 8 items need the user:
   phone FPS check + a quick look on the user's own
   screen (laptop real-GPU numbers are fine, `docs/perf/2026-12-remeasure.md`); ground-check the inferred Vari Hall
@@ -397,6 +400,7 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 | 26 | Rider feet on pedals | `feat/p9-bike-feet` | [#50](https://github.com/shivdevwalia/Yorku_Navigator/pull/50) | merged 2026-12-18 |
 | 26 | QA_REPORT status audit (read-only) | — | — | done (131/139 fixed; see "In flight") |
 | 26 | MOB-10 tap-target leftovers | `feat/p9-tap-targets` | [#51](https://github.com/shivdevwalia/Yorku_Navigator/pull/51) | merged 2026-12-18 |
+| 26 | Fly controls never stuck + faster walk/run/bike (user play-through) | `feat/p10-fly-speed` | [#52](https://github.com/shivdevwalia/Yorku_Navigator/pull/52) | merged 2026-12-22 |
 | 25 | Bike crank/pedal animation synced to rider legs | `feat/p9-bike-cranks` | [#48](https://github.com/shivdevwalia/Yorku_Navigator/pull/48) | merged 2026-12-18 |
 | 25 | Bike plans step-free | `feat/p9-bike-route` | [#44](https://github.com/shivdevwalia/Yorku_Navigator/pull/44) | merged 2026-12-18 |
 | 25 | Prop colliders, rider pose, Bethune spawn camera | `feat/p9-props-pose` | [#46](https://github.com/shivdevwalia/Yorku_Navigator/pull/46) | merged 2026-12-18 |
@@ -432,6 +436,8 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   PR head matches the agent's worktree before merging.
 - Roofs: ridges run along each footprint's long axis (terrace rows get ridges along the row); no domes in real data.
 - World known issues: generic buildings are extruded outlines + window shader (landmarks are custom).
+- Fly (#52, minor): launching in an enclosed nook (4 of 133 overhangs swept) starts low, looking straight down; small hop up
+  to 3 m when leaving an overhang; fly e2e holds keys by frame count, so it could fail on a machine above ~13 fps.
 - Bike "Stairs ahead — you got off" fires on step-free routes (SCL→VH, CLH→DB, BSB→SCL; also before #52): `stairsAhead`
   (`src/modes/stepZones.ts`) matches any steps edge within 1.6 m, even one beside the path. Fix idea: dismount only when the
   nearest edge is steps and the match is inside it. Also check: bike may get stuck ~43 m before DB on CLH→DB at (170, 313).
@@ -473,6 +479,7 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   headless preferred; independent reviewer agent (plays the game) before merging risky PRs.
 - 2026-12-14: Real-GPU FPS check is deferred to the end (Phase 8 perf pass). Don't ask the user before then;
   agents keep work cheap meanwhile (Iris Xe budget) and report draw calls/tris.
+- 2026-12-22: User wants faster movement (walk 2.6 and bike 5.5 m/s felt slow) and arrow keys in every mode → #52.
 
 ## Open questions for the user
 - Archives of Ontario and tennis courts not matched to a building outline (low priority).
