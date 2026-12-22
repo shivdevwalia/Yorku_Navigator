@@ -89,22 +89,19 @@
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr));
-  gap: 3px 14px;
+  /* Keycaps | words, so every label lines up. */
+  grid-template-columns: auto auto;
+  align-items: center;
+  gap: 4px 10px;
 }
 
 .fly-keys-list li {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 1.5rem;
+  display: contents;
 }
 
 .fly-keys-caps {
   display: inline-flex;
   gap: 3px;
-  flex: none;
-  min-width: 5.25rem;
 }
 
 .fly-keys kbd {
