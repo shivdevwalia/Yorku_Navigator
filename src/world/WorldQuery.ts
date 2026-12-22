@@ -17,6 +17,13 @@ export interface Vec3 {
   z: number;
 }
 
+/** A camera / drone segment hit: distance along the segment and the unit normal of the surface. */
+export interface CameraHit {
+  distance: number;
+  /** Points out of the solid, against the segment (a wall's horizontal normal, or ±y). */
+  normal: Vec3;
+}
+
 export interface WorldQuery {
   /** Terrain height (metres above the origin's ground) at the given horizontal position. */
   groundHeight(x: number, z: number): number;
@@ -44,4 +51,10 @@ export interface WorldQuery {
    * or `null`. The camera avoids these by rising rather than treating them as walls.
    */
   canopyObstruction?(from: Vec3, to: Vec3): number | null;
+
+  /** Optional: `cameraObstruction` plus the normal of the surface hit (the drone slides along it). */
+  cameraHit?(from: Vec3, to: Vec3): CameraHit | null;
+
+  /** Optional: true if `p` is inside a camera-blocking solid (footprint and height band). */
+  insideCameraSolid?(p: Vec3): boolean;
 }

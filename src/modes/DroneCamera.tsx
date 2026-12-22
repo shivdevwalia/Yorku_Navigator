@@ -18,26 +18,25 @@ import {
   DRONE_MIN_AGL,
   FLY_BOUNDS,
   FLY_SOFT_BAND,
-  LAUNCH_CANDIDATES,
   applyLook,
   beaconOpacity,
   beaconScale,
+  chooseLaunch,
   clampDroneY,
   droneDelta,
   droneForward,
   droneInputBlocked,
+  droneMove,
   droneSpeed,
   droneSubsteps,
-  launchPose,
   softBoundAxis,
 } from './drone';
-import type { DroneState } from './drone';
+import type { DroneCollider, DroneState, LaunchWorld } from './drone';
 import { drone, verticalIntent } from './droneRuntime';
 import { useModeStore } from './modeStore';
 
 const ENTER_SECONDS = 0.9;
 const EXIT_SECONDS = 1.0;
-const OBSTRUCTION_MARGIN = 0.8;
 const NO_INPUT = { right: 0, forward: 0, up: 0, fast: false };
 
 type Phase = 'off' | 'enter' | 'free' | 'exit';
@@ -51,6 +50,28 @@ function poseOf(s: DroneState): Waypoint {
 }
 
 const damp = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
+
+/** The world as the drone's collider: exact hit normals when the world has them. */
+function colliderFor(world: WorldQuery): DroneCollider & LaunchWorld {
+  return {
+    hit: (from, to) => {
+      if (world.cameraHit) return world.cameraHit(from, to);
+      const d = world.cameraObstruction(from, to);
+      if (d === null) return null;
+      // No normals: treat the surface as square to the move (stops, no sliding).
+      const len = Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z) || 1;
+      const normal = {
+        x: -(to.x - from.x) / len,
+        y: -(to.y - from.y) / len,
+        z: -(to.z - from.z) / len,
+      };
+      return { distance: d, normal };
+    },
+    obstruction: (from, to) => world.cameraObstruction(from, to),
+    inside: (p) => world.insideCameraSolid?.(p) ?? false,
+    groundHeight: (x, z) => world.groundHeight(x, z),
+  };
+}
 
 /**
  * Drone / fly mode (key V): a free camera above campus. The character waits on the ground, marked
@@ -68,6 +89,7 @@ export function DroneCamera({ world }: { world: WorldQuery }) {
   /** Wheel / pinch dolly still to apply along the view, metres (eased over a few frames). */
   const dolly = useRef(0);
   const beacon = useRef<THREE.Mesh>(null);
+  const collider = useMemo(() => colliderFor(world), [world]);
 
   const { geo, mat } = useMemo(
     () => ({
@@ -114,7 +136,8 @@ export function DroneCamera({ world }: { world: WorldQuery }) {
     const finishExit = () => {
       phase.current = 'off';
       drone.active = false;
-      drone.keyUp = drone.touchUp = 0;
+      drone.vertKeys.clear();
+      drone.touchUp = 0;
       drone.speed = 0;
       camera.near = PLAYER_NEAR;
       camera.far = PLAYER_FAR;
@@ -153,17 +176,9 @@ export function DroneCamera({ world }: { world: WorldQuery }) {
     if (wantFly && (ph === 'off' || ph === 'exit')) {
       // Launch from wherever the camera is now (mid-glide back if V is pressed twice quickly),
       // gliding up and back to a spot that looks down at the character.
+      // The spot is never inside or against a building (see `chooseLaunch`).
       camera.getWorldDirection(dir.current);
-      const p = usePlayerStore.getState().position;
-      const chest = { x: p.x, y: p.y + 1.2, z: p.z };
-      let target: DroneState | null = null;
-      for (const c of LAUNCH_CANDIDATES) {
-        target = launchPose(p, cameraState.yaw, c.back, c.up);
-        if (world.cameraObstruction(chest, target) === null) break;
-      }
-      target = target!;
-      target.y = clampDroneY(target.y, world.groundHeight(target.x, target.z));
-      s.current = target;
+      s.current = chooseLaunch(collider, usePlayerStore.getState().position, cameraState.yaw);
       from.current = {
         pos: { x: camera.position.x, y: camera.position.y, z: camera.position.z },
         look: {
@@ -207,7 +222,8 @@ export function DroneCamera({ world }: { world: WorldQuery }) {
       return;
     }
 
-    // Fly: move relative to the view, never into a building, never below the minimum height,
+    // Fly: move relative to the view (W/S level along the view's heading, Space/E/Q straight up or
+    // down), sliding along buildings instead of entering them, never below the minimum height,
     // softly stopped at the edge of the campus. Sub-stepped so it stays real-time at low fps.
     const x0 = s.current.x;
     const z0 = s.current.z;
@@ -231,24 +247,20 @@ export function DroneCamera({ world }: { world: WorldQuery }) {
       d.y += f.y * take;
       d.z += f.z * take;
       if (d.x === 0 && d.y === 0 && d.z === 0) continue;
-      let nx = softBoundAxis(cur.x, d.x, B.minX, B.maxX, FLY_SOFT_BAND);
-      let nz = softBoundAxis(cur.z, d.z, B.minZ, B.maxZ, FLY_SOFT_BAND);
-      let ny = cur.y + d.y;
-      const hit = world.cameraObstruction(
-        { x: cur.x, y: cur.y, z: cur.z },
-        { x: nx, y: ny, z: nz },
-      );
-      if (hit !== null) {
-        const len = Math.hypot(nx - cur.x, ny - cur.y, nz - cur.z) || 1;
-        const k = Math.max(0, hit - OBSTRUCTION_MARGIN) / len;
-        nx = cur.x + (nx - cur.x) * k;
-        ny = cur.y + (ny - cur.y) * k;
-        nz = cur.z + (nz - cur.z) * k;
-        dolly.current = 0;
-      }
-      // Rising terrain pushes the drone up instead of letting it clip through.
-      const g = world.groundHeight(nx, nz);
-      s.current = { ...cur, x: nx, y: Math.max(clampDroneY(ny, g), g + DRONE_MIN_AGL), z: nz };
+      const want = {
+        x: softBoundAxis(cur.x, d.x, B.minX, B.maxX, FLY_SOFT_BAND) - cur.x,
+        y: d.y,
+        z: softBoundAxis(cur.z, d.z, B.minZ, B.maxZ, FLY_SOFT_BAND) - cur.z,
+      };
+      const next = droneMove(collider, cur, want);
+      const moved = Math.hypot(next.x - cur.x, next.y - cur.y, next.z - cur.z);
+      if (moved < Math.hypot(want.x, want.y, want.z) - 1e-3) dolly.current = 0;
+      // Rising terrain pushes the drone up instead of letting it clip through (but not up into an
+      // overhang: then it keeps its height).
+      const g = world.groundHeight(next.x, next.z);
+      let y = Math.max(clampDroneY(next.y, g), g + DRONE_MIN_AGL);
+      if (y !== next.y && collider.inside({ ...next, y }) && !collider.inside(next)) y = next.y;
+      s.current = { ...cur, x: next.x, y, z: next.z };
     }
     if (Math.abs(dolly.current) < 0.01) dolly.current = 0;
 

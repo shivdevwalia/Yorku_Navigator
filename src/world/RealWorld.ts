@@ -1,4 +1,5 @@
 import {
+  closestPointOnSegment,
   makeObstacle,
   moveCircle,
   nearestFreePoint,
@@ -10,7 +11,7 @@ import { blocksWalking, isSolidVolume, MIN_SOLID_HEIGHT } from '../core/walkable
 import { DynamicObstacles } from './dynamicObstacles';
 import { SpatialGrid } from './spatialGrid';
 import type { Terrain } from './terrain';
-import type { Vec2, Vec3, WorldQuery } from './WorldQuery';
+import type { CameraHit, Vec2, Vec3, WorldQuery } from './WorldQuery';
 
 /** What `RealWorld` needs to know about a building: a footprint and its roof height (absolute y). */
 export interface SolidBuilding {
@@ -188,6 +189,15 @@ export class RealWorld implements WorldQuery {
   }
 
   cameraObstruction(from: Vec3, to: Vec3): number | null {
+    return this.cameraHit(from, to)?.distance ?? null;
+  }
+
+  /**
+   * Like `cameraObstruction`, plus the unit normal of the surface hit (pointing back out of the
+   * solid, against the segment): a wall's horizontal normal, or ±y for a roof / underside. The drone
+   * slides along it.
+   */
+  cameraHit(from: Vec3, to: Vec3): CameraHit | null {
     const dx = to.x - from.x;
     const dy = to.y - from.y;
     const dz = to.z - from.z;
@@ -201,6 +211,9 @@ export class RealWorld implements WorldQuery {
       ((this.scratch.length = 0), this.scratch),
     );
     let bestT = Infinity;
+    let bestI = -1;
+    /** 0: entered through a wall; +1: down through a roof; −1: up through an underside. */
+    let bestVert = 0;
     const a = { x: from.x, z: from.z };
     const b = { x: to.x, z: to.z };
     for (const i of ids) {
@@ -213,19 +226,81 @@ export class RealWorld implements WorldQuery {
         const y0 = from.y + dy * t0;
         const y1 = from.y + dy * t1;
         let t: number | null = null;
+        let vert = 0;
         if (y0 >= bottom && y0 <= top) t = t0;
         else if (Math.abs(y1 - y0) > 1e-9) {
           // First time the height enters the band, if it does within this interval.
           const edge = y0 > top ? top : bottom;
           const f = (edge - y0) / (y1 - y0);
-          if (f >= 0 && f <= 1) t = t0 + f * (t1 - t0);
+          if (f >= 0 && f <= 1) {
+            t = t0 + f * (t1 - t0);
+            vert = y0 > top ? 1 : -1;
+          }
         }
         if (t !== null) {
-          if (t < bestT) bestT = t;
+          if (t < bestT) {
+            bestT = t;
+            bestI = i;
+            bestVert = vert;
+          }
           break;
         }
       }
     }
-    return bestT === Infinity ? null : bestT * length;
+    if (bestI < 0) return null;
+    const distance = bestT * length;
+    if (bestVert !== 0) return { distance, normal: { x: 0, y: bestVert, z: 0 } };
+    const p = { x: from.x + dx * bestT, z: from.z + dz * bestT };
+    const n = boundaryNormal(this.obstacles[bestI]!, p);
+    // Face the normal against the motion (out of the solid on the side the segment came from).
+    const flip = n.x * dx + n.z * dz > 0 ? -1 : 1;
+    return { distance, normal: { x: n.x * flip, y: 0, z: n.z * flip } };
+  }
+
+  /** True if `p` is inside a camera-blocking solid (within its footprint and its height band). */
+  insideCameraSolid(p: Vec3): boolean {
+    const ids = this.grid.query(p.x, p.z, p.x, p.z, ((this.scratch.length = 0), this.scratch));
+    for (const i of ids) {
+      if (!this.blocksCamera[i]) continue;
+      if (p.y < this.bottoms[i]! || p.y > this.tops[i]!) continue;
+      const o = this.obstacles[i]!;
+      if (p.x < o.minX || p.x > o.maxX || p.z < o.minZ || p.z > o.maxZ) continue;
+      if (pointInObstacle({ x: p.x, z: p.z }, o)) return true;
+    }
+    return false;
   }
 }
+
+/** Unit horizontal normal of the boundary edge (outline, courtyard or passage wall) nearest `p`. */
+function boundaryNormal(ob: Obstacle, p: Vec2): Vec2 {
+  let best = Infinity;
+  let nx = 1;
+  let nz = 0;
+  const consider = (ax: number, az: number, bx: number, bz: number) => {
+    const q = closestPointOnSegment(p, { x: ax, z: az }, { x: bx, z: bz });
+    const d2 = (q.x - p.x) ** 2 + (q.z - p.z) ** 2;
+    const ex = bx - ax;
+    const ez = bz - az;
+    const len = Math.hypot(ex, ez);
+    if (d2 < best && len > 1e-9) {
+      best = d2;
+      nx = ez / len;
+      nz = -ex / len;
+    }
+  };
+  if (ob.walls) {
+    for (const w of ob.walls) consider(w.ax, w.az, w.bx, w.bz);
+  } else {
+    const rings = [ob, ...(ob.holes ?? [])];
+    for (const r of rings) {
+      const pts = r.points;
+      for (let i = 0; i < pts.length; i++) {
+        const u = pts[i]!;
+        const v = pts[(i + 1) % pts.length]!;
+        consider(u.x, u.z, v.x, v.z);
+      }
+    }
+  }
+  return { x: nx, z: nz };
+}
+

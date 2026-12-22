@@ -6,8 +6,30 @@ export const OVERVIEW_HINT = 'Overview: drag to orbit · wheel zoom · O back to
 export const MODE_HINTS: Record<Mode, string> = {
   walk: 'WASD / arrows move · Shift run · Space jump · B bike · V fly · drag to look · wheel zoom · O overview · F3 stats',
   bike: 'W pedal · S brake/reverse · A/D steer · Shift boost · B get off · V fly · drag to look · O overview',
-  fly: 'WASD fly · E/Space up · Q/Ctrl down · Shift fast · drag to look · wheel fwd/back · V/Esc land',
+  fly: 'WASD / arrows fly · Space/E up · Q down · Shift faster · drag to look · wheel fwd/back · V/Esc land',
 };
+
+/** One row of the on-screen fly key guide: keycaps, then what they do in plain words. */
+export interface KeyGuideRow {
+  keys: readonly string[];
+  label: string;
+}
+
+/**
+ * The desktop key guide shown while flying (it replaces the one-line hint strip). Keep in sync with
+ * the key handlers (`useKeyboard`, `ModeControls`) and the help panel (`ui/help/controls.ts`).
+ */
+export const FLY_KEY_GUIDE: readonly KeyGuideRow[] = [
+  { keys: ['W', '↑'], label: 'Forward' },
+  { keys: ['S', '↓'], label: 'Back' },
+  { keys: ['A', 'D', '←', '→'], label: 'Left / right' },
+  { keys: ['Space', 'E'], label: 'Up' },
+  { keys: ['Q'], label: 'Down' },
+  { keys: ['Shift'], label: 'Faster' },
+  { keys: ['Drag mouse'], label: 'Look around' },
+  { keys: ['Wheel'], label: 'Fly along the view' },
+  { keys: ['V', 'Esc'], label: 'Land' },
+];
 
 export function modeHint(mode: Mode, overview: boolean): string {
   return overview ? OVERVIEW_HINT : MODE_HINTS[mode];

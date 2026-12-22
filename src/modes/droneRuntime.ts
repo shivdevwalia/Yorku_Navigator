@@ -1,9 +1,12 @@
+import { verticalFromKeys } from './drone';
+
 /** Mutable drone state shared between the drone camera, the follow camera and the UI. */
 export const drone = {
   /** True while the drone camera owns the camera (entering, flying and the glide back). */
   active: false,
-  /** Vertical intent −1..1 from keys (E/Space up, Q/Ctrl down) or the on-screen buttons. */
-  keyUp: 0,
+  /** Codes of the vertical keys held (E / Space up, Q down); see `verticalFromKeys`. */
+  vertKeys: new Set<string>(),
+  /** Vertical intent −1..1 from the on-screen ▲ ▼ buttons. */
   touchUp: 0,
   /**
    * Read-only for other modules (minimap, hint strip): the drone camera's position (metres, local
@@ -18,5 +21,5 @@ export const drone = {
 };
 
 export function verticalIntent(): number {
-  return Math.max(-1, Math.min(1, drone.keyUp + drone.touchUp));
+  return Math.max(-1, Math.min(1, verticalFromKeys(drone.vertKeys) + drone.touchUp));
 }
