@@ -26,7 +26,7 @@ import type { BikeState } from '../modes/bike';
 import { BikeModel } from '../modes/BikeModel';
 import { RIDER_SEAT_HEIGHT, bikeView } from '../modes/bikeView';
 import { useModeStore } from '../modes/modeStore';
-import { nearSteps, stairsAhead } from '../modes/stepZones';
+import { onStairs, stairsAhead } from '../modes/stepZones';
 import { loadNavGraph } from '../core/navgraph';
 import type { NavGraph } from '../core/navgraph';
 import { useWorldStore } from '../world/worldStore';
@@ -121,7 +121,7 @@ export function PlayerController({ world, spawn = { x: 0, z: 0 } }: Props) {
 
     // Mode changes: mounting (refused on stairs) and dismounting keep the momentum.
     if (mode === 'bike' && !bike.current) {
-      if (nav && nearSteps(nav, s.x, s.z)) {
+      if (nav && onStairs(nav, s.x, s.z)) {
         useModeStore.getState().dispatch('dismount');
         useModeStore.getState().setNotice("Can't ride on stairs — walk this part.");
         mode = 'walk';
@@ -154,6 +154,7 @@ export function PlayerController({ world, spawn = { x: 0, z: 0 } }: Props) {
       return;
     }
     if (mode === 'bike' && bike.current) {
+      let atStairs = false;
       for (let i = 0; i < count; i++) {
         const b0 = bike.current;
         const ahead = world.groundHeight(
@@ -193,6 +194,11 @@ export function PlayerController({ world, spawn = { x: 0, z: 0 } }: Props) {
         s.y = vert.y;
         s.vy = vert.vy;
         s.grounded = vert.grounded;
+        // Checked every sub-step, so a short flight can't be skipped over in a slow frame.
+        if (nav && stairsAhead(nav, b1.x, b1.z, b1.heading, b1.speed, b0.x, b0.z)) {
+          atStairs = true;
+          break;
+        }
       }
       const b1 = bike.current;
       bikeView.lean = b1.lean;
@@ -219,7 +225,7 @@ export function PlayerController({ world, spawn = { x: 0, z: 0 } }: Props) {
         grounded: s.grounded,
       });
       // Stairs ahead: get off (the route's stairs are walked).
-      if (nav && stairsAhead(nav, s.x, s.z, s.heading)) {
+      if (atStairs) {
         useModeStore.getState().dispatch('dismount');
         useModeStore
           .getState()
