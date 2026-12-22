@@ -331,7 +331,12 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   (3) exploratory QA agents, 1–2 at a time, on the remaining areas (walking, modes, navigation, maps, game, UI,
   mobile) → `docs/QA_REPORT.md`; (4) user checks feel/sound, then 3–5 students on their own devices.
   Testers must always launch browsers with `--mute-audio` and `?sound=0` (game audio beeped through the user's speakers).
-- **Next up:** agent-doable work is exhausted (wave 25 done 2026-12-18). Remaining Phase 8 items need the user:
+- **IN FLIGHT (wave 26, launched 2026-12-22):** one Opus agent on `feat/p10-fly-speed`, from the user's play-through:
+  (1) fly keys "straight, up and back don't go" and are unclear → find the cause, never stuck (slide along walls), drop
+  Ctrl as a fly key (Ctrl+W closes the tab), on-screen key guide; (2) walking and biking still too slow → targets walk
+  4.5 / run 9 / bike 11 / boost 16 m/s; displayed travel times stay realistic. Then: independent review (collision
+  is touched), merge, rebuild the user's preview (`npx vite preview --port 4317`).
+- **Next up:** other agent-doable work is exhausted (wave 25 done 2026-12-18). Remaining Phase 8 items need the user:
   phone FPS check + a quick look on the user's own
   screen (laptop real-GPU numbers are fine, `docs/perf/2026-12-remeasure.md`); ground-check the inferred Vari Hall
   forecourt link; choosing a host and
