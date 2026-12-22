@@ -332,7 +332,11 @@ every merged PR. Plan: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
   mobile) → `docs/QA_REPORT.md`; (4) user checks feel/sound, then 3–5 students on their own devices.
   Testers must always launch browsers with `--mute-audio` and `?sound=0` (game audio beeped through the user's speakers).
 - **IN FLIGHT (wave 27):** false "Stairs ahead" dismount on bike routes + bike stuck before DB on CLH→DB:
-  `feat/p10-bike-stairs`, Sonnet 5.6 (medium) agent. Then: independent review, merge, close threads/worktrees.
+  `feat/p10-bike-stairs`, Sonnet 5.6 (medium) agent. **PR #53 open** (head f5c1829, CI green),
+  independent Sonnet review running. Then: merge, close threads/worktrees. Follow-ups found: CLH→DB's last 46 m link
+  runs through a bus shelter (170, 313) and clips Quinlan (165.8, 298.7), needs a data-pipeline fix; step-free routes to
+  some SCL/LSB/ATK doors end on a short flight; CI e2e shard 2 hits its 15-min limit (`main` f4a68ff cancelled) → split
+  into 3 shards.
 - Wave 26 (2026-12-22, from the user's play-through) merged as #52 (squash 0ecfb0f):
   - Fly: the drone could launch inside a building (no key moved it) and stopped dead at walls. Now `chooseLaunch` +
     `droneStep` (`src/modes/drone.ts`) launch clear, slide along surfaces, keep a 3 m floor (hard minimum 0.6 m).
