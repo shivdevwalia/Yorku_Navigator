@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { crankAngle, riderPose } from '../player/riderPose';
-import { bikeCrankAngle, CRANK, crankArmAngle, pedalOffset } from './bikeCrank';
+import { crankRate, initialBike, MAX_CADENCE, stepBike } from './bike';
+import { CRANK, crankArmAngle, pedalOffset } from './bikeCrank';
 import { buildFrameGeometry, poseCranks } from './bikeGeometry';
 import type { CrankVertices } from './bikeGeometry';
 
@@ -9,9 +10,26 @@ import type { CrankVertices } from './bikeGeometry';
 const footZ = (pitch: number) => -Math.sin(pitch);
 
 describe('bike crank phase', () => {
-  it('uses the same phase as the rider legs, reversing with the wheel and still when stopped', () => {
-    for (const w of [-7, -1.3, 0, 0.4, 5.2]) expect(bikeCrankAngle(w)).toBe(crankAngle(w));
-    expect(bikeCrankAngle(-2)).toBe(-bikeCrankAngle(2));
+  it('turns with the wheels in the low gear when slow, reverses, and is still when stopped', () => {
+    expect(crankRate(0)).toBe(0);
+    expect(crankRate(-2)).toBeCloseTo(-crankRate(2), 12);
+    // Walking pace: the low gear (the crank keeps up with the wheel ratio, within a few percent).
+    const slow = crankRate(0.8);
+    expect(slow).toBeGreaterThan(0.95 * crankAngle(0.8 / 0.34));
+    expect(slow).toBeLessThanOrEqual(crankAngle(0.8 / 0.34));
+  });
+
+  it('keeps a believable cadence at cruise and boost (≤ 95 rpm, never frantic)', () => {
+    const rpm = (v: number) => (crankRate(v) * 60) / (2 * Math.PI);
+    expect(rpm(11)).toBeGreaterThan(60);
+    expect(rpm(16)).toBeLessThanOrEqual(95);
+    expect(rpm(16)).toBeGreaterThan(rpm(11));
+    expect(crankRate(100)).toBeLessThanOrEqual(MAX_CADENCE);
+    // The bike state integrates it: one second at boost turns the crank under 1.6 turns.
+    let b = initialBike(0, 0, 0, 16);
+    for (let i = 0; i < 60; i++) b = stepBike(b, { steer: 0, throttle: 1, boost: true }, 1 / 60);
+    expect(b.crank / (2 * Math.PI)).toBeLessThan(1.6);
+    expect(b.pedal).toBeGreaterThan(b.crank * 4); // the wheels turn much faster than the crank
   });
 
   it('keeps the two arms opposite each other', () => {

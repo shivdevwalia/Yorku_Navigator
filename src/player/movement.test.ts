@@ -26,6 +26,11 @@ describe('wrapAngle / dampAngle', () => {
 });
 
 describe('targetVelocity', () => {
+  it('is generous: at least 1.6× the old 2.6 / 5 m/s', () => {
+    expect(WALK_SPEED).toBeGreaterThanOrEqual(2.6 * 1.6);
+    expect(RUN_SPEED).toBeGreaterThanOrEqual(5 * 1.6);
+  });
+
   it('jogs at WALK_SPEED and runs at RUN_SPEED', () => {
     const w = targetVelocity({ moveX: 0, moveY: 1, run: false }, 0);
     expect(Math.hypot(w.x, w.z)).toBeCloseTo(WALK_SPEED, 9);

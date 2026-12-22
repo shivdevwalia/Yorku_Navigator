@@ -1,12 +1,12 @@
 /** Pure movement helpers for the third-person controller (no Three.js, no React). */
 
 /**
- * Game speeds, metres per second: the default pace is a brisk jog (a real walk at 1.4 m/s made
- * crossing campus take ~15 min), Shift runs. Route time estimates still use a real walking pace
- * (`core/route.ts`).
+ * Game speeds, metres per second: the default pace is a quick jog (a real walk at 1.4 m/s made
+ * crossing campus take ~15 min, and 2.6 m/s still felt slow), Shift sprints. Route time estimates
+ * still use a real walking pace (`DEFAULT_WALK_SPEED` in `core/route.ts`).
  */
-export const WALK_SPEED = 2.6;
-export const RUN_SPEED = 5;
+export const WALK_SPEED = 4.5;
+export const RUN_SPEED = 9;
 /** Collision radius of the player, metres (wide enough that the arms stay out of walls). */
 export const PLAYER_RADIUS = 0.45;
 
@@ -33,8 +33,8 @@ export function subSteps(
   return { count, dt: frame / count };
 }
 
-export const GROUND_ACCEL = 14; // m/s² speeding up on the ground
-export const GROUND_DECEL = 18; // m/s² slowing down on the ground
+export const GROUND_ACCEL = 20; // m/s² speeding up on the ground (full sprint in ~0.45 s)
+export const GROUND_DECEL = 26; // m/s² slowing down on the ground
 export const AIR_CONTROL = 0.35; // fraction of ground accel while airborne
 export const GRAVITY = 16; // m/s²
 export const JUMP_SPEED = 5.2; // m/s → about 0.85 m jump height

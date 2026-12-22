@@ -251,10 +251,8 @@ export class RealWorld implements WorldQuery {
     const distance = bestT * length;
     if (bestVert !== 0) return { distance, normal: { x: 0, y: bestVert, z: 0 } };
     const p = { x: from.x + dx * bestT, z: from.z + dz * bestT };
-    const n = boundaryNormal(this.obstacles[bestI]!, p);
-    // Face the normal against the motion (out of the solid on the side the segment came from).
-    const flip = n.x * dx + n.z * dz > 0 ? -1 : 1;
-    return { distance, normal: { x: n.x * flip, y: 0, z: n.z * flip } };
+    const n = boundaryNormal(this.obstacles[bestI]!, p, dx, dz);
+    return { distance, normal: { x: n.x, y: 0, z: n.z } };
   }
 
   /** True if `p` is inside a camera-blocking solid (within its footprint and its height band). */
@@ -271,36 +269,49 @@ export class RealWorld implements WorldQuery {
   }
 }
 
-/** Unit horizontal normal of the boundary edge (outline, courtyard or passage wall) nearest `p`. */
-function boundaryNormal(ob: Obstacle, p: Vec2): Vec2 {
+/**
+ * Outward unit normal of the boundary edge (outline, courtyard or passage wall) where a horizontal
+ * ray along (dx, dz) enters the solid at `p`: the nearest edge that faces the ray (outward normal
+ * against the ray), so a ray clipping a corner gets the face it actually crossed.
+ */
+function boundaryNormal(ob: Obstacle, p: Vec2, dx: number, dz: number): Vec2 {
   let best = Infinity;
-  let nx = 1;
-  let nz = 0;
-  const consider = (ax: number, az: number, bx: number, bz: number) => {
+  let bestAny = Infinity;
+  let n = { x: -dx, z: -dz };
+  let nAny = n;
+  const consider = (ax: number, az: number, bx: number, bz: number, nx: number, nz: number) => {
     const q = closestPointOnSegment(p, { x: ax, z: az }, { x: bx, z: bz });
     const d2 = (q.x - p.x) ** 2 + (q.z - p.z) ** 2;
-    const ex = bx - ax;
-    const ez = bz - az;
-    const len = Math.hypot(ex, ez);
-    if (d2 < best && len > 1e-9) {
+    if (d2 < bestAny) {
+      bestAny = d2;
+      nAny = { x: nx, z: nz };
+    }
+    if (nx * dx + nz * dz < 0 && d2 < best) {
       best = d2;
-      nx = ez / len;
-      nz = -ex / len;
+      n = { x: nx, z: nz };
     }
   };
   if (ob.walls) {
-    for (const w of ob.walls) consider(w.ax, w.az, w.bx, w.bz);
+    for (const w of ob.walls) consider(w.ax, w.az, w.bx, w.bz, w.nx, w.nz);
   } else {
-    const rings = [ob, ...(ob.holes ?? [])];
-    for (const r of rings) {
+    const ring = (r: Obstacle, sgn: number) => {
       const pts = r.points;
       for (let i = 0; i < pts.length; i++) {
         const u = pts[i]!;
         const v = pts[(i + 1) % pts.length]!;
-        consider(u.x, u.z, v.x, v.z);
+        const ex = v.x - u.x;
+        const ez = v.z - u.z;
+        const len = Math.hypot(ex, ez);
+        if (len < 1e-9) continue;
+        // For positive shoelace area the outward normal of edge (ex, ez) is (ez, −ex) / len.
+        consider(u.x, u.z, v.x, v.z, (sgn * ez) / len, (-sgn * ex) / len);
       }
-    }
+    };
+    ring(ob, ob.winding);
+    // A courtyard's edges face into the courtyard: the opposite way round from the outline.
+    for (const h of ob.holes ?? []) ring(h, -h.winding);
   }
-  return { x: nx, z: nz };
+  if (best === Infinity) n = nAny;
+  const len = Math.hypot(n.x, n.z) || 1;
+  return { x: n.x / len, z: n.z / len };
 }
-

@@ -10,6 +10,7 @@ import { input } from './input';
 import {
   PLAYER_RADIUS,
   TURN_RATE,
+  WALK_SPEED,
   dampAngle,
   stepVelocity,
   stepVertical,
@@ -129,8 +130,9 @@ export function PlayerController({ world, spawn = { x: 0, z: 0 } }: Props) {
       }
     } else if (mode !== 'bike' && modeState.ground !== 'bike' && bike.current) {
       const b = bike.current;
-      s.vx = Math.sin(b.heading) * Math.min(b.speed, 4);
-      s.vz = Math.cos(b.heading) * Math.min(b.speed, 4);
+      // Getting off keeps up to a jog's momentum (the walk then eases to the walking speed).
+      s.vx = Math.sin(b.heading) * Math.min(b.speed, WALK_SPEED);
+      s.vz = Math.cos(b.heading) * Math.min(b.speed, WALK_SPEED);
       bike.current = null;
     }
     const onBike = mode === 'bike' || (mode === 'fly' && modeState.ground === 'bike');
@@ -195,11 +197,12 @@ export function PlayerController({ world, spawn = { x: 0, z: 0 } }: Props) {
       const b1 = bike.current;
       bikeView.lean = b1.lean;
       bikeView.pedal = b1.pedal;
+      bikeView.crank = b1.crank;
       bikeView.steer = b1.steer;
-      // Riding pose; the legs pedal with the (signed) wheel angle, so reversing pedals backwards.
+      // Riding pose; the legs pedal with the (signed) crank angle, so reversing pedals backwards.
       anim.current.speed = Math.abs(b1.speed);
       anim.current.riding = true;
-      anim.current.wheelAngle = b1.pedal;
+      anim.current.crank = b1.crank;
       anim.current.grounded = s.grounded;
       anim.current.vy = s.vy;
       if (rider.current) {

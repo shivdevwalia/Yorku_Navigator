@@ -221,10 +221,16 @@ export function droneMove(c: DroneCollider, from: Vec3, d: Vec3, margin = DRONE_
   for (let iter = 0; iter < 4; iter++) {
     const len = Math.hypot(rem.x, rem.y, rem.z);
     if (len < 1e-6) break;
-    const to = { x: pos.x + rem.x, y: pos.y + rem.y, z: pos.z + rem.z };
-    const h = c.hit(pos, to);
-    if (!h) return to;
     const dir = { x: rem.x / len, y: rem.y / len, z: rem.z / len };
+    // Probe past the end of the step so the clearance holds even when the step itself stops short
+    // of the surface (fully for approaches within 60° of square-on).
+    const reach = len + 2 * margin;
+    const h = c.hit(pos, {
+      x: pos.x + dir.x * reach,
+      y: pos.y + dir.y * reach,
+      z: pos.z + dir.z * reach,
+    });
+    if (!h) return { x: pos.x + rem.x, y: pos.y + rem.y, z: pos.z + rem.z };
     const n = h.normal;
     // Back off so the clearance square to the surface is `margin` (capped at grazing angles).
     const cos = Math.max(-dot(dir, n), 0.1);

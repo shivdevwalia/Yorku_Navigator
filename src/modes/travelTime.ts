@@ -1,6 +1,12 @@
 import { durationForSpeed } from '../core/route';
-import { BIKE_CRUISE } from './bike';
 import type { Mode } from './modeTransitions';
+
+/**
+ * Real riding pace (m/s, ~20 km/h) for the displayed bike times. Deliberately not the game's
+ * `BIKE_CRUISE`: the game bike is faster than life, but the times shown must stay realistic (as the
+ * walking times use `DEFAULT_WALK_SPEED`, not the game's jog).
+ */
+export const REAL_BIKE_SPEED = 5.5;
 
 /** The part of a route the travel time needs (the store route has no `stepsLength`; it lists steps). */
 export interface RouteTimes {
@@ -16,10 +22,10 @@ export function stepsLengthOf(route: RouteTimes): number {
   return (route.steps ?? []).reduce((a, s) => a + (s.kind === 'steps' ? s.distance : 0), 0);
 }
 
-/** Estimated seconds for a route in the current mode (biking uses the cruise speed; stairs are walked). */
+/** Estimated seconds for a route in the current mode (biking at a real pace; stairs are walked). */
 export function travelDuration(route: RouteTimes, mode: Mode): number {
   return mode === 'bike'
-    ? durationForSpeed({ length: route.length, stepsLength: stepsLengthOf(route) }, BIKE_CRUISE)
+    ? durationForSpeed({ length: route.length, stepsLength: stepsLengthOf(route) }, REAL_BIKE_SPEED)
     : route.duration;
 }
 

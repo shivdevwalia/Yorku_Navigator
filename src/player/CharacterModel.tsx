@@ -9,7 +9,7 @@ import { cameraState } from './cameraState';
 import { dampFactor } from './movement';
 import { usePlayerStore } from './playerStore';
 import { riderLegs } from './riderFeet';
-import { RIDE, crankAngle, riderPose } from './riderPose';
+import { RIDE, riderPose } from './riderPose';
 import type { BoneOffset } from './riderPose';
 
 /** Per-frame animation inputs, written by the controller and read here. */
@@ -21,8 +21,8 @@ export interface AnimInput {
   jumpCount: number;
   /** Seated on the bike: the idle clip plus the riding pose (`riderPose.ts`) instead of walking. */
   riding?: boolean;
-  /** Bike wheel angle (rad, signed): the legs pedal with it, backwards when reversing. */
-  wheelAngle?: number;
+  /** Bike crank angle (rad, signed): the legs pedal with it, backwards when reversing. */
+  crank?: number;
 }
 
 const RIDE_BLEND_RATE = 8; // 1/s
@@ -51,12 +51,15 @@ const CLIPS: ClipName[] = ['idle', 'walk', 'sprint', 'jump', 'fall'];
 const BLEND_RATE = 10; // 1/s; ≈ 0.2 s crossfades
 /**
  * Ground speeds (m/s) the clips look right at, unscaled: a 1.4 m/s walk and a 4 m/s sprint. The
- * default jog (2.6 m/s) plays the sprint clip slowed down, so the feet keep pace with the ground.
+ * game's jog (4.5 m/s) and sprint (9 m/s) play the sprint clip sped up, so the feet keep pace with
+ * the ground (see `SPRINT_MAX_SCALE`).
  */
 const WALK_CLIP_SPEED = 1.4;
 const SPRINT_CLIP_SPEED = 4;
 /** Speed at which the blend has fully moved from the walk clip to the (slowed) sprint clip. */
 const JOG_BLEND_END = 2.2;
+/** Fastest playback of the sprint clip: 9 m/s / 4 m/s, so the full sprint doesn't skate. */
+const SPRINT_MAX_SCALE = 2.3;
 
 // Only the chosen character is fetched up front; the others load when picked (the picker warms the HTTP
 // cache when it opens, see `prefetchCharacters`).
@@ -189,7 +192,7 @@ export function CharacterModel({ characterId, anim }: Props) {
     // Keep foot speed roughly matched to ground speed.
     actions.walk?.setEffectiveTimeScale(Math.min(1.6, Math.max(0.6, a.speed / WALK_CLIP_SPEED)));
     actions.sprint?.setEffectiveTimeScale(
-      Math.min(1.4, Math.max(0.55, a.speed / SPRINT_CLIP_SPEED)),
+      Math.min(SPRINT_MAX_SCALE, Math.max(0.55, a.speed / SPRINT_CLIP_SPEED)),
     );
 
     // Fade out when the camera is squeezed right up against the character (never fill the screen).
@@ -207,7 +210,7 @@ export function CharacterModel({ characterId, anim }: Props) {
 
     // Riding pose on top of the idle clip, blended in and out as the rider gets on and off.
     st.ride += ((a.riding ? 1 : 0) - st.ride) * dampFactor(RIDE_BLEND_RATE, dt);
-    const crank = crankAngle(a.wheelAngle ?? 0);
+    const crank = a.crank ?? 0;
     const pose = st.ride > 0.001 ? riderPose(crank, st.ride) : null;
     // The legs have no knees: each one is aimed at its pedal and stretched so the sole stays on it
     // (`riderFeet.ts`), instead of the approximate swing in `riderPose`.

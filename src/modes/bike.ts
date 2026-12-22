@@ -1,9 +1,14 @@
 /** Pure bike kinematics (no Three.js, no React). Units: metres, seconds, radians. */
+import { crankAngle } from '../player/riderPose';
 
-export const BIKE_CRUISE = 5.5; // m/s
-export const BIKE_BOOST = 8; // m/s with Shift
-export const BIKE_ACCEL = 2.6; // m/s² pedalling
-export const BIKE_BRAKE = 7; // m/s² braking
+/**
+ * Game speeds (faster than real riding, like walking): cruise and Shift boost, m/s. Displayed travel
+ * times use a real riding pace instead (`REAL_BIKE_SPEED` in `travelTime.ts`).
+ */
+export const BIKE_CRUISE = 11; // m/s
+export const BIKE_BOOST = 16; // m/s with Shift
+export const BIKE_ACCEL = 5.5; // m/s² pedalling: cruise in about 2 s
+export const BIKE_BRAKE = 14; // m/s² braking: stops from cruise in under a second
 export const BIKE_COAST = 0.9; // m/s² rolling resistance with no input
 export const BIKE_WHEELBASE = 1.1; // m
 export const BIKE_RADIUS = 0.5; // collision radius, m
@@ -14,8 +19,14 @@ export const STEER_LOCK_SLOW = 0.6;
 export const STEER_LOCK_FAST = 0.1;
 export const GRAVITY = 9.8;
 /** Walking the bike backwards (S / ArrowDown once stopped), m/s and m/s². */
-export const BIKE_REVERSE = 1.5;
-export const BIKE_REVERSE_ACCEL = 2.5;
+export const BIKE_REVERSE = 2.2;
+export const BIKE_REVERSE_ACCEL = 3.5;
+/**
+ * Pedalling cadence: the crank follows the wheel in the low gear (`crankAngle`) at walking pace and
+ * "shifts up" as the bike speeds up, levelling off at about 95 rpm, so boosting never spins the legs
+ * absurdly.
+ */
+export const MAX_CADENCE = (95 / 60) * 2 * Math.PI; // rad/s
 /** Turning on the spot when (nearly) stopped, rad/s at full steer: the rider shuffles the bike round. */
 export const BIKE_PIVOT_RATE = 1.6;
 
@@ -30,8 +41,10 @@ export interface BikeState {
   steer: number;
   /** Lean angle, radians (positive leans into a right turn). */
   lean: number;
-  /** Pedal / wheel phase, radians. */
+  /** Wheel phase, radians (the wheels roll with the speed). */
   pedal: number;
+  /** Crank phase, radians (the rider's legs and the pedals; see `crankRate`). */
+  crank: number;
 }
 
 export interface BikeInput {
@@ -43,7 +56,15 @@ export interface BikeInput {
 }
 
 export function initialBike(x: number, z: number, heading: number, speed = 0): BikeState {
-  return { x, z, heading, speed, steer: 0, lean: 0, pedal: 0 };
+  return { x, z, heading, speed, steer: 0, lean: 0, pedal: 0, crank: 0 };
+}
+
+/**
+ * Crank angular speed (rad/s, signed like `speed`): the low gear's wheel ratio at low speed,
+ * smoothly capped at `MAX_CADENCE`.
+ */
+export function crankRate(speed: number): number {
+  return MAX_CADENCE * Math.tanh(crankAngle(speed / WHEEL_RADIUS) / MAX_CADENCE);
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -121,7 +142,8 @@ export function stepBike(s: BikeState, input: BikeInput, dt: number, slope = 0):
   const leanTarget = clamp(Math.atan((speed * w) / GRAVITY), -BIKE_MAX_LEAN, BIKE_MAX_LEAN);
   const lean = s.lean + (leanTarget - s.lean) * damp(8, dt);
   const pedal = s.pedal + (speed / WHEEL_RADIUS) * dt;
-  return { x, z, heading, speed, steer, lean, pedal };
+  const crank = s.crank + crankRate(speed) * dt;
+  return { x, z, heading, speed, steer, lean, pedal, crank };
 }
 
 /**
