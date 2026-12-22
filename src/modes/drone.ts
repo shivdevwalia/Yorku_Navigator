@@ -110,13 +110,16 @@ export function lookAtAngles(
 }
 
 /**
- * Launch spots tried in order (back from the player along the follow camera's side, and up). The
- * last ones sit straight above the player, which is clear unless something hangs over them.
+ * Launch spots (back from the player, and up). The high ones look down on the player; the low ones
+ * pass under a door awning or a low overhang while still above the 3 m floor; the last ones sit
+ * straight above the player, which is clear unless something hangs over them.
  */
 export const LAUNCH_CANDIDATES = [
   { back: 16, up: 14 },
   { back: 9, up: 20 },
   { back: 3, up: 26 },
+  { back: 16, up: 7 },
+  { back: 10, up: 4.5 },
   { back: 0, up: 26 },
   { back: 0, up: 14 },
   { back: 0, up: 6 },
@@ -253,21 +256,77 @@ export interface LaunchWorld {
 }
 
 /**
- * Where the drone ends its launch glide: the first `LAUNCH_CANDIDATES` spot that the player can see
- * (clear line from the chest) and that is not inside a solid. If something hangs over the player
- * and every spot is blocked, it rises straight up as far as is clear. Never inside a solid.
+ * Where the drone ends its launch glide: the first `LAUNCH_CANDIDATES` spot that the player can
+ * see from the chest and that is not inside a solid. High spots behind the player (the follow
+ * camera's side) first, then high spots in front and to either side (looking back at the player),
+ * then low spots in 16 directions, which pass under a door awning: a player under one with the camera on
+ * the building side launches out in front. Only if all of those are blocked does it rise straight up
+ * as far as is clear (possibly below the `DRONE_MIN_AGL` floor under an overhang: `droneStep` then
+ * never lets it sink lower). Never inside a solid.
  */
+/** Turns tried for the low launch spots: 16 directions, nearest the camera side first. */
+const ROUND = [
+  0,
+  ...Array.from({ length: 8 }, (_, i) => i + 1).flatMap((k) =>
+    k === 8 ? [Math.PI] : [(k * Math.PI) / 8, (-k * Math.PI) / 8],
+  ),
+];
+
 export function chooseLaunch(w: LaunchWorld, player: Vec3, orbitYaw: number): DroneState {
   const chest = { x: player.x, y: player.y + 1.2, z: player.z };
-  for (const c of LAUNCH_CANDIDATES) {
-    const t = launchPose(player, orbitYaw, c.back, c.up);
+  const ok = (t: DroneState) => w.obstruction(chest, t) === null && !w.inside(t);
+  const high = LAUNCH_CANDIDATES.filter((c) => c.back >= 0.5 && c.up >= 10);
+  const low = LAUNCH_CANDIDATES.filter((c) => c.back >= 0.5 && c.up < 10);
+  const overhead = LAUNCH_CANDIDATES.filter((c) => c.back < 0.5);
+  const sides = [Math.PI, Math.PI / 2, -Math.PI / 2];
+  // Camera side first (the usual case: the glide is short), then the other sides, then low spots
+  // all round (an opening of a recessed door may be at any angle), then straight up.
+  const order: [number, { back: number; up: number }][] = [
+    ...high.map((c) => [0, c] as [number, typeof c]),
+    ...sides.flatMap((t) => high.map((c) => [t, c] as [number, typeof c])),
+    ...ROUND.flatMap((t) => low.map((c) => [t, c] as [number, typeof c])),
+    ...overhead.map((c) => [0, c] as [number, typeof c]),
+  ];
+  for (const [turn, c] of order) {
+    const t = launchPose(player, orbitYaw + turn, c.back, c.up);
     t.y = clampDroneY(t.y, w.groundHeight(t.x, t.z));
-    if (w.obstruction(chest, t) === null && !w.inside(t)) return t;
+    if (ok(t)) return t;
   }
   const top = { x: chest.x, y: chest.y + 20, z: chest.z };
   const hit = w.obstruction(chest, top);
   const rise = hit === null ? 20 : Math.max(0, hit - DRONE_MARGIN);
   return launchPose(player, orbitYaw, 0, 1.2 + rise);
+}
+
+/** Hard floor (m above the terrain) the drone never goes below, even under a low overhang. */
+export const DRONE_HARD_FLOOR = 0.6;
+
+/**
+ * One drone move with everything that limits it: collide and slide (`droneMove`), then the height
+ * limits. Normally the drone stays at least `DRONE_MIN_AGL` above the terrain (rising ground pushes
+ * it up) and below the ceiling. The push up never passes through a solid: under a low overhang (a
+ * door awning, a covered walkway) it rises only to just below it, and then never sinks lower than
+ * it already was. It never comes closer than `DRONE_HARD_FLOOR` to the ground, so it can't go
+ * underground on flat or rising terrain.
+ */
+export function droneStep(
+  w: DroneCollider & Pick<LaunchWorld, 'groundHeight'>,
+  cur: Vec3,
+  want: Vec3,
+): Vec3 {
+  const next = droneMove(w, cur, want);
+  const g = w.groundHeight(next.x, next.z);
+  let y = clampDroneY(next.y, g);
+  if (y > next.y) {
+    // Pushed up to the floor: only as far as is clear above.
+    const h = w.hit(next, { x: next.x, y, z: next.z });
+    if (h) {
+      const reach = next.y + Math.max(0, h.distance - 0.05);
+      y = Math.max(next.y, Math.min(cur.y, reach));
+    }
+  }
+  y = Math.max(y, g + DRONE_HARD_FLOOR);
+  return { x: next.x, y, z: next.z };
 }
 
 /** Vertical keys while flying: E and Space go up, Q goes down (Ctrl is not used: Ctrl+W closes the tab). */

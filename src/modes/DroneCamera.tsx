@@ -15,18 +15,16 @@ import { useViewStore } from '../world/viewStore';
 import type { WorldQuery } from '../world/WorldQuery';
 import { buildBeaconGeometry } from './beaconGeometry';
 import {
-  DRONE_MIN_AGL,
   FLY_BOUNDS,
   FLY_SOFT_BAND,
   applyLook,
   beaconOpacity,
   beaconScale,
   chooseLaunch,
-  clampDroneY,
   droneDelta,
   droneForward,
   droneInputBlocked,
-  droneMove,
+  droneStep,
   droneSpeed,
   droneSubsteps,
   softBoundAxis,
@@ -252,15 +250,11 @@ export function DroneCamera({ world }: { world: WorldQuery }) {
         y: d.y,
         z: softBoundAxis(cur.z, d.z, B.minZ, B.maxZ, FLY_SOFT_BAND) - cur.z,
       };
-      const next = droneMove(collider, cur, want);
+      // Collide and slide, then the height limits (never underground, see `droneStep`).
+      const next = droneStep(collider, cur, want);
       const moved = Math.hypot(next.x - cur.x, next.y - cur.y, next.z - cur.z);
       if (moved < Math.hypot(want.x, want.y, want.z) - 1e-3) dolly.current = 0;
-      // Rising terrain pushes the drone up instead of letting it clip through (but not up into an
-      // overhang: then it keeps its height).
-      const g = world.groundHeight(next.x, next.z);
-      let y = Math.max(clampDroneY(next.y, g), g + DRONE_MIN_AGL);
-      if (y !== next.y && collider.inside({ ...next, y }) && !collider.inside(next)) y = next.y;
-      s.current = { ...cur, x: next.x, y, z: next.z };
+      s.current = { ...cur, ...next };
     }
     if (Math.abs(dolly.current) < 0.01) dolly.current = 0;
 

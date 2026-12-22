@@ -3,11 +3,14 @@ import { RealWorld } from '../world/RealWorld';
 import { closestPointOnSegment } from '../world/collision';
 import { Terrain } from '../world/terrain';
 import {
+  DRONE_HARD_FLOOR,
   DRONE_MARGIN,
+  DRONE_MIN_AGL,
   chooseLaunch,
   droneDelta,
   droneMove,
   droneSpeed,
+  droneStep,
   verticalFromKeys,
 } from './drone';
 import type { DroneCollider, LaunchWorld } from './drone';
@@ -218,10 +221,12 @@ describe('drone launch spot', () => {
     }
   });
 
-  it('under an overhang it rises only as far as is clear, staying outside', () => {
+  it('under a wide canopy it launches out from under it, low, rather than staying below', () => {
     const t = chooseLaunch(collider, { x: 70, y: 0, z: 0 }, 0);
     expect(world.insideCameraSolid(t)).toBe(false);
-    expect(t.y).toBeLessThan(6);
+    expect(world.cameraObstruction({ x: 70, y: 1.2, z: 0 }, t)).toBeNull();
+    expect(t.y).toBeGreaterThanOrEqual(DRONE_MIN_AGL);
+    expect(Math.abs(t.z) > 10 || t.x < 60 || t.x > 80).toBe(true); // out from under it
   });
 });
 
@@ -244,5 +249,119 @@ describe('fly vertical keys', () => {
   it('Ctrl is not a fly key (Ctrl+W closes the tab)', () => {
     expect(verticalFromKeys(new Set(['ControlLeft']))).toBe(0);
     expect(verticalFromKeys(new Set(['ControlRight']))).toBe(0);
+  });
+});
+
+/** A world plus the collider view of it that the drone uses. */
+function colliderOf(w: RealWorld): DroneCollider & LaunchWorld {
+  return {
+    hit: (a, b) => w.cameraHit(a, b),
+    inside: (p) => w.insideCameraSolid(p),
+    obstruction: (a, b) => w.cameraObstruction(a, b),
+    groundHeight: (x, z) => w.groundHeight(x, z),
+  };
+}
+
+/** Terrain rising 0.12 m per metre towards +x and +z (60 m over the 500 m grid step). */
+const sloped = () => {
+  const h = new Float32Array(25);
+  for (let r = 0; r < 5; r++) for (let c = 0; c < 5; c++) h[r * 5 + c] = (r + c) * 30;
+  return new Terrain({ x0: -500, z0: -500, spacing: 250, width: 5, height: 5 }, h);
+};
+
+describe('drone floor: never underground, even under a low door awning (PR #52 review)', () => {
+  // A building north of a door, and a door awning 2.8–3.2 m up sticking 3 m out over the player.
+  const door = new RealWorld(flat(), [
+    { id: 'hall', outline: rect(-15, -30, 15, 0), top: 18 },
+    { id: 'awning', outline: rect(-2, 0, 2, 3), top: 3.2, bottom: 2.8, blocksCamera: true },
+  ]);
+  const dc = colliderOf(door);
+  const player = { x: 0, y: 0, z: 1.5 };
+
+  it('launches out in front of the awning when the camera is on the building side', () => {
+    const t = chooseLaunch(dc, player, Math.PI); // camera at player + (sin π, cos π)·back: north
+    expect(door.insideCameraSolid(t)).toBe(false);
+    expect(door.cameraObstruction({ x: 0, y: 1.2, z: 1.5 }, t)).toBeNull();
+    expect(t.y).toBeGreaterThanOrEqual(DRONE_MIN_AGL);
+    expect(t.z).toBeGreaterThan(3); // out in front, clear of the awning
+  });
+
+  it('under a long covered walkway (every launch blocked) it stays below, and Q never sinks it', () => {
+    const walkway = new RealWorld(flat(), [
+      { id: 'roof', outline: rect(-60, -60, 60, 60), top: 3.2, bottom: 2.8 },
+    ]);
+    const wc = colliderOf(walkway);
+    const t = chooseLaunch(wc, { x: 0, y: 0, z: 0 }, 0);
+    expect(walkway.insideCameraSolid(t)).toBe(false);
+    expect(t.y).toBeLessThan(2.8);
+    let p = { x: t.x, y: t.y, z: t.z };
+    const start = p.y;
+    for (let i = 0; i < 300; i++) {
+      p = droneStep(wc, p, { x: 0, y: -0.5, z: 0 }); // Q held for 10 s at 30 steps a second
+      expect(p.y).toBeGreaterThanOrEqual(Math.min(start, DRONE_MIN_AGL) - 1e-9);
+      expect(p.y).toBeGreaterThanOrEqual(DRONE_HARD_FLOOR);
+    }
+    // Up stops under the roof; flying out sideways then works and the normal floor applies.
+    for (let i = 0; i < 100; i++) p = droneStep(wc, p, { x: 0, y: 0.5, z: 0 });
+    expect(p.y).toBeLessThan(2.8);
+    for (let i = 0; i < 100; i++) p = droneStep(wc, p, { x: 1, y: 0, z: 0 });
+    expect(p.x).toBeGreaterThan(60);
+    for (let i = 0; i < 100; i++) p = droneStep(wc, p, { x: 0, y: -0.5, z: 0 });
+    expect(p.y).toBeCloseTo(DRONE_MIN_AGL, 9);
+  });
+
+  it('holding Q under the door awning never goes below the bound either', () => {
+    let p = { x: 0, y: 2.0, z: 1.5 }; // where the old fallback launch put it
+    for (let i = 0; i < 300; i++) {
+      p = droneStep(dc, p, { x: 0, y: -0.5, z: 0 });
+      expect(p.y).toBeGreaterThanOrEqual(2.0 - 1e-9);
+    }
+  });
+
+  it('random flying on rising terrain, with low covered walkways: never in the ground or a solid (no clamping in the test)', () => {
+    const terrain = sloped();
+    const g = (x: number, z: number) => terrain.heightAt(x, z);
+    const solids = [
+      { id: 'block', outline: rect(10, -10, 30, 10), top: g(20, 0) + 20 },
+      // Low covered walkways: their underside sits within the 3 m floor.
+      {
+        id: 'cover1',
+        outline: rect(-30, -30, 0, -20),
+        top: g(-15, -25) + 3.2,
+        bottom: g(-15, -25) + 2.8,
+      },
+      {
+        id: 'cover2',
+        outline: rect(40, 20, 80, 26),
+        top: g(60, 23) + 3.0,
+        bottom: g(60, 23) + 2.5,
+      },
+    ];
+    const w = new RealWorld(terrain, solids);
+    const c = colliderOf(w);
+    let seed = 777;
+    const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648) * 2 - 1;
+    const starts = [
+      { x: 0, y: g(0, 0) + 5, z: 0 },
+      { x: -15, y: g(-15, -25) + 2, z: -25 }, // under cover1, below the floor
+      { x: 60, y: g(60, 23) + 1.5, z: 23 }, // under cover2
+    ];
+    for (const s of starts) {
+      let p = { ...s };
+      for (let i = 0; i < 4000; i++) {
+        // Biased downhill-and-down half the time, so it keeps pressing into the ground.
+        const d = { x: rnd() * 2, y: i % 2 ? -0.8 : rnd() * 0.8, z: rnd() * 2 };
+        p = droneStep(c, p, d);
+        const ground = g(p.x, p.z);
+        expect(p.y).toBeGreaterThanOrEqual(ground + DRONE_HARD_FLOOR - 1e-9);
+        expect(w.insideCameraSolid(p)).toBe(false);
+        // Below the normal 3 m floor only while something overhead is in the way up to it.
+        if (p.y < ground + DRONE_MIN_AGL - 1e-9) {
+          expect(
+            w.cameraObstruction(p, { x: p.x, y: ground + DRONE_MIN_AGL, z: p.z }),
+          ).not.toBeNull();
+        }
+      }
+    }
   });
 });
