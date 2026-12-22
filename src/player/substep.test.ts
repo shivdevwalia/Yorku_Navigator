@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { BIKE_BOOST, BIKE_RADIUS } from '../modes/bike';
 import { RealWorld } from '../world/RealWorld';
 import { Terrain } from '../world/terrain';
 import {
@@ -79,6 +80,36 @@ describe('frame-rate independent walking', () => {
     for (const fps of [60, 10]) {
       const p = walk(fps, 4, true, world);
       expect(p.z).toBeGreaterThan(-5 + PLAYER_RADIUS - 1e-6);
+    }
+  });
+
+  it('a boosted bike (16 m/s) cannot tunnel through a 20 cm wall, even at 4 fps', () => {
+    const terrain = new Terrain(
+      { x0: -100, z0: -100, spacing: 50, width: 5, height: 5 },
+      new Float32Array(25),
+    );
+    const world = new RealWorld(terrain, [
+      {
+        id: 'w',
+        outline: [
+          { x: -10, z: -5.2 },
+          { x: 10, z: -5.2 },
+          { x: 10, z: -5 },
+          { x: -10, z: -5 },
+        ],
+        top: 10,
+      },
+    ]);
+    expect(BIKE_BOOST).toBeGreaterThanOrEqual(16);
+    for (const fps of [60, 30, 4]) {
+      let p = { x: 0, z: 0 };
+      for (let f = 0; f < fps * 3; f++) {
+        const { count, dt } = subSteps(1 / fps);
+        for (let i = 0; i < count; i++) {
+          p = world.resolveCollision(p, { x: p.x, z: p.z - BIKE_BOOST * dt }, BIKE_RADIUS);
+        }
+      }
+      expect(p.z).toBeGreaterThan(-5 + BIKE_RADIUS - 1e-6);
     }
   });
 });

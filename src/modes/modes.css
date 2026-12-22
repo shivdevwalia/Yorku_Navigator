@@ -71,6 +71,64 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Desktop fly mode: the bottom-left hint strip becomes a small key guide (keycaps + plain words).
+   Sized in rem so the text-size setting scales it; white on near-black for contrast. */
+.help:has(.fly-keys) {
+  padding: 8px 12px 10px;
+  background: rgba(0, 0, 0, 0.82);
+}
+
+.fly-keys-title {
+  font-weight: 700;
+  font-size: 0.8125rem;
+  margin-bottom: 4px;
+}
+
+.fly-keys-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  /* Keycaps | words, so every label lines up. */
+  grid-template-columns: auto auto;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.fly-keys-list li {
+  display: contents;
+}
+
+.fly-keys-caps {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.fly-keys kbd {
+  display: inline-block;
+  min-width: 1.4rem;
+  padding: 1px 4px;
+  border-radius: 4px;
+  border: 1px solid #fff;
+  border-bottom-width: 2px;
+  background: #f4f4f6;
+  color: #111;
+  font:
+    700 0.75rem/1.2 system-ui,
+    sans-serif;
+  text-align: center;
+  box-sizing: border-box;
+}
+
+.fly-keys kbd.wide {
+  padding: 1px 6px;
+}
+
+.fly-keys-label {
+  font-size: 0.8125rem;
+  line-height: 1.25;
+}
+
 .mode-notice {
   position: fixed;
   left: 50%;

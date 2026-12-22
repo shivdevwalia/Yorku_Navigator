@@ -19,22 +19,24 @@ export const KEYBOARD_CONTROLS: ControlGroup[] = [
   {
     title: 'Bike (B)',
     rows: [
-      ['W', 'Pedal'],
-      ['S', 'Brake, then reverse'],
-      ['A / D', 'Steer'],
+      ['W / ↑', 'Pedal'],
+      ['S / ↓', 'Brake, then reverse'],
+      ['A D / ← →', 'Steer'],
       ['Shift', 'Boost'],
     ],
   },
   {
     title: 'Fly mode (V)',
     rows: [
-      ['W A S D', 'Fly'],
-      ['E / Space', 'Up'],
-      ['Q / Ctrl', 'Down'],
-      ['Drag', 'Look'],
-      ['Wheel', 'Forward / back'],
+      ['W / ↑', 'Fly forward (level, the way you look)'],
+      ['S / ↓', 'Fly back'],
+      ['A D / ← →', 'Fly left / right'],
+      ['Space / E', 'Up'],
+      ['Q', 'Down'],
       ['Shift', 'Faster'],
-      ['Esc', 'Land'],
+      ['Drag', 'Look around'],
+      ['Wheel', 'Forward / back along the view'],
+      ['V / Esc', 'Land'],
     ],
   },
   {

@@ -45,8 +45,7 @@ export function useKeyboard(): void {
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
-      // Ctrl is the drone's "down" key, so WASD must still work with it held in fly mode.
-      if (isTyping(e) || (e.ctrlKey && currentMode() !== 'fly') || e.metaKey || e.altKey) return;
+      if (isTyping(e) || e.ctrlKey || e.metaKey || e.altKey) return;
       const dir = KEY_DIRS[e.code];
       if (dir) {
         down.add(dir);
@@ -57,7 +56,8 @@ export function useKeyboard(): void {
         mergeMoveInput();
       } else if (e.code === 'Space') {
         e.preventDefault();
-        if (!e.repeat) pressJump();
+        // While flying Space is "up" (see ModeControls), not a jump to replay on landing.
+        if (!e.repeat && currentMode() !== 'fly') pressJump();
       } else if (debug && e.code === 'KeyT' && !e.repeat) {
         const s = usePlayerStore.getState();
         s.setSpeedMultiplier(s.speedMultiplier === 1 ? TURBO : 1);

@@ -24,7 +24,7 @@ import {
 } from './drone';
 import { nextMode } from './modeTransitions';
 import { nearSteps, stairsAhead } from './stepZones';
-import { scaleRemaining, travelDuration } from './travelTime';
+import { REAL_BIKE_SPEED, scaleRemaining, travelDuration } from './travelTime';
 
 function run(
   seconds: number,
@@ -46,7 +46,23 @@ describe('bike kinematics', () => {
     expect(late.speed).toBeCloseTo(BIKE_CRUISE, 1);
   });
 
-  it('reaches ~8 m/s with Shift', () => {
+  it('is generous: 11 m/s cruise reached in about 2 s, 16 m/s with Shift, stops in under a second', () => {
+    expect(BIKE_CRUISE).toBeGreaterThanOrEqual(5.5 * 1.6); // at least 1.6× the old cruise
+    expect(BIKE_BOOST).toBeGreaterThanOrEqual(8 * 1.6);
+    expect(run(1.5, { steer: 0, throttle: 1, boost: false }).speed).toBeLessThan(BIKE_CRUISE);
+    expect(run(2.1, { steer: 0, throttle: 1, boost: false }).speed).toBeCloseTo(BIKE_CRUISE, 1);
+    const cruising = run(3, { steer: 0, throttle: 1, boost: false });
+    const braked = run(0.9, { steer: 0, throttle: -1, boost: false }, cruising);
+    expect(braked.speed).toBeLessThanOrEqual(0.05);
+  });
+
+  it('keeps tight enough turns for campus paths at the new speeds', () => {
+    // Same radii as before the speed-up (the lock is scaled by the boost speed).
+    expect(turningRadius(BIKE_CRUISE, 1)).toBeLessThan(5);
+    expect(turningRadius(BIKE_BOOST, 1)).toBeLessThan(12);
+  });
+
+  it('reaches the boost speed with Shift', () => {
     expect(run(12, { steer: 0, throttle: 1, boost: true }).speed).toBeCloseTo(BIKE_BOOST, 1);
   });
 
@@ -196,14 +212,17 @@ describe('mode transitions', () => {
 
 describe('biking time', () => {
   const route = { length: 540, stepsLength: 0, duration: 400 };
-  it('is faster than walking on flat routes', () => {
-    expect(durationForSpeed(route, BIKE_CRUISE)).toBeCloseTo(540 / 5.5, 5);
+  it('is faster than walking on flat routes, at a real riding pace (not the game bike)', () => {
+    expect(REAL_BIKE_SPEED).toBe(5.5); // ~20 km/h: realistic displayed times (user decision)
+    expect(BIKE_CRUISE).toBeGreaterThan(REAL_BIKE_SPEED); // the game bike is faster than life
+    expect(travelDuration(route, 'bike')).toBeCloseTo(540 / 5.5, 5);
     expect(travelDuration(route, 'bike')).toBeLessThan(route.duration);
     expect(travelDuration(route, 'walk')).toBe(400);
   });
   it('walks the steps', () => {
-    const t = durationForSpeed({ length: 540, stepsLength: 40 }, BIKE_CRUISE);
+    const t = travelDuration({ length: 540, stepsLength: 40, duration: 450 }, 'bike');
     expect(t).toBeCloseTo(500 / 5.5 + (40 / 1.35) * 1.2, 5);
+    expect(durationForSpeed({ length: 540, stepsLength: 40 }, REAL_BIKE_SPEED)).toBeCloseTo(t, 9);
   });
   it('scales remaining time with the same ratio', () => {
     expect(scaleRemaining(200, route, 'walk')).toBe(200);

@@ -3,7 +3,7 @@ import { isIntroActive } from '../intro/introState';
 import { useIsTouch } from '../player/useIsTouch';
 import { flight } from '../route/runtime';
 import { useViewStore } from '../world/viewStore';
-import { droneInputBlocked } from './drone';
+import { FLY_DOWN_KEYS, FLY_UP_KEYS, droneInputBlocked } from './drone';
 import { drone } from './droneRuntime';
 import { modeKeysAllowed } from './modeHints';
 import { useModeStore } from './modeStore';
@@ -29,21 +29,24 @@ function panelOpen(): boolean {
 }
 
 /**
- * B = bike, V = fly; in fly mode E/Space up, Q/Ctrl down, Esc leaves. Ignored in the overview
+ * B = bike, V = fly; in fly mode E/Space up, Q down, Esc leaves. Ignored in the overview
  * (MODE-11) and while a modal panel is open (MODE-09: Esc then only closes the panel). Listens in
  * the capture phase so it sees the panel still open before the panel's own Esc handler closes it.
+ * Ctrl is deliberately not a fly key: Ctrl+W would close the browser tab.
  */
 function useModeKeys(): void {
   useEffect(() => {
     const { dispatch } = useModeStore.getState();
+    const vertical = (code: string) => FLY_UP_KEYS.includes(code) || FLY_DOWN_KEYS.includes(code);
     const onDown = (e: KeyboardEvent) => {
       if (isTyping(e.target) || e.metaKey || e.altKey) return;
       const panel = panelOpen();
       const flying = useModeStore.getState().mode === 'fly';
-      if (flying && !panel) {
-        if (e.code === 'KeyE' || e.code === 'Space') drone.keyUp = 1;
-        else if (e.code === 'KeyQ' || e.code === 'ControlLeft' || e.code === 'ControlRight') {
-          drone.keyUp = -1;
+      if (flying && !panel && !e.ctrlKey) {
+        if (vertical(e.code)) {
+          drone.vertKeys.add(e.code);
+          // Space must not also press a focused button (e.g. the Fly button just clicked: that
+          // would land the drone) or scroll anything.
           e.preventDefault();
         } else if (e.code === 'Escape') dispatch('exitFly');
       }
@@ -52,20 +55,18 @@ function useModeKeys(): void {
       else if (e.code === 'KeyV') dispatch('toggleFly');
     };
     const onUp = (e: KeyboardEvent) => {
-      if (e.code === 'KeyE' || e.code === 'Space') drone.keyUp = drone.keyUp > 0 ? 0 : drone.keyUp;
-      else if (e.code === 'KeyQ' || e.code === 'ControlLeft' || e.code === 'ControlRight') {
-        drone.keyUp = drone.keyUp < 0 ? 0 : drone.keyUp;
-      }
+      if (!vertical(e.code)) return;
+      const held = drone.vertKeys.delete(e.code);
+      // A button activates on Space key-up in some browsers: not while that Space was a fly key.
+      if (held && e.code === 'Space' && !isTyping(e.target)) e.preventDefault();
     };
-    const reset = () => {
-      drone.keyUp = 0;
-    };
+    const reset = () => drone.vertKeys.clear();
     window.addEventListener('keydown', onDown, true);
-    window.addEventListener('keyup', onUp);
+    window.addEventListener('keyup', onUp, true);
     window.addEventListener('blur', reset);
     return () => {
       window.removeEventListener('keydown', onDown, true);
-      window.removeEventListener('keyup', onUp);
+      window.removeEventListener('keyup', onUp, true);
       window.removeEventListener('blur', reset);
     };
   }, []);

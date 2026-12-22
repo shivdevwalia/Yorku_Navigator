@@ -5,6 +5,8 @@ export const bikeView = {
   lean: 0,
   /** Wheel angle (rad). */
   pedal: 0,
+  /** Crank angle (rad): the pedals and the rider's legs. */
+  crank: 0,
   /** Steering input −1..1 (positive = increasing heading). */
   steer: 0,
 };
